@@ -4,6 +4,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = 'svc'; process.env.SUPABASE_URL = 'https
 process.env.RESEND_API_KEY = 're_test'; process.env.EMISSO_API_KEY = 'connect_sk_test';
 process.env.BOLETEADOS_URL = 'https://api.boleteados.test'; process.env.BOLETEADOS_API_KEY = 'bol_test';
 process.env.BOLETEADOS_WEBHOOK_SECRET = 'whsec_test'; process.env.BOLETAS_CRON_SECRET = 'cron_test';
+process.env.BOLETAS_BOVEDA_KEY = 'llave-de-prueba-de-la-boveda-0123456789';
 const crypto = require('crypto');
 const { repartir, parteProfesional, medioPago } = require('./api/_lib/boletas/reparto');
 const handler = require('./api/boletas.js');
@@ -49,7 +50,8 @@ function reset(neg) {
     ],
     cobro_productos: [],
     clientes: [{ id: CLI, barberia_id: B1, nombre: 'Juan', apellido: 'Pérez', email: 'juan@correo.cl' }],
-    boletas: []
+    boletas: [],
+    sii_credenciales: []
   };
 }
 const json = (o, st = 200) => ({ ok: st < 400, status: st, json: async () => o, text: async () => JSON.stringify(o) });
@@ -92,6 +94,7 @@ global.fetch = async (url, opt = {}) => {
       }
       return json([], 201);
     }
+    if (m === 'DELETE') { DB[tabla] = t.filter(x => !coincide(x, q)); return json([], 204); }
     if (m === 'PATCH') { const hits = t.filter(x => coincide(x, q)); hits.forEach(x => Object.assign(x, body)); return json(hits.map(x => ({ ...x }))); }
   }
   throw new Error('fetch no simulado: ' + url);
@@ -170,6 +173,66 @@ async function llamar(body, user, headers) {
   ok('Cron sin el secreto correcto: 401', a.status === 401, a);
   a = await llamar({ accion: 'cron' }, null, { 'x-cron-secret': 'cron_test' });
   ok('Cron con secreto: ok', a.status === 200 && typeof a.procesadas === 'number', a);
+
+  // ── Honorarios + modo asistido (manual) ──────────────────────────────────
+  r = repartir({ origen: { tipo: 'cobro', id: 'h1' }, negocio: { ...NEG, boletas_modo: 'dos', modo_comision: 'neto_iva' }, barberos: [{ id: 'm1', boletas_emisor_ref: '11111111-1', boletas_tipo_dte: 0 }], visitas: [V1], productos: [] });
+  const hon = r.find(x => x.emisor === 'profesional'), hloc = r.find(x => x.emisor === 'local');
+  ok('Honorarios: la comisión va tal cual, sin llevarla a bruto', hon && hon.tipo_dte === 0 && hon.monto_total === 9000 && hloc.monto_total === 6000 && hloc.tipo_dte === 39, r);
+  ok('Honorarios: llave con tipo 0', hon.llave === 'cobro:h1|profesional|m1|0', hon);
+
+  reset({ boletas_proveedor: 'manual', boletas_emisor_ref: '76123456-0' });
+  DB.barberos[0].boletas_tipo_dte = 0; DB.barberos[0].boletas_emisor_ref = '11111111-1';
+  a = await llamar({ accion: 'emitir', cobroId: COBRO }, U_DUENO);
+  ok('Manual: dos boletas por emitir, con montos', a.status === 200 && a.boletas.length === 2 && a.boletas.every(b => b.estado === 'por_emitir') && a.boletas.find(b => b.tipo_dte === 0).monto_total === 9000, a.boletas);
+  ok('Manual: sin correo todavía', LOG.correos.length === 0);
+  await llamar({ accion: 'reintentar' }, U_DUENO);
+  ok('Manual: reintentar no las toca', DB.boletas.every(b => b.estado === 'por_emitir' && b.intentos === 1), DB.boletas);
+  const bHon = DB.boletas.find(b => b.tipo_dte === 0), bLoc = DB.boletas.find(b => b.emisor === 'local');
+  a = await llamar({ accion: 'anotar_folio', boletaId: bLoc.id, folio: '55' }, U_PROF);
+  ok('Anotar: profesional no puede anotar la del local', a.status === 403, a);
+  a = await llamar({ accion: 'anotar_folio', boletaId: bHon.id, folio: '12a' }, U_PROF);
+  ok('Anotar: folio con letras → 400', a.status === 400, a);
+  a = await llamar({ accion: 'anotar_folio', boletaId: bHon.id, folio: '345' }, U_PROF);
+  ok('Anotar: el profesional anota su honorario', a.status === 200 && bHon.estado === 'emitida' && bHon.folio === '345' && bHon.emitida_por === 'manual', bHon);
+  a = await llamar({ accion: 'anotar_folio', boletaId: bHon.id, folio: '999' }, U_PROF);
+  ok('Anotar: no se puede anotar dos veces', a.status === 409 && bHon.folio === '345', a);
+  a = await llamar({ accion: 'anotar_folio', boletaId: bLoc.id, folio: '1201' }, U_DUENO);
+  ok('Anotar: el dueño anota la del local y sale el correo con ambas', a.status === 200 && LOG.correos.length === 1 && /honorarios/.test(LOG.correos[0].html), LOG.correos);
+
+  // ── Bóveda de claves ─────────────────────────────────────────────────────
+  const { cifrar, descifrar, normalizarRut } = require('./api/_lib/boletas/boveda');
+  ok('RUT: normaliza y valida dígito', normalizarRut('12.345.678-5') === '12345678-5' && normalizarRut('12345678-9') === null && normalizarRut('11111111-1') === '11111111-1');
+  const c1 = cifrar('MiClave#1');
+  ok('Bóveda: cifra distinto cada vez y descifra', c1 !== cifrar('MiClave#1') && descifrar(c1) === 'MiClave#1' && !c1.includes('MiClave'));
+  reset({ boletas_proveedor: 'sii', boletas_emisor_ref: '76123456-0' });
+  a = await llamar({ accion: 'guardar_credencial', titular: 'profesional', rut: '11.111.111-1', clave: 'secreta123' }, U_PROF);
+  const cr = DB.sii_credenciales[0];
+  ok('Credencial: el profesional guarda la suya, cifrada', a.status === 200 && cr && cr.barbero_id === M && cr.rut === '11111111-1' && !JSON.stringify(cr).includes('secreta123') && descifrar(cr.clave_cifrada) === 'secreta123', cr);
+  ok('Credencial: la respuesta no trae la clave', !JSON.stringify(a).includes('secreta123') && a.rut_visible === '•••111-1', a);
+  a = await llamar({ accion: 'guardar_credencial', titular: 'profesional', rut: '11111111-1', clave: 'otra4567' }, U_PROF);
+  ok('Credencial: guardar de nuevo reemplaza (no duplica)', DB.sii_credenciales.length === 1 && descifrar(DB.sii_credenciales[0].clave_cifrada) === 'otra4567', DB.sii_credenciales.length);
+  a = await llamar({ accion: 'guardar_credencial', titular: 'local', rut: '11111111-1', clave: 'x12345' }, U_PROF);
+  ok('Credencial: el profesional no puede guardar la del local', a.status === 403, a);
+  a = await llamar({ accion: 'guardar_credencial', titular: 'local', rut: '12345678-9', clave: 'x12345' }, U_DUENO);
+  ok('Credencial: RUT inválido → 400', a.status === 400, a);
+  a = await llamar({ accion: 'guardar_credencial', titular: 'local', rut: '12345678-5', clave: 'x12345' }, U_DUENO);
+  ok('Credencial: el dueño guarda la del local', a.status === 200 && DB.sii_credenciales.some(c => c.titular === 'local' && c.barberia_id === B1), DB.sii_credenciales);
+
+  // ── SII directo con el robot apagado → por emitir (respaldo) ─────────────
+  DB.barberos[0].boletas_tipo_dte = 0; DB.barberos[0].boletas_emisor_ref = '11111111-1';
+  a = await llamar({ accion: 'emitir', cobroId: COBRO }, U_DUENO);
+  ok('SII con robot apagado: quedan por emitir con aviso', a.boletas.length === 2 && a.boletas.every(b => b.estado === 'por_emitir' && /no activada/.test(b.error)), a.boletas);
+  const siiProv = require('./api/_lib/boletas/proveedores').proveedor('sii');
+  const rc = await siiProv.consultar({});
+  ok('SII: si no se sabe si salió, jamás reemite (queda por emitir)', rc.estado === 'por_emitir' && /Revisa en el SII/.test(rc.error), rc);
+  const robot = require('./api/_lib/boletas/sii');
+  const pageFalsa = { goto: async () => {}, fill: async () => {}, click: async () => {}, waitForLoadState: async () => {}, textContent: async () => 'sin número', waitForSelector: async () => {} };
+  let fr = null; try { await robot._ejecutar(pageFalsa, [{ click: '#emitir', emitir: true }, { folio: '#folio' }], {}); } catch (e) { fr = e; }
+  ok('Robot: falla después de "Emitir" → marcada como posiblemente enviada', fr && fr.yaEnviada === true, fr && fr.message);
+  fr = null; try { await robot._ejecutar({ ...pageFalsa, fill: async () => { throw new Error('no está el campo'); } }, [{ llenar: '#monto', con: 'monto' }, { click: '#emitir', emitir: true }], { monto: 1 }); } catch (e) { fr = e; }
+  ok('Robot: falla antes de "Emitir" → se puede reintentar', fr && fr.yaEnviada === false, fr && fr.message);
+  const ro = await robot._ejecutar({ ...pageFalsa, textContent: async () => 'Folio N° 4521' }, [{ llenar: '#m', con: 'monto' }, { click: '#e', emitir: true }, { folio: '#f' }], { monto: 1 });
+  ok('Robot: lee el folio', ro.folio === '4521', ro);
 
   console.log(res.join('\n'));
   const f = res.filter(x => x.startsWith('FALLO')).length;

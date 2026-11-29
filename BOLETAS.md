@@ -22,6 +22,17 @@ reintenta sola.
 | `simulado` | No toca el SII. Folios `SIM-…`. Para probar el flujo completo. |
 | `emisso` | Emisso Connect, por E-Boleta del SII. **No tiene modo de prueba: cada boleta es real.** |
 | `boleteados` | Plataforma propia Boleteados (cuando esté lista). |
+| `manual` | **Modo asistido.** Reservia calcula cada boleta y la deja «por emitir»: se emite en el SII y se anota el folio (panel: ventana al cobrar e Impuestos; Mi Agenda: «Tus boletas de honorarios»). |
+| `sii` | **SII directo.** El robot de Reservia emite en el sitio del SII: boleta del local en E-Boleta (usuario autorizado del local) y boleta de honorarios de cada profesional (su RUT y clave). Con el robot apagado se comporta como `manual`. |
+
+## SII directo y modo asistido
+
+- **Honorarios:** en Impuestos, al profesional se le pone su RUT y el tipo «Honorarios, sin IVA» (`boletas_tipo_dte = 0`). Su boleta es su comisión tal cual; la del local lleva el resto y los productos, con IVA solo sobre eso.
+- **Claves del SII:** se guardan cifradas (AES-256-GCM) en `sii_credenciales` con la llave `BOLETAS_BOVEDA_KEY` (solo en Vercel). El navegador nunca las lee: solo ve si hay clave y el RUT enmascarado (`boletas_credenciales_estado()`). La del local la guarda el dueño; la de cada profesional, él en Mi Agenda o el dueño en Impuestos.
+- **Interruptores del robot** (Vercel): `SII_ROBOT_EBOLETA=1` (local) y `SII_ROBOT_HONORARIOS=1` (honorarios). Además, los pasos de cada pantalla (`PASOS` en `api/_lib/boletas/sii.js`) deben estar completos; sin eso, aunque el interruptor esté prendido, la boleta queda «por emitir».
+- **Nunca dos veces:** el SII no tiene llave de idempotencia. Si el robot falla antes de presionar «Emitir», se reintenta solo; si falla después sin leer el folio, queda «por emitir» con el aviso de revisarla en el SII antes de emitirla a mano. Una boleta en duda nunca se reemite sola.
+- **Anotar folio:** dueño y recepción, cualquier boleta del negocio; el profesional, solo las suyas. Una emitida no se puede volver a anotar. El correo al cliente sale cuando todas las boletas del cobro están emitidas.
+- Base: correr `migration_boletas.sql` y después `migration_boletas_sii.sql`.
 
 Cambiar de proveedor es cambiar el select en Impuestos. Las boletas ya pedidas
 terminan con el proveedor con que se pidieron.
@@ -56,6 +67,8 @@ terminan con el proveedor con que se pidieron.
 | `EMISSO_API_KEY` | Emisso (`connect_sk_…`) |
 | `BOLETEADOS_URL`, `BOLETEADOS_API_KEY`, `BOLETEADOS_WEBHOOK_SECRET` | Boleteados |
 | `BOLETAS_CRON_SECRET` | Reintentos con pg_cron (opcional) |
+| `BOLETAS_BOVEDA_KEY` | SII directo: llave de la bóveda de claves (texto largo al azar; si se cambia, hay que volver a guardar las claves) |
+| `SII_ROBOT_EBOLETA`, `SII_ROBOT_HONORARIOS` | SII directo: `1` para activar cada robot |
 
 3. En Impuestos: elegir proveedor, una o dos boletas, tipo (39/41), el id del
    local y, si son dos, el id de cada profesional.

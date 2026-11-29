@@ -164,6 +164,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
 .com-hero-item .val{font-size:24px;font-weight:700;color:var(--texto);line-height:1.2}
 .com-hero-item .val.comision{color:var(--acento)}
 .com-hero-item .lbl{font-size:11px;color:var(--texto-bio);margin-top:6px}
+[hidden]{display:none!important}
 .overlay{display:none;position:fixed;inset:0;background:var(--veil);align-items:flex-start;justify-content:center;z-index:100;overflow-y:auto;padding:20px 0}
 .overlay.open{display:flex}
 .modal{background:var(--tarjeta);border:0.5px solid var(--borde);border-radius:14px;padding:22px;max-width:440px;width:calc(100% - 32px);margin-top:20px}
@@ -254,6 +255,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
     <div id="tab-metricas" style="display:none"><div id="met-full"><div class="msg-full">Cargando...</div></div></div>
 
     <div id="tab-agenda">
+      <button type="button" id="bol-aviso" hidden onclick="cambiarTab('comisiones')" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--alerta-borde);background:var(--alerta-fondo);color:var(--alerta-texto);font:inherit;font-weight:600;text-align:left;cursor:pointer"><span id="bol-aviso-txt"></span><span aria-hidden="true">›</span></button>
       <div id="metricas-cuadros"></div>
       <div class="card">
         <div class="fr">
@@ -273,6 +275,18 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
     </div>
 
     <div id="tab-comisiones" style="display:none">
+      <div class="card" id="bol-mi" hidden>
+        <div style="font-weight:700;margin-bottom:4px">Tus boletas de honorarios</div>
+        <div id="bol-mi-pend"></div>
+        <div id="bol-mi-clave" hidden style="margin-top:12px;padding-top:12px;border-top:1px solid var(--borde)">
+          <div style="font-size:13px;font-weight:600">Tu clave del SII</div>
+          <div style="font-size:12px;color:var(--texto-suave);line-height:1.5;margin:4px 0 10px">Con tu RUT y tu clave tributaria, Reservia emite tus boletas de honorarios por ti al cobrar. Se guarda cifrada y nadie puede verla, ni el dueño. <span id="bol-mi-clave-est"></span></div>
+          <div class="fr"><div class="form-group"><label>RUT</label><input id="bol-mi-rut" type="text" maxlength="12" placeholder="12.345.678-5" autocomplete="off"></div>
+          <div class="form-group"><label>Clave tributaria</label><input id="bol-mi-pass" type="password" maxlength="64" autocomplete="new-password"></div></div>
+          <button class="btn btn-primary" onclick="bolMiGuardarClave()">Guardar clave</button>
+          <div id="bol-mi-msg" style="font-size:12px;margin-top:6px"></div>
+        </div>
+      </div>
       <div class="com-chips" id="com-chips">
         <button class="com-chip" data-rango="hoy" onclick="comSetRango('hoy')">Hoy</button>
         <button class="com-chip" data-rango="semana" onclick="comSetRango('semana')">Esta semana</button>
@@ -558,6 +572,7 @@ async function afterLogin(){
   document.body.classList.add('con-nav');
   document.getElementById('ag-fecha').value=hoyStr();
   setVistaAgenda(leerVistaAgenda(),true);
+  cargarBoletasMi();
   cargarContextoAgenda();
   cargarAgenda();
 }
@@ -1689,7 +1704,7 @@ async function pagarCitaMiAgenda(id,metodo,giftCodigo){
     // tiene activas. Si el proveedor falla, quedan pendientes y se reintentan.
     sb.auth.getSession().then(({data:ses})=>fetch('/api/boletas',{method:'POST',keepalive:true,
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+(ses?.session?.access_token||'')},
-      body:JSON.stringify({accion:'emitir',visitaId})})).catch(()=>{});
+      body:JSON.stringify({accion:'emitir',visitaId})})).then(()=>cargarBoletasMi()).catch(()=>{});
   }
   PAGO_ABIERTO_MIAGENDA=null;
   cargarAgenda();
@@ -1855,6 +1870,58 @@ async function guardarNuevaReserva(){
   cerrarModal();
   document.getElementById('ag-fecha').value=fecha;
   cargarAgenda();
+}
+
+// ─── Boletas de honorarios del profesional ───
+// Modo asistido: las suyas que quedaron "por emitir" se emiten en el SII y se
+// anota el folio aquí. Con "SII directo", además guarda su clave (cifrada en el
+// servidor: el navegador nunca la vuelve a ver).
+let BOL_PROVEEDOR=null;
+async function bolMiApi(accion,datos){
+  const {data:ses}=await sb.auth.getSession();
+  const r=await fetch('/api/boletas',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(ses?.session?.access_token||'')},body:JSON.stringify({accion,...(datos||{})})});
+  let j=null; try{j=await r.json();}catch(e){}
+  if(!r.ok||!j||j.ok===false) throw new Error((j&&j.error)||'No pudimos comunicarnos con el servidor.');
+  return j;
+}
+async function cargarBoletasMi(){
+  const caja=document.getElementById('bol-mi'), aviso=document.getElementById('bol-aviso');
+  if(!caja||!BARBERO) return;
+  try{
+    // Consulta aparte: si la base aún no tiene boletas, Mi Agenda sigue igual.
+    if(BOL_PROVEEDOR===null){ const {data,error}=await sb.from('barberias').select('boletas_proveedor').eq('id',NEGOCIO_ID).single(); BOL_PROVEEDOR=error?'':(data?.boletas_proveedor||''); }
+    const emite=['manual','sii'].includes(BOL_PROVEEDOR)&&BARBERO.boletas_tipo_dte===0;
+    if(!emite){ caja.hidden=true; aviso.hidden=true; return; }
+    const {data:pend}=await sb.from('boletas').select('id,fecha,monto_total,detalle,cliente_nombre,estado,error').eq('barbero_id',BARBERO.id).in('estado',['por_emitir','error','desconocido','rechazada']).order('created_at',{ascending:true}).limit(50);
+    const lista=pend||[];
+    document.getElementById('bol-mi-pend').innerHTML=lista.length?`<div style="font-size:12px;color:var(--texto-suave);margin-bottom:10px">Emítelas en el SII (boleta de honorarios) con estos montos y anota el folio.</div>`+lista.map(b=>`<div id="bolm-${b.id}" style="padding:10px 0;border-top:1px solid var(--borde)">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div style="min-width:0"><div style="font-weight:600">${escapeHtml(b.cliente_nombre||'Cliente')}</div><div style="font-size:12px;color:var(--texto-suave)">${escapeHtml(b.fecha)} · ${escapeHtml(b.detalle||'Servicios')}</div></div><div style="font-size:20px;font-weight:800">$${Number(b.monto_total).toLocaleString('es-CL')}</div></div>
+        ${b.error&&!/no activada/.test(b.error)?`<div style="font-size:12px;color:var(--alerta-texto);margin-top:4px">${escapeHtml(b.error)}</div>`:''}
+        <div style="display:flex;gap:8px;margin-top:8px"><input id="bolm-f-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio del SII" style="flex:1;min-width:0;font-size:16px"><button class="btn btn-primary" style="width:auto;flex:none;padding-left:18px;padding-right:18px" onclick="bolMiAnotar('${b.id}')">Guardar</button></div></div>`).join('')
+      :'<div style="font-size:13px;color:var(--texto-suave)">No tienes boletas pendientes ✓</div>';
+    aviso.hidden=!lista.length;
+    document.getElementById('bol-aviso-txt').textContent=lista.length===1?'Tienes 1 boleta de honorarios por emitir':`Tienes ${lista.length} boletas de honorarios por emitir`;
+    const bc=document.getElementById('bol-mi-clave'); bc.hidden=BOL_PROVEEDOR!=='sii';
+    if(BOL_PROVEEDOR==='sii'){
+      const {data:est}=await sb.rpc('boletas_credenciales_estado');
+      const mia=(est||[]).find(c=>c.barbero_id===BARBERO.id);
+      document.getElementById('bol-mi-clave-est').innerHTML=mia?`<strong>Guardada (RUT ${escapeHtml(mia.rut_visible)}).</strong>`:'<strong>Todavía no la guardas.</strong>';
+    }
+    caja.hidden=false;
+  }catch(e){ caja.hidden=true; aviso.hidden=true; }
+}
+async function bolMiAnotar(id){
+  const folio=(document.getElementById('bolm-f-'+id)?.value||'').trim();
+  if(!/^\d{1,12}$/.test(folio)){ alert('Escribe el folio tal como sale en la boleta (solo números).'); return; }
+  try{ await bolMiApi('anotar_folio',{boletaId:id,folio}); cargarBoletasMi(); }
+  catch(e){ alert(e.message); }
+}
+async function bolMiGuardarClave(){
+  const rut=document.getElementById('bol-mi-rut').value.trim(), clave=document.getElementById('bol-mi-pass').value, msg=document.getElementById('bol-mi-msg');
+  if(!rut||!clave){ msg.textContent='Completa tu RUT y tu clave.'; return; }
+  msg.textContent='Guardando…';
+  try{ const j=await bolMiApi('guardar_credencial',{titular:'profesional',rut,clave}); document.getElementById('bol-mi-pass').value=''; msg.textContent='Clave guardada ✓ ('+j.rut_visible+')'; cargarBoletasMi(); }
+  catch(e){ msg.textContent=e.message; }
 }
 
 // ─── Mis ventas y comisiones ───

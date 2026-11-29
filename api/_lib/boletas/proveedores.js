@@ -11,6 +11,8 @@
 //     'error'       falla pasajera (red, proveedor caído): se reintenta.
 //     'desconocido' no sabemos si quedó emitida: se reintenta con la MISMA
 //                   Idempotency-Key, que el proveedor reconoce y no duplica.
+//     'por_emitir'  hay que emitirla a mano en el SII y anotar el folio
+//                   (modo asistido, o el robot no pudo). No se reintenta sola.
 //
 // `boleta` es la fila de la tabla boletas. Su idem_key viaja como
 // Idempotency-Key en toda llamada que pueda emitir.
@@ -165,7 +167,48 @@ const boleteados = {
   desdeBoleteados
 };
 
-const PROVEEDORES = { simulado, emisso, boleteados };
+// ── Manual (modo asistido) ──────────────────────────────────────────────────
+// Reservia calcula la boleta y la deja "por emitir": quien cobra la emite en el
+// SII y anota el folio (acción anotar_folio). Nunca toca el SII.
+const manual = {
+  nombre: 'manual',
+  async emitir() { return { estado: 'por_emitir', error: null }; },
+  async consultar() { return { estado: 'por_emitir', error: null }; }
+};
+
+// ── SII directo (robot de Reservia) ─────────────────────────────────────────
+// Boleta del local: E-Boleta con el usuario autorizado (clave titular 'local'),
+// emisor_ref = RUT del local. Honorarios (tipo 0): con el RUT y la clave del
+// profesional. Ver _lib/boletas/sii.js para los interruptores y las garantías.
+async function credencialDe(b) {
+  const { supabaseGet } = require('../resend');
+  const { descifrar } = require('./boveda');
+  const filtro = Number(b.tipo_dte) === 0
+    ? `titular=eq.profesional&barbero_id=eq.${b.barbero_id}`
+    : `titular=eq.local&barberia_id=eq.${b.barberia_id}`;
+  const f = (await supabaseGet(`sii_credenciales?${filtro}&select=rut,clave_cifrada`))[0];
+  if (!f) return null;
+  return { rut: f.rut, clave: descifrar(f.clave_cifrada) };
+}
+const sii = {
+  nombre: 'sii',
+  async emitir(b) {
+    const robot = require('./sii');
+    if (!robot.activo(Number(b.tipo_dte))) return { estado: 'por_emitir', error: 'Emisión automática aún no activada: emítela en el SII y anota el folio.' };
+    if (Number(b.tipo_dte) === 0 && !b.barbero_id) return { estado: 'por_emitir', error: 'Boleta de honorarios sin profesional.' };
+    let cred;
+    try { cred = await credencialDe(b); } catch (e) { return { estado: 'por_emitir', error: 'No se pudo leer la clave guardada del SII.' }; }
+    if (!cred) return { estado: 'por_emitir', error: Number(b.tipo_dte) === 0 ? 'El profesional no ha guardado su clave del SII en Mi Agenda.' : 'Falta la clave del usuario autorizado del local (Impuestos).' };
+    return robot.emitir(b, cred, b.emisor_ref);
+  },
+  // Sin respuesta segura (la función murió a mitad): pudo haber salido.
+  // Jamás se reemite a ciegas.
+  async consultar() {
+    return { estado: 'por_emitir', error: 'Revisa en el SII si esta boleta ya salió antes de emitirla a mano.' };
+  }
+};
+
+const PROVEEDORES = { simulado, emisso, boleteados, manual, sii };
 function proveedor(nombre) { return Object.prototype.hasOwnProperty.call(PROVEEDORES, nombre) ? PROVEEDORES[nombre] : null; }
 
 module.exports = { proveedor, PROVEEDORES };
