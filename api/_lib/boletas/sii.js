@@ -99,6 +99,12 @@ function activo(tipo) {
 async function abrirNavegador() {
   // Se cargan solo cuando el robot está activo: así el resto de /api/boletas
   // no paga el peso del navegador.
+  // Vercel corre sobre Amazon Linux 2023 pero no define las variables que
+  // @sparticuz/chromium usa para detectarlo; sin esto no extrae sus librerías
+  // (libnss3.so…) y Chromium no arranca. Ver node_modules/@sparticuz/chromium/build/helper.js.
+  if (process.env.VERCEL && !process.env.AWS_EXECUTION_ENV && !process.env.AWS_LAMBDA_JS_RUNTIME) {
+    process.env.AWS_LAMBDA_JS_RUNTIME = 'nodejs22.x';
+  }
   const chromium = require('@sparticuz/chromium');
   const { chromium: pw } = require('playwright-core');
   return pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
