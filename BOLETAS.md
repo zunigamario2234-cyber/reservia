@@ -27,6 +27,13 @@ reintenta sola.
 
 ## SII directo y modo asistido
 
+**Estado (30-11-2026):** Essentials en `sii`. Honorarios automáticos ENCENDIDOS
+(`SII_ROBOT_HONORARIOS=1`; probado en el SII real: folio 799 emitido y anulado,
+y "Probar conexión" correcta desde Vercel). Boleta del local (E-Boleta) todavía
+por emitir a mano: falta ver la respuesta del SII tras emitir (primer cobro real).
+Honorarios "por usuario autorizado": falta mapear la pantalla de elegir a nombre
+de quién (aparece cuando un profesional autoriza).
+
 - **Honorarios:** en Impuestos, al profesional se le pone su RUT y el tipo «Honorarios, sin IVA» (`boletas_tipo_dte = 0`). Su boleta es su comisión tal cual; la del local lleva el resto y los productos, con IVA solo sobre eso.
 - **Claves del SII:** se guardan cifradas (AES-256-GCM) en `sii_credenciales` con la llave `BOLETAS_BOVEDA_KEY` (solo en Vercel). El navegador nunca las lee: solo ve si hay clave y el RUT enmascarado (`boletas_credenciales_estado()`). La del local la guarda el dueño; la de cada profesional, él en Mi Agenda o el dueño en Impuestos.
 - **Interruptores del robot** (Vercel): `SII_ROBOT_EBOLETA=1` (local) y `SII_ROBOT_HONORARIOS=1` (honorarios). Además, los pasos de cada pantalla (`PASOS` en `api/_lib/boletas/sii.js`) deben estar completos; sin eso, aunque el interruptor esté prendido, la boleta queda «por emitir».
