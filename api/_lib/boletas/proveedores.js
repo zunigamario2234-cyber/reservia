@@ -195,6 +195,8 @@ async function credencialDe(b) {
   }
   const f = (await supabaseGet(`sii_credenciales?${filtro}&select=rut,clave_cifrada`))[0];
   if (!f) return null;
+  // El usuario autorizado que además es profesional emite lo suyo directo.
+  if (autorizadoPara && String(autorizadoPara).replace(/\./g, '').toUpperCase() === String(f.rut).toUpperCase()) autorizadoPara = null;
   return { rut: f.rut, clave: descifrar(f.clave_cifrada), autorizadoPara };
 }
 const sii = {

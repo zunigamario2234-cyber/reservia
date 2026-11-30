@@ -346,7 +346,10 @@ const acciones = {
       if (!loc) throw new Falla(404, 'El dueño todavía no guarda la clave del usuario autorizado en Impuestos.');
       const yo = (await supabaseGet(`barberos?id=eq.${d.barbero_id}&select=boletas_emisor_ref`))[0] || {};
       if (!yo.boletas_emisor_ref) throw new Falla(400, 'Falta tu RUT en Impuestos (lo pone el dueño).');
-      return { prueba: await robot.probarAutorizado({ rut: loc.rut, clave: descifrar(loc.clave_cifrada) }, yo.boletas_emisor_ref), modo: 'autorizado' };
+      const credLoc = { rut: loc.rut, clave: descifrar(loc.clave_cifrada) };
+      // Si el profesional ES el usuario autorizado, se prueba su emisión propia.
+      if (String(yo.boletas_emisor_ref).replace(/\./g, '').toUpperCase() === String(loc.rut).toUpperCase()) return { prueba: await robot.probarHonorarios(credLoc), modo: 'clave_propia' };
+      return { prueba: await robot.probarAutorizado(credLoc, yo.boletas_emisor_ref), modo: 'autorizado' };
     }
     const f = (await supabaseGet(`sii_credenciales?${d.filtro}&select=rut,clave_cifrada`))[0];
     if (!f) throw new Falla(404, 'Primero guarda la clave del SII.');
