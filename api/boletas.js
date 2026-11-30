@@ -357,6 +357,18 @@ const acciones = {
     return { prueba: r, modo: 'clave_propia' };
   },
 
+  // Prueba sin emitir de la clave del local (E-Boleta). Solo el dueño.
+  async probar_local(u) {
+    if (u.rol !== 'dueno') throw new Falla(403, 'Solo el dueño puede probar la clave del local.');
+    const loc = (await supabaseGet(`sii_credenciales?titular=eq.local&barberia_id=eq.${u.barberia_id}&select=rut,clave_cifrada`))[0];
+    if (!loc) throw new Falla(404, 'Primero guarda la clave del usuario autorizado del local.');
+    const neg = await negocioDe(u.barberia_id);
+    if (!neg || !neg.boletas_emisor_ref) throw new Falla(400, 'Falta el RUT del local.');
+    const { descifrar } = require('./_lib/boletas/boveda');
+    const robot = require('./_lib/boletas/sii');
+    return { prueba: await robot.probarEboleta({ rut: loc.rut, clave: descifrar(loc.clave_cifrada) }, neg.boletas_emisor_ref) };
+  },
+
   async borrar_credencial(u, body) {
     const d = await destinoCredencial(u, body);
     await borrarCredencial(d.filtro);
@@ -416,7 +428,7 @@ module.exports = async function handler(req, res) {
       const h = req.headers && (req.headers['x-cron-secret'] || req.headers['X-Cron-Secret']);
       if (!process.env.BOLETAS_CRON_SECRET || !secretoIgual(h, process.env.BOLETAS_CRON_SECRET)) throw new Falla(401, 'No autorizado.');
       out = await acciones.cron();
-    } else if (['emitir', 'reintentar', 'anotar_folio', 'guardar_credencial', 'borrar_credencial', 'probar_robot'].includes(b.accion)) {
+    } else if (['emitir', 'reintentar', 'anotar_folio', 'guardar_credencial', 'borrar_credencial', 'probar_robot', 'probar_local'].includes(b.accion)) {
       const u = await usuario(req);
       out = await acciones[b.accion](u, b);
     } else { res.status(400).json({ ok: false, error: 'Acción no válida.' }); return; }

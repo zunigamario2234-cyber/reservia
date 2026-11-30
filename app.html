@@ -848,6 +848,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <div class="fr"><div class="fg"><label>RUT</label><input id="bol-sii-rut" type="text" maxlength="12" placeholder="12.345.678-5" autocomplete="off"></div>
       <div class="fg"><label>Clave tributaria</label><input id="bol-sii-clave" type="password" maxlength="64" autocomplete="new-password"></div></div>
       <button class="btn btn-primary btn-sm" onclick="bolGuardarClave('local')">Guardar clave</button>
+      <button class="btn btn-ghost btn-sm" onclick="bolProbarLocal()">Probar conexión con E-Boleta (no emite)</button>
       <div class="fg" style="margin-top:14px"><label>Boletas de honorarios de los profesionales</label>
         <select id="bol-hon-modo" onchange="bolGuardarHonModo()">
           <option value="autorizado">Cada profesional autoriza a este usuario en el SII (no entrega su clave)</option>
@@ -9230,6 +9231,12 @@ async function bolGuardarClave(titular,barberoId){
     document.getElementById('bol-sii-clave'+sfx).value='';
     notify('Clave guardada ✓ ('+j.rut_visible+')');
     bolCargarClaves();
+  }catch(e){ notify(e.message,'err'); }
+}
+async function bolProbarLocal(){
+  notify('Probando E-Boleta… (unos 20 segundos, no se emite nada)');
+  try{ const j=await bolApi('probar_local'); const p=j.prueba||{};
+    notify(p.ok?`E-Boleta correcto ✓ ${p.empresa||''}`:('No se pudo: '+(p.error||'revisa la clave')), p.ok?undefined:'err');
   }catch(e){ notify(e.message,'err'); }
 }
 async function bolProbarRobot(id){

@@ -23,10 +23,9 @@ const URL_LOGIN = 'https://zeusr.sii.cl/AUT2000/InicioAutenticacion/IngresoRutCl
 
 const PASOS = {
   login: { rut: '#rutcntr', clave: '#clave', entrar: '#bt_ingresar' },
-  // E-Boleta (local): login propio en clave.w.sii.cl (#inputRut, #inputPass,
-  // botón INGRESAR) y calculadora con "Emitir". Falta ver la respuesta tras
-  // emitir (se hará con el primer cobro real): mientras, queda apagado.
-  eboleta: null,
+  // E-Boleta (local): mapeado y probado el 30-11-2026 (boleta 5.002 emitida y
+  // anulada con NC N° 1). Ver flujoEboleta().
+  eboleta: { url: 'https://eboleta.sii.cl/emitir/' },
   // Honorarios: mapeado y probado en el sitio real el 30-11-2026 (folio 799,
   // emitido y anulado). Ver flujoHonorarios().
   honorarios: { destino: 'https://loa.sii.cl/cgi_IMT/TMBECN_ValidaTimbrajeContrib.cgi?modo=1' },
@@ -47,6 +46,89 @@ function hoyChile() {
 function detalleSii(t) {
   return String(t || 'Servicios de barberia').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^A-Za-z0-9 ,.\-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Servicios de barberia';
+}
+
+// ── E-Boleta (boleta del local) ─────────────────────────────────────────────
+// App Vue: login propio (clave.w.sii.cl), selector de empresa, calculadora,
+// "EMITIR" → ventana "Emitir e-Boleta" (tipo, método de pago) → "Emitir" →
+// el folio queda en el componente modal-boleta: compartirData.folio.
+const MEDIO_EBOLETA = { EFECTIVO: 'Efectivo', PAGO_ELECTRONICO: 'Pago Electrónico', TRANSFERENCIA: 'Transferencia Electrónica', CHEQUE: 'Cheque' };
+
+async function loginEboleta(page, rut, clave) {
+  await page.goto(PASOS.eboleta.url, { waitUntil: 'domcontentloaded', timeout: 25000 });
+  if (/clave\.w\.sii\.cl/.test(page.url()) || await page.locator('#inputRut').count()) {
+    await page.waitForSelector('#inputRut', { timeout: 20000 });
+    await page.click('#inputRut'); await page.type('#inputRut', rut, { delay: 20 });
+    await page.click('#inputPass'); await page.type('#inputPass', clave, { delay: 20 });
+    await Promise.all([
+      page.waitForURL(/eboleta\.sii\.cl/, { timeout: 30000 }).catch(() => {}),
+      page.locator('button', { hasText: /ingresar/i }).first().click()
+    ]);
+    if (!/eboleta\.sii\.cl/.test(page.url())) {
+      const t = ((await page.textContent('body').catch(() => '')) || '').toLowerCase();
+      if (/incorrect|inv[aá]lid|bloquead/.test(t)) throw new FallaRobot('El SII rechazó el RUT o la clave. Revisa la clave guardada.');
+      throw new FallaRobot('E-Boleta no completó el inicio de sesión.');
+    }
+  }
+  // Espera a que cargue la calculadora (y los emisores).
+  await page.waitForSelector('button:has-text("EMITIR")', { timeout: 30000 });
+  await page.waitForFunction(() => !/Cargando Emisores/i.test(document.body.innerText), null, { timeout: 30000 }).catch(() => {});
+}
+
+async function elegirEmpresa(page, rutEmpresa) {
+  const num = String(rutEmpresa || '').split('-')[0];
+  const conPuntos = num.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const actual = await page.evaluate(() => (document.querySelector('.v-select__selections, .v-select') || {}).innerText || '');
+  if (actual.includes(conPuntos) || actual.includes(num)) return;
+  await page.locator('.v-select').first().click();
+  const op = page.locator('.menuable__content__active .v-list-item', { hasText: conPuntos });
+  if (!(await op.count())) throw new Error('Tu usuario no tiene acceso a emitir para el RUT ' + rutEmpresa + ' en E-Boleta.');
+  await op.first().click();
+  await page.waitForTimeout(800);
+}
+
+async function flujoEboleta(page, b, rutEmpresa) {
+  let enviada = false;
+  try {
+    await elegirEmpresa(page, rutEmpresa);
+    const monto = String(Math.round(Number(b.monto_total)));
+    // Limpia y marca el monto en la calculadora.
+    await page.locator('button:has-text("delete")').first().click().catch(() => {});
+    for (const d of monto) await page.locator('button', { hasText: new RegExp('^\\s*' + d + '\\s*$') }).first().click();
+    const visto = await page.evaluate(() => (document.body.innerText.match(/\$\s*([\d.]+)/) || [])[1] || '');
+    if (visto.replace(/\./g, '') !== monto) throw new Error('La calculadora de E-Boleta no muestra el monto correcto.');
+    await page.locator('button:has-text("EMITIR")').first().click();
+    const dlg = page.locator('.v-dialog--active');
+    await dlg.waitFor({ timeout: 15000 });
+    // Método de pago.
+    const medio = MEDIO_EBOLETA[b.medio_pago] || 'Otro';
+    await dlg.getByText('Elija método de pago').first().click();
+    await page.locator('.menuable__content__active .v-list-item', { hasText: medio }).first().click();
+    await page.waitForTimeout(500);
+    const resumen = await dlg.innerText();
+    if (!resumen.includes(Number(monto).toLocaleString('es-CL')) || !/Boleta afecta/i.test(resumen) || !resumen.includes(medio)) {
+      throw new Error('La ventana de E-Boleta no coincide con la boleta a emitir.');
+    }
+    // Punto sin retorno.
+    enviada = true;
+    await dlg.locator('button', { hasText: /^\s*emitir\s*$/i }).first().click();
+    const folio = await page.waitForFunction(() => {
+      const raiz = document.querySelector('#app') && document.querySelector('#app').__vue__;
+      const pila = raiz ? [raiz] : [];
+      while (pila.length) {
+        const vm = pila.pop();
+        const c = vm && vm.$data && vm.$data.compartirData;
+        if (c && c.folio) return { folio: String(c.folio), monto: c.monto, dte: c.dte };
+        (vm.$children || []).forEach(x => pila.push(x));
+      }
+      return null;
+    }, null, { timeout: 45000, polling: 500 }).then(h => h.jsonValue());
+    if (Number(folio.monto) !== Number(monto)) throw new Error('El folio leído no corresponde al monto.');
+    return { folio: folio.folio };
+  } catch (e) {
+    if (e instanceof FallaRobot) throw e;
+    throw new FallaRobot(enviada ? 'E-Boleta pudo haberla emitido pero no alcanzamos a leer el folio.' : (e.message || 'Falla en E-Boleta.'), { yaEnviada: enviada });
+  }
 }
 
 // Boleta de honorarios "sin datos del receptor", con retención a cargo del
@@ -183,16 +265,15 @@ async function emitir(b, cred, emisorRut) {
   try {
     navegador = await abrirNavegador();
     const page = await navegador.newPage();
-    const pasos = tipo === 0 ? PASOS.honorarios : PASOS.eboleta;
-    await iniciarSesion(page, cred.rut, cred.clave, pasos.destino);
     let r;
-    if (tipo === 0) r = await flujoHonorarios(page, b);
-    else {
-      const datos = {
-        monto: String(b.monto_total), detalle: b.detalle || 'Servicios', emisor_rut: emisorRut || '',
-        cliente_rut: b.cliente_rut || '', cliente_nombre: b.cliente_nombre || '', tipo: String(tipo)
-      };
-      r = await ejecutar(page, pasos.pasos, datos);
+    if (tipo === 0) {
+      await iniciarSesion(page, cred.rut, cred.clave, PASOS.honorarios.destino);
+      r = await flujoHonorarios(page, b);
+    } else {
+      if (tipo !== 39) return { estado: 'por_emitir', error: 'La boleta exenta aún no se emite sola: emítela en E-Boleta.' };
+      if (!emisorRut) return { estado: 'por_emitir', error: 'Falta el RUT del local en Impuestos.' };
+      await loginEboleta(page, cred.rut, cred.clave);
+      r = await flujoEboleta(page, b, emisorRut);
     }
     return { estado: 'emitida', folio: r.folio, pdf_url: r.pdf_url || null, proveedor_ref: `sii-${tipo}-${r.folio}`, emitida_por: 'robot' };
   } catch (e) {
@@ -260,4 +341,24 @@ async function probarAutorizado(cred, rutProfesional) {
   }
 }
 
-module.exports = { probarAutorizado, emitir, activo, PASOS, FallaRobot, probarHonorarios, detalleSii, _ejecutar: ejecutar, _flujoHonorarios: flujoHonorarios };
+// Prueba sin emitir de la boleta del local: entra a E-Boleta y deja elegida la
+// empresa del local.
+async function probarEboleta(cred, rutEmpresa) {
+  let navegador;
+  try {
+    navegador = await abrirNavegador();
+    const page = await navegador.newPage();
+    await loginEboleta(page, cred.rut, cred.clave);
+    await elegirEmpresa(page, rutEmpresa);
+    const sel = await page.evaluate(() => (document.querySelector('.v-select__selections, .v-select') || {}).innerText || '');
+    return { ok: true, empresa: sel.replace(/\s+/g, ' ').replace(/^refresh\s*/i, '').trim().slice(0, 80) };
+  } catch (e) {
+    console.error('robot sii eboleta prueba:', String(e && e.message).slice(0, 2000));
+    const m = String((e && e.message) || '');
+    return { ok: false, error: /browserType\.launch|chromium/i.test(m) ? 'El navegador del robot no pudo arrancar en el servidor.' : (m.split('\n')[0].slice(0, 160) || 'Falla en E-Boleta.') };
+  } finally {
+    if (navegador) await navegador.close().catch(() => {});
+  }
+}
+
+module.exports = { probarEboleta, _flujoEboleta: flujoEboleta, _loginEboleta: loginEboleta, probarAutorizado, emitir, activo, PASOS, FallaRobot, probarHonorarios, detalleSii, _ejecutar: ejecutar, _flujoHonorarios: flujoHonorarios };

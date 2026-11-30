@@ -29,8 +29,10 @@ reintenta sola.
 
 **Estado (30-11-2026):** Essentials en `sii`. Honorarios automáticos ENCENDIDOS
 (`SII_ROBOT_HONORARIOS=1`; probado en el SII real: folio 799 emitido y anulado,
-y "Probar conexión" correcta desde Vercel). Boleta del local (E-Boleta) todavía
-por emitir a mano: falta ver la respuesta del SII tras emitir (primer cobro real).
+y "Probar conexión" correcta desde Vercel). Boleta del local (E-Boleta): mapeada y
+probada (boleta 5.002 emitida y anulada con NC N° 1); se activa con
+`SII_ROBOT_EBOLETA=1` después de "Probar conexión con E-Boleta" en Impuestos.
+Las anulaciones (nota de crédito) siguen a mano: el SII pide captcha.
 Honorarios "por usuario autorizado": falta mapear la pantalla de elegir a nombre
 de quién (aparece cuando un profesional autoriza).
 
