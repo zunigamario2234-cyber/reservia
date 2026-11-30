@@ -25,7 +25,7 @@ const PASOS = {
   login: { rut: '#rutcntr', clave: '#clave', entrar: '#bt_ingresar' },
   // E-Boleta (local): mapeado y probado el 30-11-2026 (boleta 5.002 emitida y
   // anulada con NC N° 1). Ver flujoEboleta().
-  eboleta: { url: 'https://eboleta.sii.cl/emitir/' },
+  eboleta: { url: 'https://eboleta.sii.cl/' },  // entrar por la raíz: /emitir/ directo arma mal el OAuth ("No se encontró la página")
   // Honorarios: mapeado y probado en el sitio real el 30-11-2026 (folio 799,
   // emitido y anulado). Ver flujoHonorarios().
   honorarios: { destino: 'https://loa.sii.cl/cgi_IMT/TMBECN_ValidaTimbrajeContrib.cgi?modo=1' },
@@ -64,7 +64,7 @@ async function loginEboleta(page, rut, clave) {
     try { await campoRut.waitFor({ state: 'visible', timeout: 20000 }); }
     catch (e) {
       const t = ((await page.textContent('body').catch(() => '')) || '').replace(/\s+/g, ' ').trim().slice(0, 140);
-      throw new FallaRobot(`E-Boleta no mostró el inicio de sesión (${page.url().split('?')[0]} — ${t}).`);
+      throw new FallaRobot(`E-Boleta no mostró el inicio de sesión (${page.url().split('?')[0]}${page.url().includes('client_id') ? ' con parámetros' : ' sin parámetros'} — ${t}).`);
     }
     await campoRut.click(); await campoRut.type(rut, { delay: 20 });
     await campoClave.click(); await campoClave.type(clave, { delay: 20 });
