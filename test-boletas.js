@@ -180,6 +180,16 @@ async function llamar(body, user, headers) {
   ok('Honorarios: la comisión va tal cual, sin llevarla a bruto', hon && hon.tipo_dte === 0 && hon.monto_total === 9000 && hloc.monto_total === 6000 && hloc.tipo_dte === 39, r);
   ok('Honorarios: llave con tipo 0', hon.llave === 'cobro:h1|profesional|m1|0', hon);
 
+  // Visitas que guardan al profesional solo por nombre (caso real de Essentials)
+  r = repartir({ origen: { tipo: 'cobro', id: 'n1' }, negocio: { ...NEG, boletas_modo: 'dos', modo_comision: 'neto_iva' },
+    barberos: [{ id: 'm1', nombre: 'MARIO', boletas_emisor_ref: '20425824-4', boletas_tipo_dte: 0 }, { id: 'f1', nombre: 'FELIPE', boletas_emisor_ref: '19211674-0', boletas_tipo_dte: 0 }],
+    visitas: [{ valor: 14000, comision_monto: 5882, barbero_id: null, barbero_nombre: ' Mario ', servicio: 'Essential Beard', metodo_pago: 'Débito', estado: 'Atendida' }], productos: [] });
+  ok('Por nombre: honorarios $5.882 de Mario y local $8.118', r.length === 2 && r.find(x => x.emisor === 'profesional').barbero_id === 'm1' && r.find(x => x.emisor === 'profesional').monto_total === 5882 && r.find(x => x.emisor === 'local').monto_total === 8118, r);
+  r = repartir({ origen: { tipo: 'cobro', id: 'n2' }, negocio: { ...NEG, boletas_modo: 'dos' },
+    barberos: [{ id: 'm1', nombre: 'Mario', boletas_emisor_ref: 'x', boletas_tipo_dte: 0 }, { id: 'm2', nombre: 'MARIO', boletas_emisor_ref: 'y', boletas_tipo_dte: 0 }],
+    visitas: [{ valor: 10000, comision_monto: 5000, barbero_nombre: 'Mario', servicio: 'Corte', estado: 'Atendida' }], productos: [] });
+  ok('Por nombre repetido: no adivina, va al local', r.length === 1 && r[0].emisor === 'local' && r[0].monto_total === 10000, r);
+
   reset({ boletas_proveedor: 'manual', boletas_emisor_ref: '76123456-0' });
   DB.barberos[0].boletas_tipo_dte = 0; DB.barberos[0].boletas_emisor_ref = '11111111-1';
   a = await llamar({ accion: 'emitir', cobroId: COBRO }, U_DUENO);

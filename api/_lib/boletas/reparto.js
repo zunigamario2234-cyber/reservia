@@ -52,6 +52,18 @@ function repartir({ origen, negocio, barberos, visitas, productos }) {
   const prods = productos || [];
   const tipoLocal = Number(negocio.boletas_tipo_dte) || 39;
   const porId = new Map((barberos || []).map(b => [b.id, b]));
+  // Muchas visitas guardan al profesional solo por su NOMBRE (barbero_nombre):
+  // visitas.barbero_id es una columna antigua que casi nunca se llena. Se busca
+  // por nombre, sin mayúsculas ni espacios extra, y solo si el nombre es único
+  // en el negocio (dos "Mario" → no se adivina: va a la boleta del local).
+  const norm = t => String(t || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
+  const porNombre = new Map(), repetidos = new Set();
+  for (const b of barberos || []) {
+    const k = norm(b.nombre); if (!k) continue;
+    if (porNombre.has(k)) repetidos.add(k); else porNombre.set(k, b);
+  }
+  const barberoDe = v => (v.barbero_id && porId.get(v.barbero_id)) ||
+    (!repetidos.has(norm(v.barbero_nombre)) && porNombre.get(norm(v.barbero_nombre))) || null;
   const ref = `${origen.tipo}:${origen.id}`;
 
   const local = { monto: 0, textos: [] };
@@ -60,7 +72,7 @@ function repartir({ origen, negocio, barberos, visitas, productos }) {
   for (const v of vivas) {
     const valor = Math.max(0, Math.round(Number(v.valor) || 0));
     if (!valor) continue;
-    const b = v.barbero_id ? porId.get(v.barbero_id) : null;
+    const b = barberoDe(v);
     const emite = negocio.boletas_modo === 'dos' && b && String(b.boletas_emisor_ref || '').trim();
     if (!emite) { local.monto += valor; local.textos.push(v.servicio); continue; }
     const tipoB = b.boletas_tipo_dte === TIPO_HONORARIOS ? TIPO_HONORARIOS : (Number(b.boletas_tipo_dte) || tipoLocal);
