@@ -610,7 +610,7 @@ function cambiarTab(tab){
     document.getElementById('tab-btn-'+t).classList.toggle('active',tab===t);
   });
   window.scrollTo(0,0);
-  if(tab==='comisiones') comCargar();
+  if(tab==='comisiones'){ comCargar(); cargarBoletasMi(); }
   if(tab==='metricas') cargarMetricasFull();
 }
 
@@ -1903,7 +1903,14 @@ async function cargarBoletasMi(){
   if(!caja||!BARBERO) return;
   try{
     // Consulta aparte: si la base aún no tiene boletas, Mi Agenda sigue igual.
-    if(BOL_PROVEEDOR===null){ const {data,error}=await sb.from('barberias').select('boletas_proveedor').eq('id',NEGOCIO_ID).single(); BOL_PROVEEDOR=error?'':(data?.boletas_proveedor||''); }
+    // Se consulta cada vez (no se recuerda): si el dueño cambia el modo o activa
+    // al profesional, aparece al abrir "Mis ventas" sin cerrar la app.
+    const [{data:neg,error:eN},{data:yo}]=await Promise.all([
+      sb.from('barberias').select('boletas_proveedor').eq('id',NEGOCIO_ID).single(),
+      sb.from('barberos').select('boletas_tipo_dte,boletas_emisor_ref').eq('id',BARBERO.id).maybeSingle()
+    ]);
+    BOL_PROVEEDOR=eN?'':(neg?.boletas_proveedor||'');
+    if(yo){ BARBERO.boletas_tipo_dte=yo.boletas_tipo_dte; BARBERO.boletas_emisor_ref=yo.boletas_emisor_ref; }
     const emite=['manual','sii'].includes(BOL_PROVEEDOR)&&BARBERO.boletas_tipo_dte===0;
     if(!emite){ caja.hidden=true; aviso.hidden=true; return; }
     const {data:pend}=await sb.from('boletas').select('id,fecha,monto_total,detalle,cliente_nombre,estado,error').eq('barbero_id',BARBERO.id).in('estado',['por_emitir','error','desconocido','rechazada']).order('created_at',{ascending:true}).limit(50);

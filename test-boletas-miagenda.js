@@ -10,6 +10,7 @@ const res=[]; const ok=(n,c,x)=>res.push((c?'OK    ':'FALLO ')+n+(c?'':'  -> '+J
  await p.route(/supabase\.co\//, r=>{const u=r.request().url(); const acc=r.request().headers()['accept']||''; const json=o=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(o)});
    if(/rpc\/boletas_credenciales_estado/.test(u)) return json([]);
    if(/\/barberias\?/.test(u)&&/boletas_proveedor/.test(u)) return json(/pgrst\.object/.test(acc)?{boletas_proveedor:PROV}:[{boletas_proveedor:PROV}]);
+   if(/\/barberos\?/.test(u)&&/boletas_tipo_dte/.test(u)){ const t=/id=eq\.p2/.test(u)?null:0; return json(/pgrst\.object/.test(acc)?{boletas_tipo_dte:t,boletas_emisor_ref:'x'}:[{boletas_tipo_dte:t,boletas_emisor_ref:'x'}]); }
    if(/\/boletas\?/.test(u)) return json(PEND);
    json([]);});
  await p.route(/\/api\/boletas$/, async r=>{ const body=JSON.parse(r.request().postData()||'{}'); api.push(body);
@@ -40,6 +41,9 @@ const res=[]; const ok=(n,c,x)=>res.push((c?'OK    ':'FALLO ')+n+(c?'':'  -> '+J
  PROV='ninguno';
  const r4=await p.evaluate(async()=>{ BOL_PROVEEDOR=null; BARBERO={id:'p1',nombre:'MARIO',boletas_tipo_dte:0}; await cargarBoletasMi(); return !document.getElementById('bol-mi').hidden; });
  ok('Boletas desactivadas: no aparece nada',r4===false);
+ PROV='sii';
+ const r5=await p.evaluate(async()=>{ BARBERO={id:'p1',nombre:'MARIO',boletas_tipo_dte:null}; cambiarTab('comisiones'); await new Promise(r=>setTimeout(r,500)); return {caja:!document.getElementById('bol-mi').hidden,clave:!document.getElementById('bol-mi-clave').hidden}; });
+ ok('Al abrir Mis ventas revisa de nuevo (sin cerrar la app) y muestra la clave',r5.caja&&r5.clave,r5);
  const w=await p.evaluate(()=>({sw:document.documentElement.scrollWidth,vw:innerWidth}));
  ok('Sin desborde en celular',w.sw<=w.vw+1,w);
  ok('sin errores de página',errs.length===0,errs);
