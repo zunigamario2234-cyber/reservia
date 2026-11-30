@@ -5,11 +5,11 @@ const res=[]; const ok=(n,c,x)=>res.push((c?'OK    ':'FALLO ')+n+(c?'':'  -> '+J
  const b=await chromium.launch(); const p=await b.newPage({viewport:{width:390,height:860}}); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
  let PEND=[{id:'h1',fecha:'2026-11-30',monto_total:9000,detalle:'Corte y barba',cliente_nombre:'Juan Pérez',estado:'por_emitir',error:'Emisión automática aún no activada: emítela en el SII y anota el folio.'},
            {id:'h2',fecha:'2026-11-30',monto_total:7000,detalle:'Corte',cliente_nombre:'Luis',estado:'por_emitir',error:null}];
- let PROV='sii'; const api=[];
+ let PROV='sii', HMODO='clave_propia'; const api=[];
  await p.route(/^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|unpkg\.com)\//, r=>{const m='/tmp/cdn/node_modules/@supabase/supabase-js/dist/umd/supabase.js';return /supabase-js/.test(r.request().url())&&fs.existsSync(m)?r.fulfill({status:200,contentType:'application/javascript',body:fs.readFileSync(m)}):r.fulfill({status:200,contentType:'application/javascript',body:''});});
  await p.route(/supabase\.co\//, r=>{const u=r.request().url(); const acc=r.request().headers()['accept']||''; const json=o=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(o)});
-   if(/rpc\/boletas_credenciales_estado/.test(u)) return json([]);
-   if(/\/barberias\?/.test(u)&&/boletas_proveedor/.test(u)) return json(/pgrst\.object/.test(acc)?{boletas_proveedor:PROV}:[{boletas_proveedor:PROV}]);
+   if(/rpc\/boletas_credenciales_estado/.test(u)) return json(HMODO==='autorizado'?[{titular:'local',barbero_id:null,rut_visible:'•••824-4',rut_autorizado:'20425824-4'}]:[]);
+   if(/\/barberias\?/.test(u)&&/boletas_proveedor/.test(u)) return json(/pgrst\.object/.test(acc)?{boletas_proveedor:PROV,boletas_hon_modo:HMODO}:[{boletas_proveedor:PROV,boletas_hon_modo:HMODO}]);
    if(/\/barberos\?/.test(u)&&/boletas_tipo_dte/.test(u)){ const t=/id=eq\.p2/.test(u)?null:0; return json(/pgrst\.object/.test(acc)?{boletas_tipo_dte:t,boletas_emisor_ref:'x'}:[{boletas_tipo_dte:t,boletas_emisor_ref:'x'}]); }
    if(/\/boletas\?/.test(u)) return json(PEND);
    json([]);});
@@ -45,6 +45,9 @@ const res=[]; const ok=(n,c,x)=>res.push((c?'OK    ':'FALLO ')+n+(c?'':'  -> '+J
  const r5=await p.evaluate(async()=>{ BARBERO={id:'p1',nombre:'MARIO',boletas_tipo_dte:null}; cambiarTab('comisiones'); await new Promise(r=>setTimeout(r,500)); return {caja:!document.getElementById('bol-mi').hidden,clave:!document.getElementById('bol-mi-clave').hidden}; });
  ok('Al abrir Mis ventas revisa de nuevo (sin cerrar la app) y muestra la clave',r5.caja&&r5.clave,r5);
  const w=await p.evaluate(()=>({sw:document.documentElement.scrollWidth,vw:innerWidth}));
+ HMODO='autorizado';
+ const r6=await p.evaluate(async()=>{ BARBERO={id:'p1',nombre:'MARIO',boletas_tipo_dte:0}; await cargarBoletasMi(); return {form:document.getElementById('bol-mi-clave-form').hidden,btn:document.getElementById('bol-mi-btn-guardar').hidden,txt:document.getElementById('bol-mi-autorizar').textContent}; });
+ ok('Modo autorizado: no pide clave y muestra a quién autorizar',r6.form&&r6.btn&&/20425824-4/.test(r6.txt)&&/Autorizar usuarios/.test(r6.txt),r6);
  ok('Sin desborde en celular',w.sw<=w.vw+1,w);
  ok('sin errores de página',errs.length===0,errs);
  console.log(res.join('\n')); console.log(res.filter(x=>x.startsWith('FALLO')).length+' fallos de '+res.length); await b.close();

@@ -848,6 +848,13 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <div class="fr"><div class="fg"><label>RUT</label><input id="bol-sii-rut" type="text" maxlength="12" placeholder="12.345.678-5" autocomplete="off"></div>
       <div class="fg"><label>Clave tributaria</label><input id="bol-sii-clave" type="password" maxlength="64" autocomplete="new-password"></div></div>
       <button class="btn btn-primary btn-sm" onclick="bolGuardarClave('local')">Guardar clave</button>
+      <div class="fg" style="margin-top:14px"><label>Boletas de honorarios de los profesionales</label>
+        <select id="bol-hon-modo" onchange="bolGuardarHonModo()">
+          <option value="autorizado">Cada profesional autoriza a este usuario en el SII (no entrega su clave)</option>
+          <option value="clave_propia">Cada profesional guarda su propia clave en Mi Agenda</option>
+        </select>
+        <div id="bol-hon-ayuda" style="font-size:12px;color:var(--text2);line-height:1.6;margin-top:6px"></div>
+      </div>
     </div>
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin:4px 0 12px"><input type="checkbox" id="bol-correo" style="width:auto" onchange="bolGuardar()"> Enviar las boletas al cliente por correo</label>
     <div id="bol-profes" style="display:none;margin-bottom:14px">
@@ -9228,7 +9235,7 @@ async function bolGuardarClave(titular,barberoId){
 async function bolProbarRobot(id){
   notify('Probando con el SII… (unos 20 segundos, no se emite nada)');
   try{ const j=await bolApi('probar_robot',{barberoId:id}); const p=j.prueba||{};
-    notify(p.ok?`Conexión correcta ✓ ${p.nombre||''}${p.ultimo_folio?' · última boleta N° '+p.ultimo_folio:''}`:('No se pudo: '+(p.error||'revisa la clave')), p.ok?undefined:'err');
+    notify(p.ok?(j.modo==='autorizado'?'Autorizado ✓ El robot puede emitir sus boletas':`Conexión correcta ✓ ${p.nombre||''}${p.ultimo_folio?' · última boleta N° '+p.ultimo_folio:''}`):('No se pudo: '+(p.error||'revisa la clave')), p.ok?undefined:'err');
   }catch(e){ notify(e.message,'err'); }
 }
 let BOL_CLAVES=[];
@@ -9236,6 +9243,7 @@ async function bolCargarClaves(){
   try{ const {data}=await sb.rpc('boletas_credenciales_estado'); BOL_CLAVES=data||[]; }catch(e){ BOL_CLAVES=[]; }
   const loc=BOL_CLAVES.find(c=>c.titular==='local');
   const e=document.getElementById('bol-sii-local-estado'); if(e) e.innerHTML=loc?`<strong>Guardada: RUT ${escHtml(loc.rut_visible)}</strong>.`:'<strong>Todavía no hay clave guardada.</strong>';
+  bolPintarHonModo();
   (S.barberos||[]).forEach(p=>{ const x=document.getElementById('bol-clave-est-'+p.id); if(x){ const c=BOL_CLAVES.find(k=>k.barbero_id===p.id); x.textContent=c?'Guardada ('+c.rut_visible+')':'Sin clave'; x.style.color=c?'var(--text2)':'var(--alerta-texto,#e05050)'; } });
 }
 function bolToggleClaveProfe(id){ const f=document.getElementById('bol-clave-form-'+id); if(f) f.hidden=!f.hidden; }
@@ -9252,6 +9260,21 @@ async function bolGuardar(){
   Object.assign(S.barberia,payload);
   notify(payload.boletas_proveedor==='emisso'||payload.boletas_proveedor==='sii'?'Guardado ✓ Ojo: cada boleta es real, el SII no tiene modo de prueba.':'Guardado ✓');
   bolRender(true);
+}
+const BOL_PASOS_AUTORIZAR=rut=>`<strong>Paso a paso para cada profesional (una sola vez):</strong> entra a sii.cl con tu RUT y tu clave → Servicios online → Boletas de honorarios electrónicas → Emisor de boleta de honorarios → <em>Autorizar o revocar a un usuario autorizado</em> → <em>Autorizar usuarios</em> → escribe el RUT <strong>${rut?escHtml(rut):'del usuario autorizado'}</strong> y confirma. Puede quitar el permiso cuando quiera en el mismo lugar.`;
+function bolPintarHonModo(){
+  const sel=document.getElementById('bol-hon-modo'); if(!sel) return;
+  const modo=S.barberia?.boletas_hon_modo||'clave_propia'; sel.value=modo;
+  const loc=(BOL_CLAVES||[]).find(c=>c.titular==='local');
+  document.getElementById('bol-hon-ayuda').innerHTML=modo==='autorizado'
+    ?BOL_PASOS_AUTORIZAR(loc&&loc.rut_autorizado)+' Después, en la tabla de abajo, usa "Probar" para confirmar que quedó autorizado.'
+    :'Cada profesional escribe su RUT y su clave del SII en su Mi Agenda (pestaña Mis ventas). Se guardan cifradas.';
+}
+async function bolGuardarHonModo(){
+  const v=document.getElementById('bol-hon-modo').value;
+  const {error}=await sb.from('barberias').update({boletas_hon_modo:v}).eq('id',S.barberia.id);
+  if(error){ notify(error.message,'err'); return; }
+  S.barberia.boletas_hon_modo=v; notify('Guardado ✓'); bolRender(true);
 }
 async function bolGuardarProfe(id){
   const ref=(document.getElementById('bol-pref-'+id).value||'').trim()||null;
@@ -9310,6 +9333,7 @@ function bolRender(sinCampos){
     document.getElementById('bol-profes-ayuda').textContent=porRut?'Profesionales que emiten su propia boleta (normalmente de honorarios). Si dejas el RUT vacío, su parte va en la boleta del local.':'Profesionales que emiten su propia boleta. Si dejas el id vacío, su parte va en la boleta del local.';
     document.getElementById('bol-profes-th-ref').textContent=porRut?'RUT del profesional':'Id en el proveedor';
     document.getElementById('bol-profes-th-clave').style.display=esSii?'':'none';
+    document.getElementById('bol-profes-th-clave').textContent=b.boletas_hon_modo==='autorizado'?'Autorización SII':'Clave SII';
     document.getElementById('bol-profes-filas').innerHTML=(S.barberos||[]).filter(p=>p.activo!==false).map(p=>`<tr>
       <td data-label="Profesional">${escHtml(p.nombre)}</td>
       <td data-label="${porRut?'RUT del profesional':'Id en el proveedor'}"><input id="bol-pref-${p.id}" type="text" maxlength="80" value="${escHtml(p.boletas_emisor_ref||'')}" placeholder="Vacío = no emite" onchange="bolGuardarProfe('${p.id}')"></td>
@@ -9318,7 +9342,8 @@ function bolRender(sinCampos){
         <option value="0"${p.boletas_tipo_dte===0?' selected':''}>Honorarios, sin IVA</option>
         <option value="39"${p.boletas_tipo_dte===39?' selected':''}>Con IVA (39)</option>
         <option value="41"${p.boletas_tipo_dte===41?' selected':''}>Exenta (41)</option></select></td>
-      ${esSii?`<td data-label="Clave SII"><span id="bol-clave-est-${p.id}" style="font-size:12px">…</span> <button class="btn btn-ghost btn-sm" onclick="bolToggleClaveProfe('${p.id}')">Cambiar</button>
+      ${esSii&&b.boletas_hon_modo==='autorizado'?`<td data-label="Autorización SII"><button class="btn btn-ghost btn-sm" onclick="bolProbarRobot('${p.id}')">Probar autorización (no emite)</button></td>`:''}
+      ${esSii&&b.boletas_hon_modo!=='autorizado'?`<td data-label="Clave SII"><span id="bol-clave-est-${p.id}" style="font-size:12px">…</span> <button class="btn btn-ghost btn-sm" onclick="bolToggleClaveProfe('${p.id}')">Cambiar</button>
         <div id="bol-clave-form-${p.id}" hidden style="margin-top:8px;display:grid;gap:6px">
           <input id="bol-sii-rut-${p.id}" type="text" maxlength="12" placeholder="RUT" autocomplete="off" value="${escHtml(p.boletas_emisor_ref||'')}">
           <input id="bol-sii-clave-${p.id}" type="password" maxlength="64" placeholder="Clave tributaria" autocomplete="new-password">

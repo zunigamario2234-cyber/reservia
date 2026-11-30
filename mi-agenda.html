@@ -279,11 +279,14 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
         <div style="font-weight:700;margin-bottom:4px">Tus boletas de honorarios</div>
         <div id="bol-mi-pend"></div>
         <div id="bol-mi-clave" hidden style="margin-top:12px;padding-top:12px;border-top:1px solid var(--borde)">
+          <div id="bol-mi-autorizar" hidden style="font-size:12px;color:var(--texto-suave);line-height:1.6;margin-bottom:10px"></div>
+          <div id="bol-mi-clave-form">
           <div style="font-size:13px;font-weight:600">Tu clave del SII</div>
           <div style="font-size:12px;color:var(--texto-suave);line-height:1.5;margin:4px 0 10px">Con tu RUT y tu clave tributaria, Reservia emite tus boletas de honorarios por ti al cobrar. Se guarda cifrada y nadie puede verla, ni el dueño. <span id="bol-mi-clave-est"></span></div>
           <div class="fr"><div class="form-group"><label>RUT</label><input id="bol-mi-rut" type="text" maxlength="12" placeholder="12.345.678-5" autocomplete="off"></div>
           <div class="form-group"><label>Clave tributaria</label><input id="bol-mi-pass" type="password" maxlength="64" autocomplete="new-password"></div></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" style="width:auto;flex:1" onclick="bolMiGuardarClave()">Guardar clave</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="bol-mi-btn-guardar" style="width:auto;flex:1" onclick="bolMiGuardarClave()">Guardar clave</button>
           <button class="btn btn-ghost" style="width:auto;flex:1" onclick="bolMiProbar()">Probar conexión con el SII</button></div>
           <div id="bol-mi-msg" style="font-size:12px;margin-top:6px"></div>
         </div>
@@ -1906,7 +1909,7 @@ async function cargarBoletasMi(){
     // Se consulta cada vez (no se recuerda): si el dueño cambia el modo o activa
     // al profesional, aparece al abrir "Mis ventas" sin cerrar la app.
     const [{data:neg,error:eN},{data:yo}]=await Promise.all([
-      sb.from('barberias').select('boletas_proveedor').eq('id',NEGOCIO_ID).single(),
+      sb.from('barberias').select('boletas_proveedor,boletas_hon_modo').eq('id',NEGOCIO_ID).single(),
       sb.from('barberos').select('boletas_tipo_dte,boletas_emisor_ref').eq('id',BARBERO.id).maybeSingle()
     ]);
     BOL_PROVEEDOR=eN?'':(neg?.boletas_proveedor||'');
@@ -1925,6 +1928,12 @@ async function cargarBoletasMi(){
     const bc=document.getElementById('bol-mi-clave'); bc.hidden=BOL_PROVEEDOR!=='sii';
     if(BOL_PROVEEDOR==='sii'){
       const {data:est}=await sb.rpc('boletas_credenciales_estado');
+      const autorizado=neg?.boletas_hon_modo==='autorizado';
+      const loc=(est||[]).find(c=>c.titular==='local');
+      document.getElementById('bol-mi-clave-form').hidden=autorizado;
+      document.getElementById('bol-mi-btn-guardar').hidden=autorizado;
+      const au=document.getElementById('bol-mi-autorizar'); au.hidden=!autorizado;
+      if(autorizado) au.innerHTML=`<strong style="color:var(--texto)">No necesitas entregar tu clave.</strong> Autoriza una sola vez en el SII al usuario del local: entra a sii.cl con tu RUT y tu clave → Servicios online → Boletas de honorarios electrónicas → Emisor de boleta de honorarios → <em>Autorizar o revocar a un usuario autorizado</em> → <em>Autorizar usuarios</em> → escribe el RUT <strong style="color:var(--texto)">${loc&&loc.rut_autorizado?escapeHtml(loc.rut_autorizado):'que te indique el dueño'}</strong> y confirma. Después toca "Probar conexión con el SII".`;
       const mia=(est||[]).find(c=>c.barbero_id===BARBERO.id);
       document.getElementById('bol-mi-clave-est').innerHTML=mia?`<strong>Guardada (RUT ${escapeHtml(mia.rut_visible)}).</strong>`:'<strong>Todavía no la guardas.</strong>';
     }
@@ -1941,7 +1950,7 @@ async function bolMiAnotar(id){
 async function bolMiProbar(){
   const msg=document.getElementById('bol-mi-msg'); msg.textContent='Probando con el SII… (unos 20 segundos, no se emite nada)';
   try{ const j=await bolMiApi('probar_robot',{}); const p=j.prueba||{};
-    msg.textContent=p.ok?`Conexión correcta ✓ ${p.nombre||''}${p.ultimo_folio?' · última boleta N° '+p.ultimo_folio:''}`:('No se pudo: '+(p.error||'revisa tu clave'));
+    msg.textContent=p.ok?(j.modo==='autorizado'?'Autorización correcta ✓ Reservia ya puede emitir tus boletas.':`Conexión correcta ✓ ${p.nombre||''}${p.ultimo_folio?' · última boleta N° '+p.ultimo_folio:''}`):('No se pudo: '+(p.error||'revisa tu clave'));
   }catch(e){ msg.textContent=e.message; }
 }
 async function bolMiGuardarClave(){
