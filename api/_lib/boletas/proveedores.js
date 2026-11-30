@@ -180,15 +180,22 @@ const manual = {
 // Boleta del local: E-Boleta con el usuario autorizado (clave titular 'local'),
 // emisor_ref = RUT del local. Honorarios (tipo 0): con el RUT y la clave del
 // profesional. Ver _lib/boletas/sii.js para los interruptores y las garantías.
+// Honorarios con boletas_hon_modo = 'autorizado': se entra con la clave del
+// usuario autorizado del negocio (titular 'local') y se emite "por usuario
+// autorizado" a nombre del profesional (su RUT va en emisor_ref).
 async function credencialDe(b) {
   const { supabaseGet } = require('../resend');
   const { descifrar } = require('./boveda');
-  const filtro = Number(b.tipo_dte) === 0
-    ? `titular=eq.profesional&barbero_id=eq.${b.barbero_id}`
-    : `titular=eq.local&barberia_id=eq.${b.barberia_id}`;
+  let autorizadoPara = null;
+  let filtro = `titular=eq.local&barberia_id=eq.${b.barberia_id}`;
+  if (Number(b.tipo_dte) === 0) {
+    const neg = (await supabaseGet(`barberias?id=eq.${b.barberia_id}&select=boletas_hon_modo`))[0] || {};
+    if (neg.boletas_hon_modo === 'autorizado') autorizadoPara = b.emisor_ref || null;
+    else filtro = `titular=eq.profesional&barbero_id=eq.${b.barbero_id}`;
+  }
   const f = (await supabaseGet(`sii_credenciales?${filtro}&select=rut,clave_cifrada`))[0];
   if (!f) return null;
-  return { rut: f.rut, clave: descifrar(f.clave_cifrada) };
+  return { rut: f.rut, clave: descifrar(f.clave_cifrada), autorizadoPara };
 }
 const sii = {
   nombre: 'sii',
@@ -198,7 +205,7 @@ const sii = {
     if (Number(b.tipo_dte) === 0 && !b.barbero_id) return { estado: 'por_emitir', error: 'Boleta de honorarios sin profesional.' };
     let cred;
     try { cred = await credencialDe(b); } catch (e) { return { estado: 'por_emitir', error: 'No se pudo leer la clave guardada del SII.' }; }
-    if (!cred) return { estado: 'por_emitir', error: Number(b.tipo_dte) === 0 ? 'El profesional no ha guardado su clave del SII en Mi Agenda.' : 'Falta la clave del usuario autorizado del local (Impuestos).' };
+    if (!cred) return { estado: 'por_emitir', error: Number(b.tipo_dte) === 0 ? 'Falta la clave del SII (del profesional, o del usuario autorizado si emite por autorización).' : 'Falta la clave del usuario autorizado del local (Impuestos).' };
     return robot.emitir(b, cred, b.emisor_ref);
   },
   // Sin respuesta segura (la función murió a mitad): pudo haber salido.

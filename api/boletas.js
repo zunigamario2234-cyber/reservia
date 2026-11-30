@@ -44,7 +44,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REINTENTABLES = ['pendiente', 'error', 'desconocido', 'en_proceso'];
 const ESPERA_MIN = [1, 5, 15, 60, 180, 720];
 const MAX_INTENTOS = 12;
-const CAMPOS_NEGOCIO = 'id,nombre,boletas_proveedor,boletas_modo,boletas_tipo_dte,boletas_emisor_ref,boletas_enviar_correo,modo_comision,iva_pct';
+const CAMPOS_NEGOCIO = 'id,nombre,boletas_hon_modo,boletas_proveedor,boletas_modo,boletas_tipo_dte,boletas_emisor_ref,boletas_enviar_correo,modo_comision,iva_pct';
 const CAMPOS_BOLETA = 'id,barberia_id,cobro_id,visita_id,origen,emisor,barbero_id,emisor_ref,proveedor,tipo_dte,monto_total,detalle,medio_pago,cliente_nombre,cliente_correo,cliente_rut,llave,idem_key,estado,folio,pdf_url,proveedor_ref,error,intentos,correo_enviado_at';
 // Una boleta "por emitir" (o que el robot no pudo) se puede anotar a mano.
 // Nunca una que está 'enviando' (el robot la tiene en la mano) ni una emitida.
@@ -336,12 +336,22 @@ const acciones = {
   // funcionan desde el servidor.
   async probar_robot(u, body) {
     const d = await destinoCredencial(u, { titular: 'profesional', barberoId: body.barberoId });
-    const f = (await supabaseGet(`sii_credenciales?${d.filtro}&select=rut,clave_cifrada`))[0];
-    if (!f) throw new Falla(404, 'Primero guarda la clave del SII.');
     const { descifrar } = require('./_lib/boletas/boveda');
     const robot = require('./_lib/boletas/sii');
+    const neg = (await supabaseGet(`barberias?id=eq.${u.barberia_id}&select=boletas_hon_modo`))[0] || {};
+    if (neg.boletas_hon_modo === 'autorizado') {
+      // Se prueba con la clave del usuario autorizado (el profesional no la ve):
+      // ¿este profesional ya lo autorizó en el SII?
+      const loc = (await supabaseGet(`sii_credenciales?titular=eq.local&barberia_id=eq.${u.barberia_id}&select=rut,clave_cifrada`))[0];
+      if (!loc) throw new Falla(404, 'El dueño todavía no guarda la clave del usuario autorizado en Impuestos.');
+      const yo = (await supabaseGet(`barberos?id=eq.${d.barbero_id}&select=boletas_emisor_ref`))[0] || {};
+      if (!yo.boletas_emisor_ref) throw new Falla(400, 'Falta tu RUT en Impuestos (lo pone el dueño).');
+      return { prueba: await robot.probarAutorizado({ rut: loc.rut, clave: descifrar(loc.clave_cifrada) }, yo.boletas_emisor_ref), modo: 'autorizado' };
+    }
+    const f = (await supabaseGet(`sii_credenciales?${d.filtro}&select=rut,clave_cifrada`))[0];
+    if (!f) throw new Falla(404, 'Primero guarda la clave del SII.');
     const r = await robot.probarHonorarios({ rut: f.rut, clave: descifrar(f.clave_cifrada) });
-    return { prueba: r };
+    return { prueba: r, modo: 'clave_propia' };
   },
 
   async borrar_credencial(u, body) {

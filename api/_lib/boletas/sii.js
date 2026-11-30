@@ -29,8 +29,13 @@ const PASOS = {
   eboleta: null,
   // Honorarios: mapeado y probado en el sitio real el 30-11-2026 (folio 799,
   // emitido y anulado). Ver flujoHonorarios().
-  honorarios: { destino: 'https://loa.sii.cl/cgi_IMT/TMBECN_ValidaTimbrajeContrib.cgi?modo=1' }
+  honorarios: { destino: 'https://loa.sii.cl/cgi_IMT/TMBECN_ValidaTimbrajeContrib.cgi?modo=1' },
+  // Honorarios "por usuario autorizado" (TMBEUS_ValidaAutoriz.cgi): la
+  // pantalla de elegir a nombre de quién se emite aparece recién cuando un
+  // profesional autoriza. Se completa con la primera autorización real.
+  honorariosAutorizado: null
 };
+const URL_HON_AUTORIZADORES = 'https://loa.sii.cl/cgi_IMT/TMBEUS_ValidaAutoriz.cgi?modo=1';
 const URL_HON_INICIO = 'https://loa.sii.cl/cgi_IMT/TMBECN_ValidaTimbrajeContrib.cgi?modo=1';
 
 // Fecha de hoy en Chile, para la boleta.
@@ -113,12 +118,27 @@ async function abrirNavegador() {
 async function iniciarSesion(page, rut, clave, destino) {
   const [num, dv] = rut.split('-');
   await page.goto(URL_LOGIN + (destino ? '?' + destino : ''), { waitUntil: 'domcontentloaded', timeout: 20000 });
-  await page.fill(PASOS.login.rut, num + dv);
-  await page.fill(PASOS.login.clave, clave);
-  await Promise.all([page.waitForLoadState('domcontentloaded', { timeout: 20000 }), page.click(PASOS.login.entrar)]);
-  const txt = (await page.content()).toLowerCase();
-  if (/clave.{0,20}(incorrect|err[oó]ne)|rut.{0,20}inv[aá]lid|bloquead/.test(txt)) {
+  // Se escribe como una persona y se sale del campo: la página da formato al
+  // RUT al perder el foco (formatoRut) y lo valida al enviar (validaAut).
+  await page.click(PASOS.login.rut);
+  await page.type(PASOS.login.rut, num + dv, { delay: 20 });
+  await page.click(PASOS.login.clave);
+  await page.type(PASOS.login.clave, clave, { delay: 20 });
+  await page.evaluate(() => { window.alert = m => { window.__alerta = String(m); }; });
+  await Promise.all([
+    page.waitForURL(u => !/IngresoRutClave/.test(String(u)), { timeout: 25000 }).catch(() => {}),
+    page.click(PASOS.login.entrar)
+  ]);
+  await page.waitForLoadState('domcontentloaded', { timeout: 20000 }).catch(() => {});
+  const url = page.url();
+  const txt = ((await page.content().catch(() => '')) || '').toLowerCase();
+  const alerta = await page.evaluate(() => window.__alerta || '').catch(() => '');
+  if (/clave.{0,20}(incorrect|err[oó]ne)|rut.{0,20}inv[aá]lid|bloquead/.test(txt) || /clave|rut/i.test(alerta)) {
     throw new FallaRobot('El SII rechazó el RUT o la clave. Revisa la clave guardada.');
+  }
+  if (/IngresoRutClave|CAutInicio/.test(url)) {
+    const titulo = await page.title().catch(() => '');
+    throw new FallaRobot(`El SII no completó el inicio de sesión (${titulo || 'sin título'}${alerta ? ' · ' + alerta.slice(0, 80) : ''}).`);
   }
 }
 
@@ -153,6 +173,9 @@ async function ejecutar(page, pasos, datos) {
 // b: fila de boletas · cred: { rut, clave } · emisorRut: RUT del local (E-Boleta)
 async function emitir(b, cred, emisorRut) {
   const tipo = Number(b.tipo_dte);
+  if (tipo === 0 && cred && cred.autorizadoPara && !PASOS.honorariosAutorizado) {
+    return { estado: 'por_emitir', error: 'Emisión por usuario autorizado aún no activada: emítela en el SII y anota el folio.' };
+  }
   if (!activo(tipo)) {
     return { estado: 'por_emitir', error: 'Emisión automática aún no activada: emítela en el SII y anota el folio.' };
   }
@@ -194,7 +217,11 @@ async function probarHonorarios(cred) {
     const page = await navegador.newPage();
     await iniciarSesion(page, cred.rut, cred.clave, PASOS.honorarios.destino);
     await page.goto(URL_HON_INICIO, { waitUntil: 'domcontentloaded', timeout: 25000 });
-    await page.waitForSelector('input[value=RETCONTRIBUYENTE]', { timeout: 20000 });
+    try { await page.waitForSelector('input[value=RETCONTRIBUYENTE]', { timeout: 20000 }); }
+    catch (e) {
+      const t = ((await page.textContent('body').catch(() => '')) || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      throw new Error(`No apareció el formulario del SII. Página: ${page.url().split('?')[0].split('/').pop()} — ${t}`);
+    }
     await page.check('input[value=RETCONTRIBUYENTE]');
     await page.selectOption('select[name=TipoEmision]', 'SI');
     await page.evaluate(() => { document.formulario.sin_destinatario.value = 'SI'; });
@@ -210,4 +237,27 @@ async function probarHonorarios(cred) {
   }
 }
 
-module.exports = { emitir, activo, PASOS, FallaRobot, probarHonorarios, detalleSii, _ejecutar: ejecutar, _flujoHonorarios: flujoHonorarios };
+// Prueba sin emitir para el modo "usuario autorizado": entra con la clave del
+// autorizado y revisa que el profesional (rutProfesional) aparezca en su
+// lista de autorizadores del SII.
+async function probarAutorizado(cred, rutProfesional) {
+  let navegador;
+  try {
+    navegador = await abrirNavegador();
+    const page = await navegador.newPage();
+    await iniciarSesion(page, cred.rut, cred.clave, URL_HON_AUTORIZADORES);
+    await page.goto(URL_HON_AUTORIZADORES, { waitUntil: 'domcontentloaded', timeout: 25000 });
+    const txt = (await page.textContent('body')).replace(/\./g, '');
+    const num = String(rutProfesional || '').split('-')[0];
+    if (/no tiene autorizadores/i.test(txt)) return { ok: false, error: 'Todavía nadie autorizó a este usuario en el SII.' };
+    return num && txt.includes(num) ? { ok: true, autorizado: true } : { ok: false, error: 'El profesional todavía no autoriza a este usuario en el SII.' };
+  } catch (e) {
+    console.error('robot sii autorizado:', String(e && e.message).slice(0, 2000));
+    const m = String((e && e.message) || '');
+    return { ok: false, error: /browserType\.launch|chromium/i.test(m) ? 'El navegador del robot no pudo arrancar en el servidor.' : (m.split('\n')[0].slice(0, 160) || 'Falla en el sitio del SII.') };
+  } finally {
+    if (navegador) await navegador.close().catch(() => {});
+  }
+}
+
+module.exports = { probarAutorizado, emitir, activo, PASOS, FallaRobot, probarHonorarios, detalleSii, _ejecutar: ejecutar, _flujoHonorarios: flujoHonorarios };

@@ -84,3 +84,23 @@ grant execute on function public.boletas_credenciales_estado() to authenticated;
 -- ── VERIFICACIÓN ─────────────────────────────────────────────────────────────
 -- select count(*) from public.sii_credenciales;           → 0
 -- select * from public.boletas_credenciales_estado();     → vacío, sin error
+
+-- ── Honorarios "por usuario autorizado" (30-11-2026) ────────────────────────
+alter table public.barberias add column if not exists boletas_hon_modo text not null default 'clave_propia';
+alter table public.barberias drop constraint if exists barberias_boletas_hon_modo_chk;
+alter table public.barberias add constraint barberias_boletas_hon_modo_chk check (boletas_hon_modo in ('clave_propia','autorizado'));
+drop function if exists public.boletas_credenciales_estado();
+create function public.boletas_credenciales_estado()
+returns table (titular text, barbero_id uuid, rut_visible text, rut_autorizado text, updated_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select c.titular, c.barbero_id,
+         '•••' || right(split_part(c.rut, '-', 1), 3) || '-' || split_part(c.rut, '-', 2),
+         case when c.titular = 'local' then c.rut end,
+         c.updated_at
+    from sii_credenciales c
+   where c.barberia_id = auth_barberia_id()
+     and (auth_rol() in ('dueno','recepcion')
+          or (auth_rol() = 'profesional' and (c.barbero_id = auth_barbero_id() or c.titular = 'local')));
+$$;
+revoke all on function public.boletas_credenciales_estado() from public, anon;
+grant execute on function public.boletas_credenciales_estado() to authenticated;
