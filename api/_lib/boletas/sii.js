@@ -227,8 +227,12 @@ async function iniciarSesion(page, rut, clave, destino) {
     throw new FallaRobot('El SII rechazó el RUT o la clave. Revisa la clave guardada.');
   }
   if (/IngresoRutClave|CAutInicio/.test(url)) {
-    const titulo = await page.title().catch(() => '');
-    throw new FallaRobot(`El SII no completó el inicio de sesión (${titulo || 'sin título'}${alerta ? ' · ' + alerta.slice(0, 80) : ''}).`);
+    // Se muestra lo que dice el SII (clave errónea, cambio de clave obligatorio,
+    // actualización de datos…), sin repetir el intento: varios intentos fallidos
+    // pueden bloquear la clave.
+    const visible = ((await page.textContent('body').catch(() => '')) || '').replace(/\s+/g, ' ').trim();
+    const motivo = (visible.match(/[^.]{0,80}(clave|contrase[ñn]a|bloque|actualiz|correo|verific|intent)[^.]{0,100}/i) || [visible.slice(0, 160)])[0];
+    throw new FallaRobot(`El SII no completó el inicio de sesión: ${motivo || 'sin mensaje'}${alerta ? ' · ' + alerta.slice(0, 80) : ''}`);
   }
 }
 
