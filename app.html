@@ -133,8 +133,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--p1);box-
 input[readonly]{background:#111;color:#666;cursor:default}
 .fr{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 /* Tabs */
-.tabs{display:flex;border-bottom:0.5px solid var(--border);margin-bottom:18px}
-.tab{padding:8px 16px;font-size:12px;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-0.5px;transition:all 0.15s}
+.tabs{display:flex;border-bottom:0.5px solid var(--border);margin-bottom:18px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;white-space:nowrap;padding:8px 16px;font-size:12px;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-0.5px;transition:all 0.15s}
 .tab.active{color:#d4a853;border-bottom-color:#d4a853}
 /* Modal */
 .overlay{display:none;position:fixed;inset:0;background:rgba(4,5,15,0.85);backdrop-filter:blur(4px);z-index:200;align-items:center;justify-content:center;padding:16px}
@@ -2059,6 +2060,29 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <a class="btn btn-ghost btn-sm" href="https://eboleta.sii.cl" target="_blank" rel="noopener">Abrir E-Boleta (local)</a>
       <a class="btn btn-ghost btn-sm" href="https://www.sii.cl" target="_blank" rel="noopener">Boletas de honorarios (SII)</a>
     </div>
+  </div>
+</div>
+
+<!-- Liberar un día u horario dentro de un bloqueo -->
+<div class="overlay" id="m-liberar">
+  <div class="modal">
+    <div class="modal-hdr"><span class="modal-title">Liberar un día u horario</span><button class="xbtn" onclick="closeM('m-liberar')">×</button></div>
+    <input type="hidden" id="lib-id">
+    <div id="lib-resumen" style="font-size:13px;line-height:1.5;padding:10px 12px;border-radius:10px;background:var(--bg3);margin-bottom:12px"></div>
+    <div style="font-size:12px;color:var(--text2);line-height:1.5;margin-bottom:12px">El bloqueo sigue igual para los demás días. Solo el día (o el horario) que elijas queda disponible para reservar.</div>
+    <div class="fg"><label>Día a liberar *</label><input id="lib-fecha" type="date" onchange="libRevisar()"></div>
+    <div class="fg" style="display:flex;gap:16px;flex-wrap:wrap">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px"><input type="radio" name="lib-modo" value="dia" checked onchange="libRevisar()" style="width:auto"> Todo el día</label>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px"><input type="radio" name="lib-modo" value="horas" onchange="libRevisar()" style="width:auto"> Solo un horario</label>
+    </div>
+    <div class="fr" id="lib-horas" hidden><div class="fg"><label>Desde</label><input id="lib-desde" type="time" onchange="libRevisar()"></div><div class="fg"><label>Hasta</label><input id="lib-hasta" type="time" onchange="libRevisar()"></div></div>
+    <div id="lib-msg" style="font-size:12px;min-height:16px;margin:2px 0 10px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-primary" id="btn-liberar" onclick="guardarLiberacion()">Liberar</button>
+      <button class="btn btn-ghost" onclick="closeM('m-liberar')">Cancelar</button>
+      <button class="btn btn-ghost" style="margin-left:auto" onclick="const i=document.getElementById('lib-id').value;closeM('m-liberar');editarBloqueo(i)">✏️ Editar bloqueo completo</button>
+    </div>
+    <div id="lib-lista" style="margin-top:14px"></div>
   </div>
 </div>
 
@@ -4440,6 +4464,87 @@ async function guardarBloqueo(){
   btn.disabled=false;btn.textContent='Guardar';
 }
 
+// ── Liberar un día u horario puntual dentro de un bloqueo ──
+// Se guarda en bloqueos_profesional.liberaciones; tramosBloqueo() lo descuenta
+// en reservas, Club, Mi Agenda y la agenda del panel.
+const LIB_MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function libFechaTxt(f){ const d=new Date(f+'T12:00:00'); return DIAS_SEMANA[d.getDay()].toLowerCase()+' '+d.getDate()+' '+LIB_MESES[d.getMonth()]; }
+function libDescBloqueo(b){
+  const prof=(S.barberos||[]).find(p=>p.id===b.profesional_id)?.nombre||'Profesional';
+  const h=x=>(x||'').slice(0,5);
+  let q='';
+  if(b.tipo==='recurrente') q=`Todos los ${DIAS_SEMANA[b.dia_semana].toLowerCase()} · ${h(b.hora_inicio)}–${h(b.hora_fin)}`;
+  else if(b.tipo==='puntual') q=`${b.fecha} · ${h(b.hora_inicio)}–${h(b.hora_fin)}`;
+  else q=b.fecha_hasta&&b.fecha_hasta>b.fecha?`Del ${b.fecha} al ${b.fecha_hasta}, día completo`:`${b.fecha}, día completo`;
+  return `<strong>${escHtml(prof)}</strong> · ${escHtml(q)}${b.motivo?' · '+escHtml(b.motivo):''}`;
+}
+function libLiberacionTxt(l){ return libFechaTxt(l.fecha)+(l.desde?` · ${l.desde}–${l.hasta}`:' · todo el día'); }
+function abrirLiberar(id,fecha){
+  const b=S.bloqueos.find(x=>x.id===id); if(!b) return;
+  document.getElementById('lib-id').value=id;
+  document.getElementById('lib-resumen').innerHTML=libDescBloqueo(b);
+  let f=fecha||'';
+  if(!f&&b.tipo!=='recurrente') f=b.fecha||'';
+  if(!f&&b.tipo==='recurrente'){ const d=new Date(ahoraEnChile().fecha+'T12:00:00'); while(d.getDay()!==b.dia_semana) d.setDate(d.getDate()+1); f=d.toLocaleDateString('en-CA'); }
+  document.getElementById('lib-fecha').value=f;
+  document.querySelector('input[name=lib-modo][value=dia]').checked=true;
+  document.getElementById('lib-desde').value=(b.hora_inicio||'').slice(0,5);
+  document.getElementById('lib-hasta').value=(b.hora_fin||'').slice(0,5);
+  libPintarLista(b);
+  openM('m-liberar');
+  libRevisar();
+}
+function libPintarLista(b){
+  const ls=(Array.isArray(b.liberaciones)?b.liberaciones:[]).map((l,i)=>({l,i})).sort((x,y)=>x.l.fecha<y.l.fecha?-1:1);
+  document.getElementById('lib-lista').innerHTML=ls.length?`<div style="font-size:12px;color:var(--text2);margin-bottom:6px">Ya liberados</div>`+ls.map(({l,i})=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:0.5px solid var(--border);font-size:13px"><span>🔓 ${escHtml(libLiberacionTxt(l))}</span><button class="btn btn-ghost btn-sm" title="Volver a bloquear" onclick="quitarLiberacion('${b.id}',${i})">Volver a bloquear</button></div>`).join(''):'';
+}
+// Revisa que el día elegido realmente esté bloqueado (sin contar liberaciones).
+function libRevisar(){
+  const b=S.bloqueos.find(x=>x.id===document.getElementById('lib-id').value); if(!b) return false;
+  const horas=document.querySelector('input[name=lib-modo]:checked').value==='horas';
+  document.getElementById('lib-horas').hidden=!horas;
+  const f=document.getElementById('lib-fecha').value, msg=document.getElementById('lib-msg');
+  msg.style.color='var(--text2)'; msg.textContent='';
+  if(!f) return false;
+  const dow=new Date(f+'T12:00:00').getDay();
+  const base=tramosBloqueo({...b,liberaciones:[]},f,dow);
+  if(!base.length){ msg.style.color='var(--alerta-texto,#e05050)'; msg.textContent='Ese día este bloqueo no aplica: no hay nada que liberar.'; return false; }
+  if(horas){
+    const d=document.getElementById('lib-desde').value, h=document.getElementById('lib-hasta').value;
+    if(!d||!h||d>=h){ msg.style.color='var(--alerta-texto,#e05050)'; msg.textContent='Elige un horario: la hora de inicio va antes que la de término.'; return false; }
+    msg.textContent=`Quedará disponible el ${libFechaTxt(f)} de ${d} a ${h}. El resto sigue bloqueado.`;
+  } else msg.textContent=`El ${libFechaTxt(f)} quedará disponible completo. Los demás días siguen bloqueados.`;
+  return true;
+}
+async function guardarLiberacion(){
+  if(!libRevisar()) return;
+  const id=document.getElementById('lib-id').value, b=S.bloqueos.find(x=>x.id===id); if(!b) return;
+  const f=document.getElementById('lib-fecha').value;
+  const horas=document.querySelector('input[name=lib-modo]:checked').value==='horas';
+  const nueva=horas?{fecha:f,desde:document.getElementById('lib-desde').value,hasta:document.getElementById('lib-hasta').value}:{fecha:f};
+  let lista=(Array.isArray(b.liberaciones)?b.liberaciones:[]).filter(l=>l&&l.fecha);
+  // Liberar el día completo reemplaza los tramos de ese mismo día.
+  if(!horas) lista=lista.filter(l=>l.fecha!==f);
+  else if(lista.some(l=>l.fecha===f&&!l.desde)){ notify('Ese día ya está liberado completo','warn'); return; }
+  lista.push(nueva);
+  const btn=document.getElementById('btn-liberar'); btn.disabled=true;
+  const {error}=await sb.from('bloqueos_profesional').update({liberaciones:lista}).eq('id',id).eq('barberia_id',S.barberia.id);
+  btn.disabled=false;
+  if(error){ notify(error.message,'err'); return; }
+  b.liberaciones=lista;
+  notify('Liberado ✓ '+libLiberacionTxt(nueva));
+  closeM('m-liberar'); renderConfig();
+  if(typeof renderAgenda==='function'){ try{ renderAgenda(); }catch(e){} }
+}
+async function quitarLiberacion(id,idx){
+  const b=S.bloqueos.find(x=>x.id===id); if(!b) return;
+  const lista=(Array.isArray(b.liberaciones)?b.liberaciones:[]).filter((_,i)=>i!==idx);
+  const {error}=await sb.from('bloqueos_profesional').update({liberaciones:lista}).eq('id',id).eq('barberia_id',S.barberia.id);
+  if(error){ notify(error.message,'err'); return; }
+  b.liberaciones=lista; libPintarLista(b); notify('Vuelve a estar bloqueado');
+  renderConfig(); if(typeof renderAgenda==='function'){ try{ renderAgenda(); }catch(e){} }
+}
+
 function editarBloqueo(id){
   const b=S.bloqueos.find(x=>x.id===id); if(!b) return;
   openM('m-bloqueo');
@@ -4478,9 +4583,9 @@ function renderBloqueos(){
     else if(b.tipo==='dia_completo') detalle=b.fecha||'—';
     else if(b.tipo==='recurrente') detalle=`${DIAS_SEMANA[b.dia_semana]} · ${(b.hora_inicio||'').slice(0,5)}–${(b.hora_fin||'').slice(0,5)}`;
     return `<tr>
-      <td>${prof?.nombre||'—'}</td><td>${TIPO_LABEL[(b.tipo==='dia_completo'&&b.fecha_hasta&&b.fecha_hasta>b.fecha)?'varios_dias':b.tipo]||b.tipo}</td><td>${detalle}</td><td>${b.motivo||'—'}</td>
+      <td>${prof?.nombre||'—'}</td><td>${TIPO_LABEL[(b.tipo==='dia_completo'&&b.fecha_hasta&&b.fecha_hasta>b.fecha)?'varios_dias':b.tipo]||b.tipo}</td><td>${detalle}${(()=>{ const hoy=ahoraEnChile().fecha; const ls=(Array.isArray(b.liberaciones)?b.liberaciones:[]).filter(l=>l&&l.fecha>=hoy).sort((x,y)=>x.fecha<y.fecha?-1:1); return ls.length?`<div style="font-size:11px;color:var(--text3);margin-top:3px">🔓 Liberado: ${ls.slice(0,3).map(l=>escHtml(libLiberacionTxt(l))).join(', ')}${ls.length>3?` y ${ls.length-3} más`:''}</div>`:''; })()}</td><td>${b.motivo||'—'}</td>
       <td><label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" ${b.activo?'checked':''} onchange="toggleBloqueoActivo('${b.id}',this.checked)"></label></td>
-      <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" title="Editar bloqueo" onclick="editarBloqueo('${b.id}')">✏️ Editar</button> <button class="btn btn-danger btn-sm" title="Eliminar bloqueo" onclick="eliminar('bloqueos_profesional','${b.id}',loadBloqueos,renderConfig)">×</button></td>
+      <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" title="Liberar un día u horario" onclick="abrirLiberar('${b.id}')">🔓 Liberar</button> <button class="btn btn-ghost btn-sm" title="Editar bloqueo" onclick="editarBloqueo('${b.id}')">✏️ Editar</button> <button class="btn btn-danger btn-sm" title="Eliminar bloqueo" onclick="eliminar('bloqueos_profesional','${b.id}',loadBloqueos,renderConfig)">×</button></td>
     </tr>`;
   }).join('')||'<tr><td colspan="6" class="empty">Sin bloqueos configurados</td></tr>';
 }
@@ -7888,16 +7993,34 @@ function agendaBandas(fecha,horario,bloqueos,profId,iniMin,finMin){
   (bloqueos||[]).forEach(b=>{
     if(!b.activo||b.profesional_id!==profId)return;
     const motivo=b.motivo||'Bloqueo';
-    if(b.tipo==='dia_completo'&&b.fecha&&b.fecha<=fecha&&fecha<=(b.fecha_hasta||b.fecha)) add(iniMin,finMin,'bloqueo',motivo,b.id);
-    else if(b.tipo==='puntual'&&b.fecha===fecha) add(hmAMin(b.hora_inicio),hmAMin(b.hora_fin),'bloqueo',motivo,b.id);
-    else if(b.tipo==='recurrente'&&b.dia_semana===dow) add(hmAMin(b.hora_inicio),hmAMin(b.hora_fin),'bloqueo',motivo,b.id);
+    tramosBloqueo(b,fecha,dow).forEach(([a,z])=>add(a,z,'bloqueo',motivo,b.id));
   });
   return out;
 }
+// Tramos (minutos desde las 00:00) que un bloqueo ocupa en `fecha`, ya
+// descontadas sus liberaciones. [] = ese día no bloquea nada. Misma función en
+// reservar.html, club.html, mi-agenda.html y app.html: si cambias una, cambia todas.
+function tramosBloqueo(b,fecha,dow){
+  const hm=h=>{ if(!h)return null; const p=String(h).split(':').map(Number); return Number.isFinite(p[0])?p[0]*60+(p[1]||0):null; };
+  let base=null;
+  if(b.tipo==='dia_completo'){ if(b.fecha&&b.fecha<=fecha&&fecha<=(b.fecha_hasta||b.fecha)) base=[0,1440]; }
+  else if(b.tipo==='puntual'){ if(b.fecha===fecha) base=[hm(b.hora_inicio),hm(b.hora_fin)]; }
+  else if(b.tipo==='recurrente'){ if(b.dia_semana===dow) base=[hm(b.hora_inicio),hm(b.hora_fin)]; }
+  if(!base||base[0]==null||base[1]==null||base[1]<=base[0]) return [];
+  let tramos=[base];
+  for(const l of (Array.isArray(b.liberaciones)?b.liberaciones:[])){
+    if(!l||l.fecha!==fecha) continue;
+    if(!l.desde||!l.hasta) return [];
+    const li=hm(l.desde), lf=hm(l.hasta); if(li==null||lf==null||lf<=li) continue;
+    tramos=tramos.flatMap(([a,z])=>(lf<=a||li>=z)?[[a,z]]:[...(li>a?[[a,li]]:[]),...(lf<z?[[lf,z]]:[])]);
+  }
+  return tramos;
+}
+
 function agendaBandasHtml(fecha,profId){
   const _pb=(S.barberos||[]).find(b=>b.id===profId); const _hor=(_pb&&_pb.sucursal_id)?horarioDeSuc(_pb.sucursal_id):S.horario;
   return agendaBandas(fecha,_hor,S.bloqueos,profId,AG_START_HOUR*60,AG_END_HOUR*60).map(b=>
-    `<div class="cal-banda ${b.tipo}" style="top:${(b.ini-AG_START_HOUR*60)*AG_PX_MIN}px;height:${(b.fin-b.ini)*AG_PX_MIN}px" title="${String(b.texto).replace(/"/g,'&quot;')}${b.id?' · toca para editar':''}"><span${b.id?` class="blq-edit" onclick="event.stopPropagation();editarBloqueo('${b.id}')"`:''}>${String(b.texto).replace(/</g,'&lt;')}${b.id?' ✏️':''}</span></div>`).join('');
+    `<div class="cal-banda ${b.tipo}" style="top:${(b.ini-AG_START_HOUR*60)*AG_PX_MIN}px;height:${(b.fin-b.ini)*AG_PX_MIN}px" title="${String(b.texto).replace(/"/g,'&quot;')}${b.id?' · toca para liberar este día o editar':''}"><span${b.id?` class="blq-edit" onclick="event.stopPropagation();abrirLiberar('${b.id}','${fecha}')"`:''}>${String(b.texto).replace(/</g,'&lt;')}${b.id?' 🔓':''}</span></div>`).join('');
 }
 
 // ─── Origen de la reserva ───────────────────────────────────────────────────

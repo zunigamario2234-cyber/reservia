@@ -86,7 +86,7 @@ async function sesion(rol,signupFalla){
  await p.evaluate(()=>closeM('m-bloqueo'));
  // Desde la agenda: la etiqueta del bloqueo abre el editor
  const html=await p.evaluate(h=>{ S.bloqueos=[{id:'k1',barberia_id:'x',profesional_id:'b1',tipo:'dia_completo',fecha:h,motivo:'Trámite',activo:true}]; return agendaBandasHtml(h,'b1'); },hoy);
- ok('banda de bloqueo en agenda es editable',/editarBloqueo\('k1'\)/.test(html),html.slice(0,300));
+ ok('banda de bloqueo en agenda abre Liberar con su fecha',new RegExp("abrirLiberar\\('k1','"+hoy+"'\\)").test(html),html.slice(0,300));
  // Varios días seguidos (vacaciones)
  await p.evaluate(()=>{S.bloqueos=[{id:'k1',barberia_id:'x',profesional_id:'b1',tipo:'dia_completo',fecha:'2026-12-01',activo:true}];});
  await p.evaluate(()=>editarBloqueo('k1'));

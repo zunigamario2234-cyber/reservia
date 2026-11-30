@@ -748,12 +748,7 @@ async function horasLibres(fecha,opts){
     if(fecha===hoy&&m<minAhora) continue;
     // Horas "redondas" tomadas: se muestran tachadas en los estilos con foto.
     if(mias.some(r=>{ const rm=HS_MIN(r.hora); return rm!=null&&choca(m,dur,rm,r.duracion_min||30); })){ if(mias.some(r=>HS_MIN(r.hora)===m)) todas.push({h:HS_HM(m),libre:false}); continue; }
-    if((BLOQUEOS||[]).some(b=>{ if(b.activo===false) return false;
-      if(b.tipo==='dia_completo') return !!b.fecha && b.fecha<=fecha && fecha<=(b.fecha_hasta||b.fecha);
-      if(b.tipo==='puntual'&&b.fecha!==fecha) return false;
-      if(b.tipo==='recurrente'&&b.dia_semana!==dow) return false;
-      if(b.tipo!=='puntual'&&b.tipo!=='recurrente') return false;
-      const bi=HS_MIN(b.hora_inicio), bf=HS_MIN(b.hora_fin); return bi!=null&&bf!=null&&choca(m,dur,bi,bf-bi); })) continue;
+    if((BLOQUEOS||[]).some(b=>b.activo!==false&&tramosBloqueo(b,fecha,dow).some(([a,z])=>choca(m,dur,a,z-a)))) continue;
     libres.push(HS_HM(m)); todas.push({h:HS_HM(m),libre:true});
   }
   return {cerrado:false,libres,todas};
@@ -1563,12 +1558,30 @@ function agendaBandas(fecha,horario,bloqueos,profId,iniMin,finMin){
   (bloqueos||[]).forEach(b=>{
     if(!b.activo||b.profesional_id!==profId)return;
     const motivo=b.motivo||'Bloqueo';
-    if(b.tipo==='dia_completo'&&b.fecha&&b.fecha<=fecha&&fecha<=(b.fecha_hasta||b.fecha)) add(iniMin,finMin,'bloqueo',motivo);
-    else if(b.tipo==='puntual'&&b.fecha===fecha) add(hmAMin(b.hora_inicio),hmAMin(b.hora_fin),'bloqueo',motivo);
-    else if(b.tipo==='recurrente'&&b.dia_semana===dow) add(hmAMin(b.hora_inicio),hmAMin(b.hora_fin),'bloqueo',motivo);
+    tramosBloqueo(b,fecha,dow).forEach(([a,z])=>add(a,z,'bloqueo',motivo));
   });
   return out;
 }
+// Tramos (minutos desde las 00:00) que un bloqueo ocupa en `fecha`, ya
+// descontadas sus liberaciones. [] = ese día no bloquea nada. Misma función en
+// reservar.html, club.html, mi-agenda.html y app.html: si cambias una, cambia todas.
+function tramosBloqueo(b,fecha,dow){
+  const hm=h=>{ if(!h)return null; const p=String(h).split(':').map(Number); return Number.isFinite(p[0])?p[0]*60+(p[1]||0):null; };
+  let base=null;
+  if(b.tipo==='dia_completo'){ if(b.fecha&&b.fecha<=fecha&&fecha<=(b.fecha_hasta||b.fecha)) base=[0,1440]; }
+  else if(b.tipo==='puntual'){ if(b.fecha===fecha) base=[hm(b.hora_inicio),hm(b.hora_fin)]; }
+  else if(b.tipo==='recurrente'){ if(b.dia_semana===dow) base=[hm(b.hora_inicio),hm(b.hora_fin)]; }
+  if(!base||base[0]==null||base[1]==null||base[1]<=base[0]) return [];
+  let tramos=[base];
+  for(const l of (Array.isArray(b.liberaciones)?b.liberaciones:[])){
+    if(!l||l.fecha!==fecha) continue;
+    if(!l.desde||!l.hasta) return [];
+    const li=hm(l.desde), lf=hm(l.hasta); if(li==null||lf==null||lf<=li) continue;
+    tramos=tramos.flatMap(([a,z])=>(lf<=a||li>=z)?[[a,z]]:[...(li>a?[[a,li]]:[]),...(lf<z?[[lf,z]]:[])]);
+  }
+  return tramos;
+}
+
 
 function claseEstadoCal(e){ return {'Pendiente':'e-pendiente','Confirmada':'e-confirmada','En curso':'e-curso','Atendida':'e-atendida','Cancelada':'e-cancelada','No asistió':'e-noasistio'}[e]||'e-pendiente'; }
 function duracionCita(c){ const s=SERVICIOS.find(x=>x.id===c.servicio||x.nombre===c.servicio); return (s&&s.duracion_min)||30; }

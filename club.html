@@ -414,19 +414,27 @@ function rCabeEnLaJornada(hMin, dur, cierre, unidades){
   return true;
 }
 
-function rBloqueoChocaCon(b, hMin, dur, fecha, diaSemana){
-  if(b.tipo==='dia_completo') return !!b.fecha && b.fecha<=fecha && fecha<=(b.fecha_hasta||b.fecha);
-  let ini=null, fin=null;
-  if(b.tipo==='puntual'){
-    if(b.fecha!==fecha) return false;
-    ini=rTimeToMin(b.hora_inicio); fin=rTimeToMin(b.hora_fin);
-  }else if(b.tipo==='recurrente'){
-    if(b.dia_semana!==diaSemana) return false;
-    ini=rTimeToMin(b.hora_inicio); fin=rTimeToMin(b.hora_fin);
-  }else{
-    return false;
+// Tramos (minutos desde las 00:00) que un bloqueo ocupa en `fecha`, ya
+// descontadas sus liberaciones. [] = ese día no bloquea nada. Misma función en
+// reservar.html, club.html, mi-agenda.html y app.html: si cambias una, cambia todas.
+function tramosBloqueo(b,fecha,dow){
+  const hm=h=>{ if(!h)return null; const p=String(h).split(':').map(Number); return Number.isFinite(p[0])?p[0]*60+(p[1]||0):null; };
+  let base=null;
+  if(b.tipo==='dia_completo'){ if(b.fecha&&b.fecha<=fecha&&fecha<=(b.fecha_hasta||b.fecha)) base=[0,1440]; }
+  else if(b.tipo==='puntual'){ if(b.fecha===fecha) base=[hm(b.hora_inicio),hm(b.hora_fin)]; }
+  else if(b.tipo==='recurrente'){ if(b.dia_semana===dow) base=[hm(b.hora_inicio),hm(b.hora_fin)]; }
+  if(!base||base[0]==null||base[1]==null||base[1]<=base[0]) return [];
+  let tramos=[base];
+  for(const l of (Array.isArray(b.liberaciones)?b.liberaciones:[])){
+    if(!l||l.fecha!==fecha) continue;
+    if(!l.desde||!l.hasta) return [];
+    const li=hm(l.desde), lf=hm(l.hasta); if(li==null||lf==null||lf<=li) continue;
+    tramos=tramos.flatMap(([a,z])=>(lf<=a||li>=z)?[[a,z]]:[...(li>a?[[a,li]]:[]),...(lf<z?[[lf,z]]:[])]);
   }
-  return ini!=null && fin!=null && rSeSolapan(hMin,dur,ini,fin-ini);
+  return tramos;
+}
+function rBloqueoChocaCon(b, hMin, dur, fecha, diaSemana){
+  return tramosBloqueo(b,fecha,diaSemana).some(([a,z])=>rSeSolapan(hMin,dur,a,z-a));
 }
 
 function rFmtDateLocal(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
