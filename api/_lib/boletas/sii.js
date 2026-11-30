@@ -56,10 +56,18 @@ const MEDIO_EBOLETA = { EFECTIVO: 'Efectivo', PAGO_ELECTRONICO: 'Pago Electróni
 
 async function loginEboleta(page, rut, clave) {
   await page.goto(PASOS.eboleta.url, { waitUntil: 'domcontentloaded', timeout: 25000 });
-  if (/clave\.w\.sii\.cl/.test(page.url()) || await page.locator('#inputRut').count()) {
-    await page.waitForSelector('#inputRut', { timeout: 20000 });
-    await page.click('#inputRut'); await page.type('#inputRut', rut, { delay: 20 });
-    await page.click('#inputPass'); await page.type('#inputPass', clave, { delay: 20 });
+  await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+  if (/clave\.w\.sii\.cl|oauth/i.test(page.url()) || await page.locator('input[name=rut]').count()) {
+    // La página tiene campos repetidos (ventanas ocultas): se usa el visible.
+    const campoRut = page.locator('input[name=rut]:visible, #inputRut:visible').first();
+    const campoClave = page.locator('#inputPass:visible, input[type=password]:visible').first();
+    try { await campoRut.waitFor({ state: 'visible', timeout: 20000 }); }
+    catch (e) {
+      const t = ((await page.textContent('body').catch(() => '')) || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      throw new FallaRobot(`E-Boleta no mostró el inicio de sesión (${page.url().split('?')[0]} — ${t}).`);
+    }
+    await campoRut.click(); await campoRut.type(rut, { delay: 20 });
+    await campoClave.click(); await campoClave.type(clave, { delay: 20 });
     await Promise.all([
       page.waitForURL(/eboleta\.sii\.cl/, { timeout: 30000 }).catch(() => {}),
       page.locator('button', { hasText: /ingresar/i }).first().click()
