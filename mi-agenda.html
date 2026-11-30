@@ -276,6 +276,8 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
 
     <div id="tab-comisiones" style="display:none">
       <div class="card" id="bol-mi" hidden>
+        <div id="bol-mi-local" hidden style="margin-bottom:12px"></div>
+        <div id="bol-mi-hon">
         <div style="font-weight:700;margin-bottom:4px">Tus boletas de honorarios</div>
         <div id="bol-mi-pend"></div>
         <div id="bol-mi-clave" hidden style="margin-top:12px;padding-top:12px;border-top:1px solid var(--borde)">
@@ -289,6 +291,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="bol-mi-btn-guardar" style="width:auto;flex:1" onclick="bolMiGuardarClave()">Guardar clave</button>
           <button class="btn btn-ghost" style="width:auto;flex:1" onclick="bolMiProbar()">Probar conexión con el SII</button></div>
           <div id="bol-mi-msg" style="font-size:12px;margin-top:6px"></div>
+        </div>
         </div>
       </div>
       <div class="com-chips" id="com-chips">
@@ -310,6 +313,15 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
 </div>
 
 <!-- Modal: nueva reserva -->
+<div class="overlay" id="m-bol-local">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-hdr"><span class="modal-title">Boleta del local por emitir</span><button class="xbtn" onclick="document.getElementById('m-bol-local').classList.remove('open')">×</button></div>
+    <div style="font-size:13px;color:var(--texto-suave);line-height:1.5;margin-bottom:4px">Abre <strong>E-Boleta</strong>, elige la empresa del local, escribe este monto y el método de pago, toca Emitir y anota aquí el folio. Tu boleta de honorarios sale sola.</div>
+    <div id="bol-local-lista"></div>
+    <div style="font-size:12px;color:var(--texto-suave);margin-top:10px">Si ahora no puedes, queda en Mis ventas para anotarla después.</div>
+  </div>
+</div>
+
 <div class="overlay" id="m-modificar">
   <div class="modal" style="max-width:460px">
     <div class="modal-hdr"><span class="modal-title">Modificar cita</span><button class="xbtn" onclick="document.getElementById('m-modificar').classList.remove('open')">×</button></div>
@@ -1721,7 +1733,12 @@ async function pagarCitaMiAgenda(id,metodo,giftCodigo){
     // tiene activas. Si el proveedor falla, quedan pendientes y se reintentan.
     sb.auth.getSession().then(({data:ses})=>fetch('/api/boletas',{method:'POST',keepalive:true,
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+(ses?.session?.access_token||'')},
-      body:JSON.stringify({accion:'emitir',visitaId})})).then(()=>cargarBoletasMi()).catch(()=>{});
+      body:JSON.stringify({accion:'emitir',visitaId})})).then(r=>r.json()).then(j=>{
+        // Modo asistido: la boleta del local de este corte se emite ahora en E-Boleta.
+        const loc=(j&&j.boletas||[]).filter(b=>b.emisor==='local'&&b.estado==='por_emitir');
+        if(loc.length) bolLocalModal(loc);
+        cargarBoletasMi();
+      }).catch(()=>{});
   }
   PAGO_ABIERTO_MIAGENDA=null;
   cargarAgenda();
@@ -1914,8 +1931,17 @@ async function cargarBoletasMi(){
     ]);
     BOL_PROVEEDOR=eN?'':(neg?.boletas_proveedor||'');
     if(yo){ BARBERO.boletas_tipo_dte=yo.boletas_tipo_dte; BARBERO.boletas_emisor_ref=yo.boletas_emisor_ref; }
-    const emite=['manual','sii'].includes(BOL_PROVEEDOR)&&BARBERO.boletas_tipo_dte===0;
-    if(!emite){ caja.hidden=true; aviso.hidden=true; return; }
+    const asistido=['manual','sii'].includes(BOL_PROVEEDOR);
+    const emite=asistido&&BARBERO.boletas_tipo_dte===0;
+    // Boletas del LOCAL de los cortes que cobró él: las emite en E-Boleta.
+    let locales=[];
+    if(asistido){ try{ locales=(await bolMiApi('locales_mias')).boletas||[]; }catch(e){} }
+    bolPintarLocales(locales);
+    if(!emite){
+      document.getElementById('bol-mi-hon').hidden=true;
+      caja.hidden=!locales.length; bolAviso(0,locales.length); return;
+    }
+    document.getElementById('bol-mi-hon').hidden=false;
     const {data:pend}=await sb.from('boletas').select('id,fecha,monto_total,detalle,cliente_nombre,estado,error').eq('barbero_id',BARBERO.id).in('estado',['por_emitir','error','desconocido','rechazada']).order('created_at',{ascending:true}).limit(50);
     const lista=pend||[];
     document.getElementById('bol-mi-pend').innerHTML=lista.length?`<div style="font-size:12px;color:var(--texto-suave);margin-bottom:10px">Emítelas en el SII (boleta de honorarios) con estos montos y anota el folio.</div>`+lista.map(b=>`<div id="bolm-${b.id}" style="padding:10px 0;border-top:1px solid var(--borde)">
@@ -1923,8 +1949,7 @@ async function cargarBoletasMi(){
         ${b.error&&!/no activada/.test(b.error)?`<div style="font-size:12px;color:var(--alerta-texto);margin-top:4px">${escapeHtml(b.error)}</div>`:''}
         <div style="display:flex;gap:8px;margin-top:8px"><input id="bolm-f-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio del SII" style="flex:1;min-width:0;font-size:16px"><button class="btn btn-primary" style="width:auto;flex:none;padding-left:18px;padding-right:18px" onclick="bolMiAnotar('${b.id}')">Guardar</button></div></div>`).join('')
       :'<div style="font-size:13px;color:var(--texto-suave)">No tienes boletas pendientes ✓</div>';
-    aviso.hidden=!lista.length;
-    document.getElementById('bol-aviso-txt').textContent=lista.length===1?'Tienes 1 boleta de honorarios por emitir':`Tienes ${lista.length} boletas de honorarios por emitir`;
+    bolAviso(lista.length,locales.length);
     const bc=document.getElementById('bol-mi-clave'); bc.hidden=BOL_PROVEEDOR!=='sii';
     if(BOL_PROVEEDOR==='sii'){
       const {data:est}=await sb.rpc('boletas_credenciales_estado');
@@ -1939,6 +1964,37 @@ async function cargarBoletasMi(){
     }
     caja.hidden=false;
   }catch(e){ caja.hidden=true; aviso.hidden=true; }
+}
+function bolAviso(hon,loc){
+  const aviso=document.getElementById('bol-aviso'), n=hon+loc;
+  aviso.hidden=!n; if(!n) return;
+  document.getElementById('bol-aviso-txt').textContent=!loc?(hon===1?'Tienes 1 boleta de honorarios por emitir':`Tienes ${hon} boletas de honorarios por emitir`)
+    :n===1?'Tienes 1 boleta por emitir':`Tienes ${n} boletas por emitir`;
+}
+const BOL_MEDIO={EFECTIVO:'Efectivo',PAGO_ELECTRONICO:'Pago Electrónico',TRANSFERENCIA:'Transferencia Electrónica',CHEQUE:'Cheque',OTRO:'Otro'};
+function bolLocalFila(b,pfx){
+  return `<div id="${pfx}-${b.id}" style="padding:10px 0;border-top:1px solid var(--borde)">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div style="min-width:0"><div style="font-weight:600">${escapeHtml(b.cliente_nombre||'Cliente')}</div><div style="font-size:12px;color:var(--texto-suave)">${b.fecha?escapeHtml(b.fecha)+' · ':''}${escapeHtml(b.detalle||'Servicios')}${b.medio_pago&&BOL_MEDIO[b.medio_pago]?' · pago: <strong>'+BOL_MEDIO[b.medio_pago]+'</strong>':''}</div></div><div style="font-size:20px;font-weight:800">$${Number(b.monto_total).toLocaleString('es-CL')}</div></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><input id="${pfx}-f-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio de E-Boleta" style="flex:1;min-width:0;font-size:16px"><button class="btn btn-primary" style="width:auto;flex:none;padding-left:18px;padding-right:18px" onclick="bolMiAnotarLocal('${b.id}','${pfx}')">Guardar</button></div></div>`;
+}
+function bolPintarLocales(lista){
+  const el=document.getElementById('bol-mi-local'); if(!el) return;
+  el.hidden=!lista.length;
+  el.innerHTML=lista.length?`<div style="font-weight:700;margin-bottom:4px">Boletas del local por emitir</div><div style="font-size:12px;color:var(--texto-suave);margin-bottom:6px">Emítelas en la app E-Boleta (empresa del local) con este monto y anota el folio.</div>`+lista.map(b=>bolLocalFila(b,'boll')).join(''):'';
+}
+function bolLocalModal(lista){
+  document.getElementById('bol-local-lista').innerHTML=lista.map(b=>bolLocalFila(b,'bolx')).join('');
+  document.getElementById('m-bol-local').classList.add('open');
+}
+async function bolMiAnotarLocal(id,pfx){
+  const folio=(document.getElementById(pfx+'-f-'+id)?.value||'').trim();
+  if(!/^\d{1,12}$/.test(folio)){ alert('Escribe el folio tal como sale en la boleta (solo números).'); return; }
+  try{
+    await bolMiApi('anotar_folio',{boletaId:id,folio});
+    document.getElementById(pfx+'-'+id)?.remove();
+    if(pfx==='bolx'&&!document.querySelector('#bol-local-lista [id^="bolx-"]')) document.getElementById('m-bol-local').classList.remove('open');
+    cargarBoletasMi();
+  }catch(e){ alert(e.message); }
 }
 async function bolMiAnotar(id){
   const folio=(document.getElementById('bolm-f-'+id)?.value||'').trim();

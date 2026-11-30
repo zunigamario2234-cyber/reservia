@@ -9197,6 +9197,7 @@ function emitirBoletas(origen){
     if(pend.length) bolMostrarPendientes(pend);
   }).catch(()=>{});
 }
+const BOL_MEDIO_TXT={EFECTIVO:'Efectivo',PAGO_ELECTRONICO:'Pago Electrónico',TRANSFERENCIA:'Transferencia Electrónica',CHEQUE:'Cheque',OTRO:'Otro'};
 const bolTipoTxt=t=>t===0?'Boleta de honorarios (sin IVA)':t===41?'Boleta exenta':'Boleta con IVA';
 const bolEmisorTxt=b=>b.emisor==='local'?(S.barberia?.nombre||'Local'):(((S.barberos||[]).find(x=>x.id===b.barbero_id)||{}).nombre||'Profesional');
 function bolMostrarPendientes(lista){
@@ -9205,7 +9206,7 @@ function bolMostrarPendientes(lista){
     <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap">
       <div><div style="font-weight:600">${escHtml(bolEmisorTxt(b))}</div><div style="font-size:12px;color:var(--text2)">${bolTipoTxt(b.tipo_dte)}${b.emisor_ref?' · RUT '+escHtml(b.emisor_ref):''}</div></div>
       <div style="font-size:22px;font-weight:700">${fmt(b.monto_total)}</div></div>
-    <div style="font-size:12px;color:var(--text2);margin:4px 0 8px">${escHtml(b.detalle||'Servicios')}${b.cliente_nombre?' · '+escHtml(b.cliente_nombre):''}</div>
+    <div style="font-size:12px;color:var(--text2);margin:4px 0 8px">${escHtml(b.detalle||'Servicios')}${b.cliente_nombre?' · '+escHtml(b.cliente_nombre):''}${b.emisor==='local'&&BOL_MEDIO_TXT[b.medio_pago]?' · en E-Boleta elige <strong>'+BOL_MEDIO_TXT[b.medio_pago]+'</strong>':''}</div>
     ${b.error&&!/no activada/.test(b.error)?`<div style="font-size:12px;color:var(--alerta-texto,#e05050);margin-bottom:8px">${escHtml(b.error)}</div>`:''}
     <div style="display:flex;gap:8px"><input id="bolp-folio-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio del SII" style="flex:1;min-width:0">
     <button class="btn btn-primary btn-sm" onclick="bolAnotar('${b.id}','bolp-folio-${b.id}')">Guardar folio</button></div></div>`).join('');

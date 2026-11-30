@@ -209,6 +209,25 @@ async function llamar(body, user, headers) {
   a = await llamar({ accion: 'anotar_folio', boletaId: bLoc.id, folio: '1201' }, U_DUENO);
   ok('Anotar: el dueño anota la del local y sale el correo con ambas', a.status === 200 && LOG.correos.length === 1 && /honorarios/.test(LOG.correos[0].html), LOG.correos);
 
+  // Cobro en Mi Agenda (por visita): el profesional ve y anota la boleta del local de SU corte.
+  reset({ boletas_proveedor: 'manual', boletas_emisor_ref: '76123456-0' });
+  const VIS = 'ffffffff-0000-4000-8000-000000000001';
+  DB.visitas[0].barbero_id = null; DB.visitas[0].barbero_nombre = 'mario zúñiga ';
+  DB.barberos.push({ id: 'dddddddd-0000-4000-8000-000000000009', barberia_id: B1, nombre: 'Felipe', auth_user_id: 'otro' });
+  a = await llamar({ accion: 'emitir', visitaId: VIS }, U_DUENO);
+  const bLocV = DB.boletas.find(b => b.emisor === 'local' && b.visita_id === VIS);
+  ok('Mi Agenda: boleta del local por emitir, con medio de pago', bLocV && bLocV.estado === 'por_emitir' && a.boletas[0].medio_pago === 'EFECTIVO', a.boletas);
+  a = await llamar({ accion: 'locales_mias' }, U_PROF);
+  ok('Mi Agenda: el profesional ve la del local de su corte', a.status === 200 && a.boletas.length === 1 && a.boletas[0].id === bLocV.id && a.boletas[0].monto_total === 6000, a);
+  DB.visitas[0].barbero_nombre = 'Felipe';
+  a = await llamar({ accion: 'locales_mias' }, U_PROF);
+  ok('Mi Agenda: no ve la de un corte de otro', a.status === 200 && a.boletas.length === 0, a);
+  a = await llamar({ accion: 'anotar_folio', boletaId: bLocV.id, folio: '5003' }, U_PROF);
+  ok('Mi Agenda: no anota la del local de otro', a.status === 403, a);
+  DB.visitas[0].barbero_nombre = 'Mario Zúñiga';
+  a = await llamar({ accion: 'anotar_folio', boletaId: bLocV.id, folio: '5003' }, U_PROF);
+  ok('Mi Agenda: anota la del local de su corte', a.status === 200 && bLocV.estado === 'emitida' && bLocV.folio === '5003', bLocV);
+
   // ── Bóveda de claves ─────────────────────────────────────────────────────
   const { cifrar, descifrar, normalizarRut } = require('./api/_lib/boletas/boveda');
   ok('RUT: normaliza y valida dígito', normalizarRut('12.345.678-5') === '12345678-5' && normalizarRut('12345678-9') === null && normalizarRut('11111111-1') === '11111111-1');

@@ -210,12 +210,27 @@ async function pendientes(filtroNegocio, limite) {
   return supabaseGet(`boletas?estado=in.(${REINTENTABLES.join(',')})&proximo_intento=lte.${ahoraIso()}${filtroNegocio}&select=${CAMPOS_BOLETA}&order=proximo_intento&limit=${limite}`);
 }
 
-const vista = f => ({ id: f.id, emisor: f.emisor, barbero_id: f.barbero_id, emisor_ref: f.emisor_ref || null, tipo_dte: f.tipo_dte, monto_total: f.monto_total, detalle: f.detalle || null, cliente_nombre: f.cliente_nombre || null, estado: f.estado, folio: f.folio || null, pdf_url: f.pdf_url || null, error: f.error || null });
+const vista = f => ({ id: f.id, emisor: f.emisor, barbero_id: f.barbero_id, emisor_ref: f.emisor_ref || null, tipo_dte: f.tipo_dte, monto_total: f.monto_total, detalle: f.detalle || null, cliente_nombre: f.cliente_nombre || null, medio_pago: f.medio_pago || null, estado: f.estado, folio: f.folio || null, pdf_url: f.pdf_url || null, error: f.error || null });
 
 async function miBarberoId(u) {
   if (u.rol !== 'profesional') return null;
   const b = await supabaseGet(`barberos?auth_user_id=eq.${u.id}&barberia_id=eq.${u.barberia_id}&select=id`);
   return (b[0] && b[0].id) || null;
+}
+
+// La boleta del LOCAL de un corte que cobró este profesional en Mi Agenda: él
+// la emite en E-Boleta en el momento y anota el folio. Se reconoce por la
+// visita (cobro de una sola visita) y el barbero de esa visita (id o nombre).
+const normNombre = t => String(t || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
+async function visitasDelBarbero(u, bid, ids) {
+  if (!ids.length) return new Set();
+  const yo = (await supabaseGet(`barberos?id=eq.${bid}&barberia_id=eq.${u.barberia_id}&select=nombre`))[0];
+  const vs = await supabaseGet(`visitas?id=in.(${ids.join(',')})&barberia_id=eq.${u.barberia_id}&select=id,barbero_id,barbero_nombre`);
+  return new Set(vs.filter(v => v.barbero_id === bid || (yo && normNombre(v.barbero_nombre) === normNombre(yo.nombre))).map(v => v.id));
+}
+async function esLocalDeMiCorte(u, bid, f) {
+  if (f.emisor !== 'local' || !f.visita_id || !UUID.test(f.visita_id)) return false;
+  return (await visitasDelBarbero(u, bid, [f.visita_id])).has(f.visita_id);
 }
 
 async function borrarCredencial(filtro) {
@@ -302,7 +317,8 @@ const acciones = {
     if (!f) throw new Falla(404, 'No encontramos esa boleta.');
     if (u.rol === 'profesional') {
       const bid = await miBarberoId(u);
-      if (!bid || f.barbero_id !== bid) throw new Falla(403, 'Solo puedes anotar tus propias boletas.');
+      const propia = bid && f.barbero_id === bid;
+      if (!propia && !(bid && await esLocalDeMiCorte(u, bid, f))) throw new Falla(403, 'Solo puedes anotar tus propias boletas.');
     } else if (u.rol !== 'dueno' && u.rol !== 'recepcion') throw new Falla(403, 'No tienes permiso.');
     if (f.estado === 'emitida') throw new Falla(409, `Esta boleta ya está anotada con el folio ${f.folio || '—'}.`);
     const hechas = await supabasePatch(`boletas?id=eq.${id}&estado=in.(${ANOTABLES.join(',')})&select=${CAMPOS_BOLETA}`,
@@ -312,6 +328,15 @@ const acciones = {
       console.error('boletas correo:', String(e.message).slice(0, 200));
     }
     return { boleta: vista(hechas[0]) };
+  },
+
+  // Boletas del local por emitir de los cortes que cobró este profesional.
+  async locales_mias(u) {
+    const bid = await miBarberoId(u);
+    if (!bid) return { boletas: [] };
+    const filas = await supabaseGet(`boletas?barberia_id=eq.${u.barberia_id}&emisor=eq.local&visita_id=not.is.null&estado=in.(${ANOTABLES.join(',')})&select=${CAMPOS_BOLETA},fecha&order=created_at&limit=100`);
+    const mias = await visitasDelBarbero(u, bid, [...new Set(filas.map(f => f.visita_id).filter(x => UUID.test(x)))]);
+    return { boletas: filas.filter(f => mias.has(f.visita_id)).map(f => ({ ...vista(f), fecha: f.fecha || null })) };
   },
 
   async guardar_credencial(u, body) {
@@ -428,7 +453,7 @@ module.exports = async function handler(req, res) {
       const h = req.headers && (req.headers['x-cron-secret'] || req.headers['X-Cron-Secret']);
       if (!process.env.BOLETAS_CRON_SECRET || !secretoIgual(h, process.env.BOLETAS_CRON_SECRET)) throw new Falla(401, 'No autorizado.');
       out = await acciones.cron();
-    } else if (['emitir', 'reintentar', 'anotar_folio', 'guardar_credencial', 'borrar_credencial', 'probar_robot', 'probar_local'].includes(b.accion)) {
+    } else if (['emitir', 'reintentar', 'anotar_folio', 'guardar_credencial', 'borrar_credencial', 'probar_robot', 'probar_local', 'locales_mias'].includes(b.accion)) {
       const u = await usuario(req);
       out = await acciones[b.accion](u, b);
     } else { res.status(400).json({ ok: false, error: 'Acción no válida.' }); return; }
