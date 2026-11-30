@@ -177,7 +177,8 @@ async function emitir(b, cred, emisorRut) {
       return { estado: 'por_emitir', error: 'Revisa en el SII si esta boleta ya salió antes de emitirla a mano. ' + e.message };
     }
     if (e instanceof FallaRobot && /rechazó el RUT o la clave/.test(e.message)) return { estado: 'por_emitir', error: e.message };
-    return { estado: 'error', error: (e && e.message) || 'Falla en el sitio del SII.' };
+    console.error('robot sii:', String(e && e.message).slice(0, 2000));
+    return { estado: 'error', error: String((e && e.message) || 'Falla en el sitio del SII.').split('\n')[0].slice(0, 200) };
   } finally {
     if (navegador) await navegador.close().catch(() => {});
   }
@@ -201,7 +202,9 @@ async function probarHonorarios(cred) {
     const x = await page.evaluate(() => ({ ult: (window.xml_values || {}).num_ult_boleta, nombre: (window.xml_values || {}).razon_social, sin: (window.xml_values || {}).sin_destinatario }));
     return { ok: x.sin === 'SI', ultimo_folio: x.ult || null, nombre: x.nombre || null };
   } catch (e) {
-    return { ok: false, error: (e && e.message) || 'Falla en el sitio del SII.' };
+    console.error('robot sii prueba:', String(e && e.message).slice(0, 2000));
+    const m = String((e && e.message) || '');
+    return { ok: false, error: /browserType\.launch|chromium/i.test(m) ? 'El navegador del robot no pudo arrancar en el servidor.' : (m.split('\n')[0].slice(0, 160) || 'Falla en el sitio del SII.') };
   } finally {
     if (navegador) await navegador.close().catch(() => {});
   }
