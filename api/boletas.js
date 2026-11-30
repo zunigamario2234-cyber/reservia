@@ -331,6 +331,19 @@ const acciones = {
     return { guardada: true, rut_visible: '•••' + rut.split('-')[0].slice(-3) + '-' + rut.split('-')[1] };
   },
 
+  // Entra al SII con la clave guardada del profesional y llega hasta el
+  // formulario de honorarios, SIN emitir. Confirma que el robot y la clave
+  // funcionan desde el servidor.
+  async probar_robot(u, body) {
+    const d = await destinoCredencial(u, { titular: 'profesional', barberoId: body.barberoId });
+    const f = (await supabaseGet(`sii_credenciales?${d.filtro}&select=rut,clave_cifrada`))[0];
+    if (!f) throw new Falla(404, 'Primero guarda la clave del SII.');
+    const { descifrar } = require('./_lib/boletas/boveda');
+    const robot = require('./_lib/boletas/sii');
+    const r = await robot.probarHonorarios({ rut: f.rut, clave: descifrar(f.clave_cifrada) });
+    return { prueba: r };
+  },
+
   async borrar_credencial(u, body) {
     const d = await destinoCredencial(u, body);
     await borrarCredencial(d.filtro);
@@ -390,7 +403,7 @@ module.exports = async function handler(req, res) {
       const h = req.headers && (req.headers['x-cron-secret'] || req.headers['X-Cron-Secret']);
       if (!process.env.BOLETAS_CRON_SECRET || !secretoIgual(h, process.env.BOLETAS_CRON_SECRET)) throw new Falla(401, 'No autorizado.');
       out = await acciones.cron();
-    } else if (['emitir', 'reintentar', 'anotar_folio', 'guardar_credencial', 'borrar_credencial'].includes(b.accion)) {
+    } else if (['emitir', 'reintentar', 'anotar_folio', 'guardar_credencial', 'borrar_credencial', 'probar_robot'].includes(b.accion)) {
       const u = await usuario(req);
       out = await acciones[b.accion](u, b);
     } else { res.status(400).json({ ok: false, error: 'Acción no válida.' }); return; }

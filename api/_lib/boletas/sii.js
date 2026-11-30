@@ -23,10 +23,69 @@ const URL_LOGIN = 'https://zeusr.sii.cl/AUT2000/InicioAutenticacion/IngresoRutCl
 
 const PASOS = {
   login: { rut: '#rutcntr', clave: '#clave', entrar: '#bt_ingresar' },
-  // Se completan con el sitio real a la vista (pendiente de revisión con Mario).
+  // E-Boleta (local): login propio en clave.w.sii.cl (#inputRut, #inputPass,
+  // botón INGRESAR) y calculadora con "Emitir". Falta ver la respuesta tras
+  // emitir (se hará con el primer cobro real): mientras, queda apagado.
   eboleta: null,
-  honorarios: null
+  // Honorarios: mapeado y probado en el sitio real el 30-11-2026 (folio 799,
+  // emitido y anulado). Ver flujoHonorarios().
+  honorarios: { destino: 'https://loa.sii.cl/cgi_IMT/TMBECN_ValidaTimbrajeContrib.cgi?modo=1' }
 };
+const URL_HON_INICIO = 'https://loa.sii.cl/cgi_IMT/TMBECN_ValidaTimbrajeContrib.cgi?modo=1';
+
+// Fecha de hoy en Chile, para la boleta.
+function hoyChile() {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).split('-');
+  return { anio: p[0], mes: String(Number(p[1])), dia: p[2] };
+}
+// El SII acepta texto simple: sin tildes raras, sin comillas, máx. 60.
+function detalleSii(t) {
+  return String(t || 'Servicios de barberia').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9 ,.\-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Servicios de barberia';
+}
+
+// Boleta de honorarios "sin datos del receptor", con retención a cargo del
+// emisor (así funciona para clientes personas naturales, sin pedir su RUT).
+// Tres pantallas: tipo de retención → datos (fecha, detalle, monto) →
+// borrador → "Emitir Boleta de Honorarios Electrónica" → folio.
+async function flujoHonorarios(page, b) {
+  let enviada = false;
+  try {
+    await page.goto(URL_HON_INICIO, { waitUntil: 'domcontentloaded', timeout: 25000 });
+    await page.waitForSelector('input[value=RETCONTRIBUYENTE]', { timeout: 20000 });
+    await page.check('input[value=RETCONTRIBUYENTE]');
+    await page.selectOption('select[name=TipoEmision]', 'SI');
+    // El radio pone sin_destinatario = NO; con "sin datos" debe ir SI.
+    await page.evaluate(() => { document.formulario.sin_destinatario.value = 'SI'; document.formulario.TipoEmision.disabled = false; });
+    await Promise.all([page.waitForURL(/TMBECN_PresentaDatosBoleta/, { timeout: 25000 }), page.evaluate(() => presionaBoton('tipo_retencion'))]);
+    const datos = await page.evaluate(() => ({ sin: (window.xml_values || {}).sin_destinatario, ult: (window.xml_values || {}).num_ult_boleta }));
+    if (datos.sin !== 'SI') throw new Error('El SII no abrió el formulario sin datos del receptor.');
+    const f = hoyChile();
+    await page.selectOption('select[name=cbo_dia_boleta]', f.dia).catch(() => {});
+    await page.selectOption('select[name=cbo_mes_boleta]', f.mes).catch(() => {});
+    await page.selectOption('select[name=cbo_anio_boleta]', f.anio).catch(() => {});
+    await page.fill('input[name=desc_prestacion_1]', detalleSii(b.detalle));
+    await page.fill('input[name=valor_prestacion_1]', String(Math.round(Number(b.monto_total))));
+    await page.evaluate(() => { window.__alertas = []; window.alert = m => window.__alertas.push(String(m)); window.confirm = m => { window.__alertas.push('C:' + m); return false; }; });
+    await Promise.all([page.waitForURL(/TMBECN_ConfirmaTimbrajeContrib/, { timeout: 25000 }).catch(() => {}), page.evaluate(() => { GuardaNuevasFilasEnHidden(); presionaBoton('validar'); })]);
+    const alertas = await page.evaluate(() => window.__alertas || []).catch(() => []);
+    if (!/TMBECN_ConfirmaTimbrajeContrib/.test(page.url())) throw new Error('El SII no aceptó los datos: ' + (alertas.join(' ') || 'sin detalle'));
+    const borrador = await page.textContent('body');
+    const montoTxt = Math.round(Number(b.monto_total)).toLocaleString('es-CL');
+    if (!/BORRADOR/i.test(borrador) || !borrador.includes(montoTxt)) throw new Error('El borrador del SII no coincide con el monto.');
+    // Punto sin retorno.
+    enviada = true;
+    await Promise.all([page.waitForURL(/TMBECN_BoletaHonorariosElectronica/, { timeout: 40000 }), page.click('input[name=cmdconfirmar]')]);
+    const r = await page.evaluate(() => ({ archivo: (window.xml_values || {}).nombre_archivo, barras: (window.xml_values || {}).cod_barras }));
+    const m = /-(\d+)$/.exec(String(r.archivo || ''));
+    if (!m) throw new Error('No se pudo leer el folio.');
+    if (datos.ult && Number(m[1]) <= Number(datos.ult)) throw new Error('El folio leído no es nuevo.');
+    return { folio: m[1], pdf_url: `https://loa.sii.cl/IMT/pdf/${r.archivo}.html`, codigo: r.barras || null };
+  } catch (e) {
+    if (e instanceof FallaRobot) throw e;
+    throw new FallaRobot(enviada ? 'El SII pudo haberla emitido pero no alcanzamos a leer el folio.' : (e.message || 'Falla en el sitio del SII.'), { yaEnviada: enviada });
+  }
+}
 
 class FallaRobot extends Error {
   constructor(mensaje, { yaEnviada = false } = {}) { super(mensaje); this.yaEnviada = yaEnviada; }
@@ -97,12 +156,16 @@ async function emitir(b, cred, emisorRut) {
     const page = await navegador.newPage();
     const pasos = tipo === 0 ? PASOS.honorarios : PASOS.eboleta;
     await iniciarSesion(page, cred.rut, cred.clave, pasos.destino);
-    const datos = {
-      monto: String(b.monto_total), detalle: b.detalle || 'Servicios', emisor_rut: emisorRut || '',
-      cliente_rut: b.cliente_rut || '', cliente_nombre: b.cliente_nombre || '', tipo: String(tipo)
-    };
-    const r = await ejecutar(page, pasos.pasos, datos);
-    return { estado: 'emitida', folio: r.folio, proveedor_ref: `sii-${tipo}-${r.folio}`, emitida_por: 'robot' };
+    let r;
+    if (tipo === 0) r = await flujoHonorarios(page, b);
+    else {
+      const datos = {
+        monto: String(b.monto_total), detalle: b.detalle || 'Servicios', emisor_rut: emisorRut || '',
+        cliente_rut: b.cliente_rut || '', cliente_nombre: b.cliente_nombre || '', tipo: String(tipo)
+      };
+      r = await ejecutar(page, pasos.pasos, datos);
+    }
+    return { estado: 'emitida', folio: r.folio, pdf_url: r.pdf_url || null, proveedor_ref: `sii-${tipo}-${r.folio}`, emitida_por: 'robot' };
   } catch (e) {
     if (e instanceof FallaRobot && e.yaEnviada) {
       return { estado: 'por_emitir', error: 'Revisa en el SII si esta boleta ya salió antes de emitirla a mano. ' + e.message };
@@ -114,4 +177,28 @@ async function emitir(b, cred, emisorRut) {
   }
 }
 
-module.exports = { emitir, activo, PASOS, FallaRobot, _ejecutar: ejecutar };
+// Prueba sin emitir: inicia sesión y llega hasta el formulario de honorarios.
+// Sirve para confirmar que el robot funciona desde el servidor (Vercel) y que
+// la clave guardada es correcta, sin crear ninguna boleta.
+async function probarHonorarios(cred) {
+  let navegador;
+  try {
+    navegador = await abrirNavegador();
+    const page = await navegador.newPage();
+    await iniciarSesion(page, cred.rut, cred.clave, PASOS.honorarios.destino);
+    await page.goto(URL_HON_INICIO, { waitUntil: 'domcontentloaded', timeout: 25000 });
+    await page.waitForSelector('input[value=RETCONTRIBUYENTE]', { timeout: 20000 });
+    await page.check('input[value=RETCONTRIBUYENTE]');
+    await page.selectOption('select[name=TipoEmision]', 'SI');
+    await page.evaluate(() => { document.formulario.sin_destinatario.value = 'SI'; });
+    await Promise.all([page.waitForURL(/TMBECN_PresentaDatosBoleta/, { timeout: 25000 }), page.evaluate(() => presionaBoton('tipo_retencion'))]);
+    const x = await page.evaluate(() => ({ ult: (window.xml_values || {}).num_ult_boleta, nombre: (window.xml_values || {}).razon_social, sin: (window.xml_values || {}).sin_destinatario }));
+    return { ok: x.sin === 'SI', ultimo_folio: x.ult || null, nombre: x.nombre || null };
+  } catch (e) {
+    return { ok: false, error: (e && e.message) || 'Falla en el sitio del SII.' };
+  } finally {
+    if (navegador) await navegador.close().catch(() => {});
+  }
+}
+
+module.exports = { emitir, activo, PASOS, FallaRobot, probarHonorarios, detalleSii, _ejecutar: ejecutar, _flujoHonorarios: flujoHonorarios };

@@ -283,7 +283,8 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
           <div style="font-size:12px;color:var(--texto-suave);line-height:1.5;margin:4px 0 10px">Con tu RUT y tu clave tributaria, Reservia emite tus boletas de honorarios por ti al cobrar. Se guarda cifrada y nadie puede verla, ni el dueño. <span id="bol-mi-clave-est"></span></div>
           <div class="fr"><div class="form-group"><label>RUT</label><input id="bol-mi-rut" type="text" maxlength="12" placeholder="12.345.678-5" autocomplete="off"></div>
           <div class="form-group"><label>Clave tributaria</label><input id="bol-mi-pass" type="password" maxlength="64" autocomplete="new-password"></div></div>
-          <button class="btn btn-primary" onclick="bolMiGuardarClave()">Guardar clave</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" style="width:auto;flex:1" onclick="bolMiGuardarClave()">Guardar clave</button>
+          <button class="btn btn-ghost" style="width:auto;flex:1" onclick="bolMiProbar()">Probar conexión con el SII</button></div>
           <div id="bol-mi-msg" style="font-size:12px;margin-top:6px"></div>
         </div>
       </div>
@@ -1928,6 +1929,13 @@ async function bolMiAnotar(id){
   if(!/^\d{1,12}$/.test(folio)){ alert('Escribe el folio tal como sale en la boleta (solo números).'); return; }
   try{ await bolMiApi('anotar_folio',{boletaId:id,folio}); cargarBoletasMi(); }
   catch(e){ alert(e.message); }
+}
+// Entra al SII con la clave guardada, sin emitir nada (tarda unos segundos).
+async function bolMiProbar(){
+  const msg=document.getElementById('bol-mi-msg'); msg.textContent='Probando con el SII… (unos 20 segundos, no se emite nada)';
+  try{ const j=await bolMiApi('probar_robot',{}); const p=j.prueba||{};
+    msg.textContent=p.ok?`Conexión correcta ✓ ${p.nombre||''}${p.ultimo_folio?' · última boleta N° '+p.ultimo_folio:''}`:('No se pudo: '+(p.error||'revisa tu clave'));
+  }catch(e){ msg.textContent=e.message; }
 }
 async function bolMiGuardarClave(){
   const rut=document.getElementById('bol-mi-rut').value.trim(), clave=document.getElementById('bol-mi-pass').value, msg=document.getElementById('bol-mi-msg');

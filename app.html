@@ -9225,6 +9225,12 @@ async function bolGuardarClave(titular,barberoId){
     bolCargarClaves();
   }catch(e){ notify(e.message,'err'); }
 }
+async function bolProbarRobot(id){
+  notify('Probando con el SII… (unos 20 segundos, no se emite nada)');
+  try{ const j=await bolApi('probar_robot',{barberoId:id}); const p=j.prueba||{};
+    notify(p.ok?`Conexión correcta ✓ ${p.nombre||''}${p.ultimo_folio?' · última boleta N° '+p.ultimo_folio:''}`:('No se pudo: '+(p.error||'revisa la clave')), p.ok?undefined:'err');
+  }catch(e){ notify(e.message,'err'); }
+}
 let BOL_CLAVES=[];
 async function bolCargarClaves(){
   try{ const {data}=await sb.rpc('boletas_credenciales_estado'); BOL_CLAVES=data||[]; }catch(e){ BOL_CLAVES=[]; }
@@ -9317,6 +9323,7 @@ function bolRender(sinCampos){
           <input id="bol-sii-rut-${p.id}" type="text" maxlength="12" placeholder="RUT" autocomplete="off" value="${escHtml(p.boletas_emisor_ref||'')}">
           <input id="bol-sii-clave-${p.id}" type="password" maxlength="64" placeholder="Clave tributaria" autocomplete="new-password">
           <button class="btn btn-primary btn-sm" onclick="bolGuardarClave('profesional','${p.id}')">Guardar clave</button>
+          <button class="btn btn-ghost btn-sm" onclick="bolProbarRobot('${p.id}')">Probar conexión (no emite)</button>
           <div style="font-size:11px;color:var(--text3)">También la puede guardar él mismo en su Mi Agenda.</div></div></td>`:''}</tr>`).join('')||'<tr><td colspan="4" class="empty">Sin profesionales</td></tr>';
   }
   if(esSii) bolCargarClaves();
