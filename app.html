@@ -547,6 +547,10 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
       <span>Caja del día</span>
     </div>
+    <div class="nav-item" data-page="boletas" onclick="nav('boletas')">
+      <svg viewBox="0 0 24 24"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="12" y2="16"/></svg>
+      <span>Boletas</span>
+    </div>
     <div class="nav-section">Negocio</div>
     <div class="nav-item vip-only" data-page="vip" onclick="nav('vip')">
       <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
@@ -865,6 +869,22 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <div style="font-size:12px;color:var(--text2);margin:6px 0 8px">Últimas boletas</div>
     <div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Emisor</th><th>Monto</th><th>Estado</th><th>Folio</th><th></th></tr></thead><tbody id="bol-lista"></tbody></table></div>
   </div>
+</div>
+
+<div id="p-boletas" class="page">
+  <div class="filtros-bar" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
+    <button class="btn btn-ghost btn-sm" onclick="bltDia(-1)" aria-label="Día anterior">‹</button>
+    <strong id="blt-dia" style="font-size:14px;min-width:130px;text-align:center"></strong>
+    <button class="btn btn-ghost btn-sm" onclick="bltDia(1)" aria-label="Día siguiente">›</button>
+    <button class="btn btn-ghost btn-sm" onclick="bltDia(0)">Hoy</button>
+    <select id="blt-filtro" onchange="bltPintar()" style="width:auto">
+      <option value="todas">Todas</option><option value="pend">Por anotar</option><option value="ok">Emitidas</option>
+    </select>
+    <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="bltCargar()">Actualizar</button>
+  </div>
+  <div class="g4" id="blt-cards" style="margin-bottom:14px"></div>
+  <div id="blt-lista"></div>
+  <div style="font-size:12px;color:var(--text3);margin-top:10px">La boleta del local emitida en E-Boleta no trae PDF: se revisa en E-Boleta con su folio. La configuración de boletas está en Impuestos.</div>
 </div>
 
 <div id="p-caja" class="page">
@@ -2872,11 +2892,11 @@ function nav(page){
   if(ni)ni.classList.add('active');
   document.querySelectorAll('#mnav button').forEach(b=>b.classList.toggle('on',b.dataset.page===page||(b.dataset.page==='mas'&&!['inicio','agenda','reservas','clientes','caja'].includes(page))));
   if(esMovil()) window.scrollTo(0,0);
-  const titles={inicio:S.barberia?.nombre||'Inicio',reportes:'Reportes y análisis',agenda:'Agenda',dashboard:'Dashboard',clientes:'Clientes',citas:'Citas',reservas:'Reservas',vip:'Club VIP',mensajes:'Mensajes automáticos',inventario:'Inventario',caja:'Caja del día',impuestos:'Impuestos',gift:'Gift cards',costos:'Costos e IVA',profesionals:'Equipo',config:'Configuración'};
+  const titles={inicio:S.barberia?.nombre||'Inicio',reportes:'Reportes y análisis',agenda:'Agenda',dashboard:'Dashboard',clientes:'Clientes',citas:'Citas',reservas:'Reservas',vip:'Club VIP',mensajes:'Mensajes automáticos',inventario:'Inventario',caja:'Caja del día',impuestos:'Impuestos',gift:'Gift cards',costos:'Costos e IVA',profesionals:'Equipo',config:'Configuración',boletas:'Boletas'};
   document.getElementById('page-title').textContent=titles[page]||page;
   // costos entra por entrarCostos y no por renderCostos: resetea el período al
   // mes en curso cada vez que se abre la pantalla.
-  const renders={inicio:renderInicio,reportes:renderReporteResumen,agenda:renderAgenda,dashboard:renderDashboard,clientes:renderClientes,citas:renderVisitas,reservas:renderReservas,vip:renderVIP,mensajes:renderMensajes,inventario:renderInventario,caja:renderCaja,impuestos:renderImpuestos,gift:renderGiftCards,costos:entrarCostos,profesionals:renderProfesionals,config:renderConfig};
+  const renders={inicio:renderInicio,reportes:renderReporteResumen,agenda:renderAgenda,dashboard:renderDashboard,clientes:renderClientes,citas:renderVisitas,reservas:renderReservas,vip:renderVIP,mensajes:renderMensajes,inventario:renderInventario,caja:renderCaja,impuestos:renderImpuestos,gift:renderGiftCards,costos:entrarCostos,profesionals:renderProfesionals,config:renderConfig,boletas:bltEntrar};
   if(renders[page])renders[page]();
 }
 function switchTab(el,tid){
@@ -9222,6 +9242,7 @@ async function bolAnotar(id,inputId){
     const card=document.getElementById('bolp-'+id); if(card) card.remove();
     if(!document.querySelector('#bol-pend-lista .bol-pend')) closeM('m-bol-pend');
     bolCargarLista();
+    if(document.getElementById('p-boletas')?.classList.contains('active')) bltCargar();
   }catch(e){ notify(e.message,'err'); }
 }
 async function bolGuardarClave(titular,barberoId){
@@ -9302,6 +9323,67 @@ async function bolReintentar(){
   btn.disabled=false; bolCargarLista();
 }
 let BOL_REINTENTO_AUTO=0;
+// ─── Pantalla Boletas: las de un día, agrupadas por cobro ───
+let BLT_DIA=null, BLT_DATOS=[], BLT_SUG={};
+function bltHoy(){ return new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}); }
+function bltEntrar(){ if(!BLT_DIA) BLT_DIA=bltHoy(); bltCargar(); }
+function bltDia(d){
+  if(!d) BLT_DIA=bltHoy();
+  else { const f=new Date(BLT_DIA+'T12:00:00'); f.setDate(f.getDate()+d); BLT_DIA=f.toISOString().slice(0,10); }
+  bltCargar();
+}
+async function bltCargar(){
+  const lista=document.getElementById('blt-lista'); if(!lista||!S.barberia) return;
+  if(!BLT_DIA) BLT_DIA=bltHoy();
+  const f=new Date(BLT_DIA+'T12:00:00');
+  document.getElementById('blt-dia').textContent=BLT_DIA===bltHoy()?'Hoy, '+f.toLocaleDateString('es-CL',{day:'numeric',month:'long'}):f.toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
+  const {data,error}=await sb.from('boletas').select('id,created_at,fecha,cobro_id,visita_id,emisor,barbero_id,tipo_dte,monto_total,detalle,medio_pago,cliente_nombre,cliente_correo,estado,folio,pdf_url,error,correo_enviado_at').eq('barberia_id',S.barberia.id).eq('fecha',BLT_DIA).order('created_at',{ascending:false}).limit(300);
+  if(error){ lista.innerHTML='<div class="card empty">No pudimos cargar las boletas. Inténtalo de nuevo.</div>'; return; }
+  BLT_DATOS=data||[]; BLT_SUG={};
+  const pend=BLT_DATOS.filter(b=>b.emisor==='local'&&BLT_ANOTABLES.includes(b.estado)).slice().reverse();
+  if(pend.length){ try{ for(const t of [...new Set(pend.map(b=>b.tipo_dte))]){ const j=await bolApi('folio_sugerido',{tipo:t}); let n=j.ultimo?Number(j.ultimo):null;
+    if(n!=null) pend.filter(b=>b.tipo_dte===t).forEach(b=>{ n+=1; BLT_SUG[b.id]=String(n); }); } }catch(e){} }
+  bltPintar();
+}
+const BLT_ANOTABLES=['por_emitir','error','desconocido','rechazada'];
+function bltPintar(){
+  const lista=document.getElementById('blt-lista'); if(!lista) return;
+  const todas=BLT_DATOS, filtro=document.getElementById('blt-filtro').value;
+  const grupos=new Map();
+  for(const b of todas){ const k=b.cobro_id||b.visita_id||b.id; if(!grupos.has(k)) grupos.set(k,[]); grupos.get(k).push(b); }
+  const porAnotar=todas.filter(b=>BLT_ANOTABLES.includes(b.estado)).length;
+  const emitidas=todas.filter(b=>b.estado==='emitida');
+  const correos=[...grupos.values()].filter(g=>g.some(b=>b.correo_enviado_at)).length;
+  const sinCorreo=[...grupos.values()].filter(g=>!g.some(b=>b.cliente_correo)).length;
+  document.getElementById('blt-cards').innerHTML=
+    `<div class="mc"><div class="mc-label">Cobros con boleta</div><div class="mc-val">${grupos.size}</div></div>
+     <div class="mc"><div class="mc-label">Boletas emitidas</div><div class="mc-val">${emitidas.length}</div><div class="mc-sub">${fmt(emitidas.reduce((a,b)=>a+(Number(b.monto_total)||0),0))}</div></div>
+     <div class="mc"><div class="mc-label">Por anotar</div><div class="mc-val${porAnotar?' gold':''}">${porAnotar}</div><div class="mc-sub">${porAnotar?'falta el folio':'todo al día'}</div></div>
+     <div class="mc"><div class="mc-label">Correos al cliente</div><div class="mc-val">${correos}</div><div class="mc-sub">${sinCorreo?sinCorreo+' sin correo registrado':'enviados'}</div></div>`;
+  const nom=id=>((S.barberos||[]).find(x=>x.id===id)||{}).nombre||'Profesional';
+  const html=[...grupos.values()].filter(g=>filtro==='todas'||(filtro==='pend'?g.some(b=>BLT_ANOTABLES.includes(b.estado)):g.every(b=>b.estado==='emitida'))).map(g=>{
+    g.sort((a,b)=>(a.emisor==='local')-(b.emisor==='local'));
+    const c=g[0], hora=new Date(c.created_at).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',timeZone:'America/Santiago'});
+    const total=g.reduce((a,b)=>a+(Number(b.monto_total)||0),0);
+    const medio=BOL_MEDIO_TXT[c.medio_pago]||'';
+    const correo=g.some(b=>b.correo_enviado_at)?'<span class="badge b-green">Correo enviado</span>':g.some(b=>b.cliente_correo)?'<span class="badge b-orange" title="Sale cuando todas las boletas tengan folio">Correo pendiente</span>':'<span class="badge" style="background:var(--bg3);color:var(--text3)">Sin correo</span>';
+    const filas=g.map(b=>{
+      const [txt,cls]=BOL_ESTADOS[b.estado]||[b.estado,'b-orange'];
+      const quien=b.emisor==='local'?S.barberia.nombre:nom(b.barbero_id);
+      const anotable=BLT_ANOTABLES.includes(b.estado);
+      const der=anotable?`<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><input id="blt-f-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio" value="${BLT_SUG[b.id]||''}" title="${BLT_SUG[b.id]?'Sugerido: el siguiente al último. Confírmalo con E-Boleta.':''}" style="width:96px"><button class="btn btn-primary btn-sm" onclick="bolAnotar('${b.id}','blt-f-${b.id}')">Anotar</button></div>`
+        :`<div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap"><span style="font-size:13px">N° <strong>${escHtml(b.folio||'—')}</strong></span>${b.pdf_url&&/^https?:\/\//i.test(b.pdf_url)?`<a class="btn btn-ghost btn-sm" href="${escHtml(b.pdf_url)}" target="_blank" rel="noopener">Ver PDF</a>`:b.estado==='emitida'?'<span style="font-size:11px;color:var(--text3)">en E-Boleta</span>':''}</div>`;
+      return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-top:0.5px solid var(--border2)">
+        <div style="min-width:0"><div style="font-weight:600">${escHtml(quien)}</div><div style="font-size:12px;color:var(--text2)">${bolTipoTxt(b.tipo_dte)} · <span class="badge ${cls}" style="font-size:11px">${txt}</span></div>${b.error&&b.estado!=='emitida'&&!/no activada/.test(b.error)?`<div style="font-size:11px;color:var(--text3);margin-top:3px">${escHtml(b.error)}</div>`:''}</div>
+        <div style="font-weight:700;white-space:nowrap">${fmt(b.monto_total)}</div><div>${der}</div></div>`;
+    }).join('');
+    return `<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline;margin-bottom:4px">
+      <div style="min-width:0"><strong>${escHtml(c.cliente_nombre||'Cliente')}</strong> <span style="font-size:12px;color:var(--text2)">${hora}${medio?' · '+medio:''} · ${escHtml(c.detalle||'')}</span></div>
+      <div style="display:flex;gap:8px;align-items:center">${correo}<strong>${fmt(total)}</strong></div></div>${filas}</div>`;
+  }).join('');
+  lista.innerHTML=html||`<div class="card empty">${todas.length?'No hay boletas con este filtro.':'No hay boletas este día.'}</div>`;
+}
+
 async function bolCargarLista(){
   const el=document.getElementById('bol-lista'); if(!el) return;
   const {data,error}=await sb.from('boletas').select('id,fecha,emisor,barbero_id,monto_total,estado,folio,pdf_url,error,tipo_dte').eq('barberia_id',S.barberia.id).order('created_at',{ascending:false}).limit(30);
