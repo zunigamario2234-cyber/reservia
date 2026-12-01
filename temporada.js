@@ -12,7 +12,7 @@
 // una (para previsualizar). Mientras TEMPORADA_PUBLICADA sea false, solo se
 // ve con ese parámetro.
 // ═══════════════════════════════════════════════════════════════════════
-var TEMPORADA_PUBLICADA = false;
+var TEMPORADA_PUBLICADA = true;
 
 function temporadaDeHoy() {
   var d = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Santiago' }));
