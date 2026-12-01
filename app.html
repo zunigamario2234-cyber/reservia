@@ -935,9 +935,30 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
   <div class="filtros-bar" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
     <input type="text" id="q-gift" placeholder="Buscar por código o nombre..." style="max-width:260px" oninput="renderGiftCards()">
     <select id="f-gift-estado" onchange="renderGiftCards()" style="max-width:160px">
-      <option value="">Todas</option><option>Activa</option><option>Canjeada</option><option>Anulada</option>
+      <option value="">Todas</option><option>Activa</option><option>Por confirmar</option><option>Pendiente pago</option><option>Canjeada</option><option>Anulada</option><option>Rechazada</option>
     </select>
     <button class="btn btn-primary" onclick="abrirNuevaGift()">+ Nueva gift card</button>
+  </div>
+  <div id="gift-por-confirmar"></div>
+  <div class="card" id="gift-online-card" style="margin-bottom:14px">
+    <div class="card-hdr"><span class="card-title">Venta online por transferencia</span>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="go-activo" style="width:auto" onchange="giftOnlineToggle()"> Vender gift cards online</label></div>
+    <div style="font-size:12px;color:var(--text2);line-height:1.6">Tus clientes eligen un servicio, escriben su mensaje, te transfieren y suben el comprobante. Tú confirmas que llegó la plata y la gift card se les envía sola por correo, con un sobre que se abre.</div>
+    <div id="go-detalle" style="display:none;margin-top:12px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+        <input type="text" id="go-link" readonly style="flex:1;min-width:0;font-size:12px">
+        <button class="btn btn-ghost btn-sm" onclick="copiarAlPortapapeles(giftLinkVenta())">Copiar link</button>
+        <a class="btn btn-ghost btn-sm" id="go-wsp" target="_blank" rel="noopener">Compartir por WhatsApp</a>
+      </div>
+      <div class="fr"><div class="fg"><label>Válida por</label><select id="go-vence"><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option></select></div>
+      <div class="fg"><label>Banco</label><input id="go-banco" type="text" maxlength="60" placeholder="Banco de Chile"></div></div>
+      <div class="fr"><div class="fg"><label>Tipo de cuenta</label><select id="go-tcuenta"><option value="">—</option><option>Cuenta corriente</option><option>Cuenta vista</option><option>Cuenta RUT</option><option>Cuenta de ahorro</option></select></div>
+      <div class="fg"><label>N° de cuenta</label><input id="go-ncuenta" type="text" maxlength="30"></div></div>
+      <div class="fr"><div class="fg"><label>Titular</label><input id="go-titular" type="text" maxlength="80"></div>
+      <div class="fg"><label>RUT del titular</label><input id="go-rut" type="text" maxlength="14"></div></div>
+      <div style="font-size:11px;color:var(--text3);margin:-4px 0 10px">Son los mismos datos para transferir del abono de reservas.</div>
+      <button class="btn btn-primary btn-sm" onclick="guardarGiftOnline()">Guardar</button>
+    </div>
   </div>
   <div class="g4" style="margin-bottom:14px">
     <div class="mc"><div class="mc-label">Activas</div><div class="mc-val" id="g-activas">0</div></div>
@@ -5607,8 +5628,97 @@ function giftEstadoEfectivo(g){
   if(g.vence&&g.vence<ahoraEnChile().fecha) return 'Vencida';
   return 'Activa';
 }
+// ─── GIFT CARDS ONLINE (migration_gift_online.sql) ───
+const GIFT_PEND=['Pendiente pago','Por confirmar'];
+function giftLinkVenta(){ const n=S.barberia; return location.origin+'/regalar.html?'+(n?.slug?'b='+encodeURIComponent(n.slug):'id='+n.id); }
+function giftLinkRegalo(g){ return g.token?location.origin+'/regalo.html?g='+g.id+'&t='+g.token:''; }
+function waNumero(t){ let d=String(t||'').replace(/\D/g,''); if(d.length===9&&d[0]==='9') d='56'+d; if(d.length===8) d='569'+d; return d; }
+async function pintarGiftOnline(){
+  const g=id=>document.getElementById(id); if(!g('go-activo')||S.perfil?.rol!=='dueno'){ if(g('gift-online-card')) g('gift-online-card').hidden=true; return; }
+  if(ABONO_CFG===null){ try{ const {data}=await sb.from('abono_config').select('*').eq('barberia_id',S.barberia.id).maybeSingle(); ABONO_CFG=data||{}; }catch(e){ ABONO_CFG={}; } }
+  const c=ABONO_CFG||{};
+  g('go-activo').checked=!!c.gift_online; g('go-vence').value=String(c.gift_vence_meses||6);
+  g('go-banco').value=c.banco||''; g('go-tcuenta').value=c.tipo_cuenta||''; g('go-ncuenta').value=c.numero_cuenta||''; g('go-titular').value=c.titular||''; g('go-rut').value=c.rut||'';
+  g('go-link').value=giftLinkVenta();
+  g('go-wsp').href=waSinNumero(`🎁 ¿Buscas un regalo para Navidad? Regala un servicio en ${S.barberia?.nombre||'nuestro local'}: ${giftLinkVenta()}`);
+  giftOnlineToggle(true);
+}
+function giftOnlineToggle(soloPintar){
+  document.getElementById('go-detalle').style.display=document.getElementById('go-activo').checked?'':'none';
+  if(soloPintar!==true&&!document.getElementById('go-activo').checked&&ABONO_CFG?.gift_online) guardarGiftOnline();
+}
+async function guardarGiftOnline(){
+  const g=id=>document.getElementById(id), t=id=>g(id).value.trim()||null;
+  const o={barberia_id:S.barberia.id,gift_online:g('go-activo').checked,gift_vence_meses:parseInt(g('go-vence').value)||6,
+    banco:t('go-banco'),tipo_cuenta:g('go-tcuenta').value||null,numero_cuenta:t('go-ncuenta'),titular:t('go-titular'),rut:t('go-rut'),updated_at:new Date().toISOString()};
+  if(o.gift_online&&(!o.banco||!o.numero_cuenta||!o.titular)){ notify('Completa banco, número de cuenta y titular: es lo que verá tu cliente para transferir','warn'); return; }
+  const {error}=await sb.from('abono_config').upsert(o,{onConflict:'barberia_id'});
+  if(error){ notify(error.message,'err'); return; }
+  ABONO_CFG={...(ABONO_CFG||{}),...o}; notify(o.gift_online?'Venta online activada ✓':'Venta online desactivada');
+}
+function pintarGiftPorConfirmar(){
+  const el=document.getElementById('gift-por-confirmar'); if(!el) return;
+  const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const pc=(S.gifts||[]).filter(g=>g.estado==='Por confirmar');
+  const sinPago=(S.gifts||[]).filter(g=>g.estado==='Pendiente pago').length;
+  if(!pc.length){ el.innerHTML=sinPago?`<div style="font-size:12px;color:var(--text3);margin:0 0 12px">${sinPago} ${sinPago===1?'compra online espera':'compras online esperan'} que el cliente suba el comprobante.</div>`:''; return; }
+  el.innerHTML=`<div class="card" style="margin-bottom:14px;border-color:var(--p1)"><div class="card-hdr"><span class="card-title">🎁 Por confirmar (${pc.length})</span></div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:6px">Revisa en tu banco que llegó la transferencia. Al confirmar, la gift card se envía sola por correo.</div>`+
+    pc.map(g=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-top:0.5px solid var(--border2)">
+      <div style="min-width:0"><div><strong>${esc(g.servicio)}</strong> · ${fmt(g.valor)}</div>
+      <div style="font-size:12px;color:var(--text2)">De ${esc(g.de_nombre)} para ${esc(g.para_nombre)} · ${esc(g.comprador_correo||'')}${g.comprador_whatsapp?' · '+esc(g.comprador_whatsapp):''}</div>
+      <div style="font-size:11px;color:var(--text3)">${new Date(g.created_at).toLocaleString('es-CL',{timeZone:'America/Santiago',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="btn btn-ghost btn-sm" onclick="giftVerComprobante('${g.id}')">Ver comprobante</button>
+        <button class="btn btn-primary btn-sm" onclick="giftConfirmar('${g.id}',this)">Confirmar</button>
+        <button class="btn btn-danger btn-sm" onclick="giftRechazar('${g.id}')">Rechazar</button></div></div>`).join('')+'</div>';
+}
+async function giftVerComprobante(id){
+  const g=(S.gifts||[]).find(x=>x.id===id); if(!g?.comprobante){ notify('Esta compra no tiene comprobante','warn'); return; }
+  const w=window.open('about:blank','_blank');
+  const {data,error}=await sb.storage.from('comprobantes-gift').createSignedUrl(g.comprobante,300);
+  if(error||!data?.signedUrl){ if(w) w.close(); notify('No pudimos abrir el comprobante','err'); return; }
+  if(w) w.location=data.signedUrl; else location.href=data.signedUrl;
+}
+async function giftApi(datos){
+  const {data:ses}=await sb.auth.getSession();
+  const r=await fetch('/api/gift-card',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(ses?.session?.access_token||'')},body:JSON.stringify(datos)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.ok===false) throw new Error(j.error||'No pudimos enviar la gift card');
+  return j;
+}
+async function giftConfirmar(id,btn){
+  if(btn){ btn.disabled=true; btn.textContent='Confirmando…'; }
+  const {error}=await sb.rpc('gift_confirmar',{p_id:id});
+  if(error){ notify(error.message,'err'); if(btn){ btn.disabled=false; btn.textContent='Confirmar'; } return; }
+  let enviado=true; try{ await giftApi({accion:'enviar',id}); }catch(e){ enviado=false; notify('Confirmada, pero el correo falló: '+e.message+'. Usa Reenviar.','warn'); }
+  await loadGiftCards(); renderGiftCards();
+  if(enviado) notify('Gift card confirmada y enviada ✓');
+}
+async function giftRechazar(id){
+  const motivo=prompt('¿Por qué la rechazas? (opcional, solo lo ves tú)');
+  if(motivo===null&&!confirm('¿Rechazar esta compra? La gift card no se podrá usar.')) return;
+  const {error}=await sb.rpc('gift_rechazar',{p_id:id,p_motivo:motivo||null});
+  if(error){ notify(error.message,'err'); return; }
+  await loadGiftCards(); renderGiftCards(); notify('Compra rechazada');
+}
+async function giftReenviar(id){
+  try{ const j=await giftApi({accion:'enviar',id}); await loadGiftCards(); renderGiftCards(); notify(j.enviados?'Gift card enviada por correo ✓':'No tiene correo: mándala por WhatsApp'); }
+  catch(e){ notify(e.message,'err'); }
+}
+// WhatsApp al que compró, con el link del sobre. Sin API de WhatsApp: abre el chat listo para enviar.
+function giftWhatsapp(id){
+  const g=(S.gifts||[]).find(x=>x.id===id); if(!g) return;
+  const link=giftLinkRegalo(g); if(!link){ notify('Primero envíala por correo para generar su link','warn'); return; }
+  const n=waNumero(g.para_whatsapp||g.comprador_whatsapp);
+  const msg=`Hola ${g.de_nombre||''} 🎁 Tu gift card de ${g.servicio} para ${g.para_nombre} está lista. Ábrela o reenvíasela acá: ${link}`;
+  const url=n?'https://wa.me/'+n+'?text='+encodeURIComponent(msg):waSinNumero(msg);
+  window.open(url,'_blank','noopener');
+}
+
 function renderGiftCards(){
   const tb=document.getElementById('t-gift'); if(!tb)return;
+  pintarGiftOnline(); pintarGiftPorConfirmar();
   const hoy=ahoraEnChile().fecha;
   const lim=fmtDateLocal(new Date(Date.now()+30*86400000));
   const todas=S.gifts||[];
@@ -5626,7 +5736,7 @@ function renderGiftCards(){
     return giftNorm(g.codigo+' '+(g.para_nombre||'')+' '+(g.de_nombre||'')+' '+g.servicio).includes(q);
   });
   document.getElementById('e-gift').style.display=todas.length?'none':'';
-  const badge={Activa:'b-green',Canjeada:'b-blue',Anulada:'b-red',Vencida:'b-red'};
+  const badge={Activa:'b-green',Canjeada:'b-blue',Anulada:'b-red',Vencida:'b-red',Rechazada:'b-red','Por confirmar':'b-orange','Pendiente pago':'b-orange'};
   tb.innerHTML=lista.map(g=>{
     const est=giftEstadoEfectivo(g);
     const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -5639,7 +5749,9 @@ function renderGiftCards(){
       <td data-label="Vence">${g.vence||'—'}</td>
       <td data-label="Creada">${g.created_at?new Date(g.created_at).toLocaleDateString('es-CL',{timeZone:'America/Santiago'}):''}</td>
       <td style="white-space:nowrap">
-        <button class="btn btn-ghost btn-sm" onclick="copiarAlPortapapeles('${esc(g.codigo)}')">Copiar</button>
+        ${GIFT_PEND.includes(g.estado)||g.estado==='Rechazada'?'':`<button class="btn btn-ghost btn-sm" onclick="copiarAlPortapapeles('${esc(g.codigo)}')">Copiar</button>`}
+        ${g.estado==='Activa'&&(g.comprador_correo||g.para_correo)?`<button class="btn btn-ghost btn-sm" onclick="giftReenviar('${g.id}')" title="${g.enviada_at?'Enviada '+new Date(g.enviada_at).toLocaleDateString('es-CL'):'Enviar por correo'}">${g.enviada_at?'Reenviar':'Enviar'}</button>`:''}
+        ${g.estado==='Activa'&&g.token?`<button class="btn btn-ghost btn-sm" onclick="giftWhatsapp('${g.id}')">WhatsApp</button>`:''}
         ${g.estado==='Activa'?`<button class="btn btn-danger btn-sm" onclick="anularGift('${g.id}')">Anular</button>`:''}
       </td></tr>`;
   }).join('');
@@ -9133,7 +9245,7 @@ async function guardarAbonoConfig(){
   }
   const {error}=await sb.from('abono_config').upsert(o,{onConflict:'barberia_id'});
   if(error){ notify(error.message,'err'); return; }
-  ABONO_CFG=o; notify(activo?'Abono activado ✓':'Abono guardado (desactivado) ✓');
+  ABONO_CFG={...(ABONO_CFG||{}),...o}; notify(activo?'Abono activado ✓':'Abono guardado (desactivado) ✓');
 }
 function svAbonoCambio(){
   const tipo=document.getElementById('sv-abono-tipo').value;

@@ -162,6 +162,8 @@ label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
   .alianza-logo{width:38px;height:38px}
   .horarios{grid-template-columns:repeat(2,1fr)}
 }
+.gift-cta{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:9px 14px;border-radius:999px;border:0.5px solid var(--acento);color:var(--acento);text-decoration:none;font-size:13px;font-weight:600;background:transparent}
+.gift-cta:hover{background:color-mix(in srgb,var(--acento) 12%,transparent)}
 </style>
 </head>
 <body>
@@ -932,6 +934,12 @@ async function init(){
   BARBERIA = barb;
   aplicarTemaPublico(barb);
   // Antes de initReservar(), que arma la grilla.
+  // Gift cards online: botón solo si el negocio las vende (gift_info_publico).
+  sb.rpc('gift_info_publico',{p_barberia_id:BARBERIA_ID}).then(({data})=>{
+    if(!data||!data.activo||!(data.servicios||[]).length||document.getElementById('gift-cta')) return;
+    const a=document.createElement('a'); a.id='gift-cta'; a.className='gift-cta'; a.href='/regalar.html?id='+encodeURIComponent(BARBERIA_ID);
+    a.textContent='🎁 Regala una gift card'; document.getElementById('header-meta').insertAdjacentElement('afterend',a);
+  }).catch(()=>{});
   R_PASO_MIN = rIntervaloDe(barb);
   document.getElementById('h-nombre').textContent = barb.nombre + ' — Club VIP';
   document.title = 'Mi Club VIP — ' + barb.nombre;

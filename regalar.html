@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regala una gift card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="tema.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --acento:#7c6af7;--acento-2:#5b8def;--texto-sobre-acento:#fff;
+  --fondo:#08090d;--tarjeta:#0f1018;--borde:#222;--input-fondo:#161616;--input-borde:#252525;
+  --texto:#e8e6e0;--texto-fuerte:#fff;--texto-suave:#888;--texto-debil:#555;
+  --chip-fondo:#13142a;--exito:#4caf87;--alerta-fondo:#1f0000;--alerta-borde:#e05050;--alerta-texto:#e05050;
+  --aviso-fondo:#1f1600;--aviso-borde:#d4a853;
+}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--fondo);color:var(--texto);min-height:100vh;display:flex;justify-content:center;padding:20px 16px 40px}
+.wrap{width:100%;max-width:440px}
+.card{background:var(--tarjeta);border:0.5px solid var(--borde);border-radius:14px;padding:22px 20px;margin-bottom:14px}
+h1{font-size:19px;font-weight:600;line-height:1.35;margin-bottom:6px;color:var(--texto-fuerte)}
+.sub{font-size:13px;color:var(--texto-suave);line-height:1.6}
+.monto{font-size:34px;font-weight:700;color:var(--acento);margin:14px 0 4px;letter-spacing:-0.5px}
+.reloj{display:flex;align-items:center;gap:10px;background:var(--aviso-fondo);border:0.5px solid var(--aviso-borde);border-radius:10px;padding:11px 14px;margin-top:14px;font-size:13px}
+.reloj b{font-size:20px;font-variant-numeric:tabular-nums;color:var(--texto-fuerte)}
+.reloj.urgente{border-color:var(--alerta-borde);background:var(--alerta-fondo)}
+.dato{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:0.5px solid var(--borde);font-size:14px}
+.dato:last-of-type{border-bottom:none}
+.dato span:first-child{color:var(--texto-suave);font-size:12px;flex-shrink:0}
+.dato span:last-child{text-align:right;word-break:break-word;color:var(--texto-fuerte)}
+.copiar{background:none;border:0.5px solid var(--borde);color:var(--texto);border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;font-family:inherit;margin-left:8px;flex-shrink:0}
+.nota{font-size:12.5px;color:var(--texto-suave);line-height:1.6;margin-top:12px;white-space:pre-line}
+label.sube{display:block;border:1px dashed var(--input-borde);border-radius:10px;padding:18px;text-align:center;cursor:pointer;font-size:13.5px;color:var(--texto);background:var(--input-fondo)}
+label.sube small{display:block;color:var(--texto-suave);margin-top:4px;font-size:12px}
+label.sube.listo{border-style:solid;border-color:var(--exito);color:var(--exito)}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+input[type=file]:focus-visible + label.sube{outline:2px solid var(--acento);outline-offset:2px}
+.btn{width:100%;padding:14px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;border:none;font-family:inherit;background:linear-gradient(135deg,var(--acento),var(--acento-2));color:var(--texto-sobre-acento);margin-top:14px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.aviso{font-size:12.5px;border-radius:10px;padding:11px 13px;margin-top:12px;line-height:1.55;display:none}
+.aviso.ver{display:block}
+.aviso.err{background:var(--alerta-fondo);border:0.5px solid var(--alerta-borde);color:var(--alerta-texto)}
+.centro{text-align:center}
+.icono{font-size:42px;line-height:1;margin-bottom:12px}
+.ok{color:var(--exito)}
+.resumen{font-size:13px;color:var(--texto-suave);margin-top:6px;line-height:1.6}
+.spinner{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+
+/* ── Gift card online (sobre el estilo de abono.html) ── */
+.hero{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.hero img{width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--fondo-logo,#fff)}
+.hero b{font-size:15px;color:var(--texto-fuerte)}
+.hero small{display:block;font-size:12px;color:var(--texto-suave)}
+.serif{font-family:"Instrument Serif",Georgia,serif;font-weight:400;letter-spacing:-.01em}
+h1.grande{font-size:32px;line-height:1.05;margin-bottom:8px}
+.lbl{display:block;font-size:12px;color:var(--texto-suave);margin:14px 0 6px}
+input[type=text],input[type=email],input[type=tel],textarea{width:100%;padding:12px 13px;border-radius:10px;border:0.5px solid var(--input-borde);background:var(--input-fondo);color:var(--texto-fuerte);font:inherit;font-size:16px}
+textarea{resize:vertical;min-height:72px}
+.fila2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fila2>div{min-width:0}
+.servs{display:grid;gap:8px}
+.serv{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 14px;border-radius:12px;border:0.5px solid var(--borde);background:var(--input-fondo);cursor:pointer;text-align:left;color:var(--texto);font:inherit;width:100%}
+.serv b{color:var(--texto-fuerte);font-size:15px}
+.serv small{display:block;color:var(--texto-suave);font-size:12px;margin-top:2px}
+.serv .pr{font-weight:700;color:var(--texto-fuerte);white-space:nowrap}
+.serv.on{border-color:var(--acento);box-shadow:0 0 0 1px var(--acento) inset}
+.disenos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dis{border-radius:12px;padding:0;border:2px solid transparent;cursor:pointer;background:none;font:inherit;color:var(--texto);text-align:center}
+.dis .mini{aspect-ratio:1.6/1;border-radius:9px;display:flex;align-items:flex-end;padding:7px;font-size:11px;font-weight:700;color:#f3d98b;position:relative;overflow:hidden}
+.dis .mini span{position:absolute;right:6px;top:4px;font-size:20px}
+.dis small{display:block;font-size:12px;margin-top:5px;color:var(--texto-suave)}
+.dis.on{border-color:var(--acento)}
+.m-navidad{background:linear-gradient(135deg,#185a45,#0a2a20)}
+.m-anio_nuevo{background:linear-gradient(135deg,#232a5c,#0b0e24)}
+.m-clasica{background:linear-gradient(135deg,var(--acento),#111)}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin-top:16px;padding-top:14px;border-top:0.5px solid var(--borde)}
+.total b{font-size:24px;color:var(--texto-fuerte)}
+.pasos{display:flex;gap:6px;margin-bottom:14px}
+.pasos i{flex:1;height:4px;border-radius:99px;background:var(--borde)}
+.pasos i.on{background:var(--acento)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="cargando" class="centro sub" style="padding:60px 0">Cargando…</div>
+  <div id="vacio" class="card centro" style="display:none">
+    <div class="icono">🎁</div>
+    <h1 id="vacio-t">Gift cards no disponibles</h1>
+    <div class="sub" id="vacio-s">Este negocio no está vendiendo gift cards online por ahora.</div>
+  </div>
+
+  <!-- 1. Armar el regalo -->
+  <div id="armar" style="display:none">
+    <div class="hero" id="hero"></div>
+    <div class="card">
+      <div class="pasos"><i class="on"></i><i></i><i></i></div>
+      <h1 class="serif grande">Regala una gift card</h1>
+      <div class="sub">Elige el servicio, escribe tu mensaje y la enviamos por correo apenas confirmemos tu transferencia.</div>
+      <span class="lbl">Servicio</span>
+      <div class="servs" id="servs"></div>
+      <span class="lbl">Diseño de la tarjeta</span>
+      <div class="disenos" id="disenos">
+        <button type="button" class="dis" data-d="navidad"><div class="mini m-navidad"><span>🎄</span>GIFT CARD</div><small>Navidad</small></button>
+        <button type="button" class="dis" data-d="anio_nuevo"><div class="mini m-anio_nuevo"><span>✨</span>GIFT CARD</div><small>Año nuevo</small></button>
+        <button type="button" class="dis" data-d="clasica"><div class="mini m-clasica"><span>🎁</span>GIFT CARD</div><small>Clásica</small></button>
+      </div>
+      <div class="fila2">
+        <div><label class="lbl" for="f-de">De</label><input type="text" id="f-de" maxlength="60" placeholder="Tu nombre" autocomplete="name"></div>
+        <div><label class="lbl" for="f-para">Para</label><input type="text" id="f-para" maxlength="60" placeholder="Quién la recibe"></div>
+      </div>
+      <label class="lbl" for="f-msg">Mensaje (opcional)</label>
+      <textarea id="f-msg" maxlength="280" placeholder="Feliz Navidad, te lo mereces 🎄"></textarea>
+      <label class="lbl" for="f-correo">Tu correo</label>
+      <input type="email" id="f-correo" maxlength="120" placeholder="nombre@correo.cl" autocomplete="email">
+      <label class="lbl" for="f-wsp">Tu WhatsApp</label>
+      <input type="tel" id="f-wsp" maxlength="20" placeholder="+56 9 1234 5678" autocomplete="tel">
+      <label class="lbl" for="f-para-correo">Correo de quien la recibe (opcional, si no, te llega a ti)</label>
+      <input type="email" id="f-para-correo" maxlength="120" placeholder="Le llega directo a su correo">
+      <div class="total"><span class="sub">Total a transferir</span><b id="total">$0</b></div>
+      <div class="aviso err" id="err1"></div>
+      <button class="btn" id="btn-crear">Continuar al pago</button>
+      <div class="nota" id="nota-vence"></div>
+    </div>
+  </div>
+
+  <!-- 2. Transferir y subir comprobante -->
+  <div id="pagar" style="display:none">
+    <div class="card">
+      <div class="pasos"><i class="on"></i><i class="on"></i><i></i></div>
+      <h1>Transfiere para recibir tu gift card</h1>
+      <div class="sub" id="pg-detalle"></div>
+      <div class="monto" id="pg-monto"></div>
+    </div>
+    <div class="card">
+      <h1 style="font-size:15px">Datos para transferir</h1>
+      <div id="pg-datos" style="margin-top:6px"></div>
+      <div class="nota" id="pg-instr"></div>
+    </div>
+    <div class="card">
+      <h1 style="font-size:15px">Cuando hayas transferido</h1>
+      <div class="sub" style="margin-bottom:12px">Sube el comprobante. Apenas el negocio confirme la transferencia, te enviamos la gift card por correo.</div>
+      <input type="file" id="archivo" accept="image/jpeg,image/png,image/webp,application/pdf">
+      <label class="sube" id="sube" for="archivo"><span id="sube-t">Adjuntar comprobante</span><small>Foto, captura o PDF · máx. 5 MB</small></label>
+      <div class="aviso err" id="err2"></div>
+      <button class="btn" id="btn-enviar">Enviar comprobante</button>
+    </div>
+  </div>
+
+  <!-- 3. Esperando confirmación -->
+  <div id="espera" class="card centro" style="display:none">
+    <div class="pasos"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+    <div class="icono">🕒</div>
+    <h1>¡Listo! Recibimos tu comprobante</h1>
+    <div class="sub" id="es-texto"></div>
+  </div>
+
+  <!-- Confirmada -->
+  <div id="lista" class="card centro" style="display:none">
+    <div class="icono ok">🎁</div>
+    <h1>Tu gift card está lista</h1>
+    <div class="sub" id="li-texto"></div>
+    <a class="btn" id="li-link" style="display:block;text-decoration:none">Ver la gift card</a>
+  </div>
+</div>
+
+<script>
+{
+if (typeof SUPABASE_URL === 'undefined') { document.getElementById('cargando').textContent = 'No se pudo cargar la página. Intenta de nuevo en unos minutos.'; throw new Error('supabase-config.js no cargó'); }
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const qs = new URLSearchParams(location.search);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const $ = id => document.getElementById(id);
+const money = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ver = id => ['cargando','vacio','armar','pagar','espera','lista'].forEach(x => $(x).style.display = x === id ? '' : 'none');
+const err = (id, t) => { const e = $(id); e.textContent = t || ''; e.classList.toggle('ver', !!t); };
+let NEG = null, INFO = null, SEL = { servicio: null, diseno: null }, G = null, GID = qs.get('g'), GTOK = qs.get('t');
+
+function aplicarTema(barb) {
+  if (!barb || typeof derivarSuperficies !== 'function') return;
+  const vars = derivarSuperficies({ modo: barb.modo_tema === 'claro' ? 'claro' : 'oscuro', colorMarca: barb.color_marca, colorFondoLogo: barb.color_fondo_logo, colorFondoMarca: barb.color_fondo_marca });
+  if (vars) Object.keys(vars).forEach(k => document.documentElement.style.setProperty(k, vars[k]));
+}
+// Diseño por defecto según la fecha: Navidad hasta el 25 de diciembre, Año nuevo hasta el 7 de enero.
+function disenoDeTemporada() {
+  const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Santiago' }));
+  const m = d.getMonth() + 1, dia = d.getDate();
+  if (m === 12 && dia <= 25) return 'navidad';
+  if ((m === 12 && dia > 25) || (m === 1 && dia <= 7)) return 'anio_nuevo';
+  return 'clasica';
+}
+
+async function negocio() {
+  let id = qs.get('id') || qs.get('barberia');
+  const slug = qs.get('b');
+  const q = sb.from('barberias').select('id,nombre,logo_url,slug,modo_tema,color_marca,color_fondo_logo,color_fondo_marca');
+  const { data } = UUID.test(id || '') ? await q.eq('id', id).maybeSingle() : slug ? await q.eq('slug', slug.toLowerCase()).maybeSingle() : { data: null };
+  return data;
+}
+
+function pintarArmar() {
+  $('hero').innerHTML = (NEG.logo_url && /^https?:\/\//.test(NEG.logo_url) ? `<img src="${esc(NEG.logo_url)}" alt="">` : '') + `<div><b>${esc(NEG.nombre)}</b><small>Gift cards</small></div>`;
+  $('servs').innerHTML = INFO.servicios.map((s, i) => `<button type="button" class="serv" data-i="${i}"><div><b>${esc(s.nombre)}</b>${s.descripcion ? `<small>${esc(s.descripcion)}</small>` : ''}</div><span class="pr">${money(s.precio)}</span></button>`).join('');
+  $('servs').querySelectorAll('.serv').forEach(b => b.onclick = () => { SEL.servicio = INFO.servicios[+b.dataset.i]; pintarSel(); });
+  $('disenos').querySelectorAll('.dis').forEach(b => b.onclick = () => { SEL.diseno = b.dataset.d; pintarSel(); });
+  SEL.diseno = disenoDeTemporada();
+  if (INFO.servicios.length === 1) SEL.servicio = INFO.servicios[0];
+  $('nota-vence').textContent = `La gift card es válida por ${INFO.vence_meses} ${INFO.vence_meses === 1 ? 'mes' : 'meses'} desde que se confirma el pago.`;
+  pintarSel(); ver('armar');
+}
+function pintarSel() {
+  err('err1');
+  $('servs').querySelectorAll('.serv').forEach(b => b.classList.toggle('on', SEL.servicio && INFO.servicios[+b.dataset.i] === SEL.servicio));
+  $('disenos').querySelectorAll('.dis').forEach(b => b.classList.toggle('on', b.dataset.d === SEL.diseno));
+  $('total').textContent = money(SEL.servicio ? SEL.servicio.precio : 0);
+}
+
+$('btn-crear').onclick = async () => {
+  err('err1');
+  const v = id => $(id).value.trim();
+  if (!SEL.servicio) return err('err1', 'Elige el servicio que quieres regalar.');
+  if (!v('f-de') || !v('f-para')) return err('err1', 'Escribe tu nombre y el de quien recibe la gift card.');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('f-correo'))) return err('err1', 'Escribe tu correo: ahí te llega la gift card.');
+  if (v('f-wsp').replace(/\D/g, '').length < 8) return err('err1', 'Escribe tu WhatsApp por si hay que contactarte.');
+  if (v('f-para-correo') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('f-para-correo'))) return err('err1', 'El correo de quien recibe no es válido.');
+  const btn = $('btn-crear'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Creando…';
+  const { data, error } = await sb.rpc('crear_gift_online', { p_barberia_id: NEG.id, p_servicio: SEL.servicio.nombre, p_de: v('f-de'), p_para: v('f-para'), p_mensaje: v('f-msg'),
+    p_comprador_correo: v('f-correo'), p_comprador_whatsapp: v('f-wsp'), p_para_correo: v('f-para-correo') || null, p_para_whatsapp: null, p_diseno: SEL.diseno });
+  btn.disabled = false; btn.textContent = 'Continuar al pago';
+  if (error || !data) return err('err1', (error && error.message) || 'No pudimos crear la gift card. Intenta de nuevo.');
+  GID = data.id; GTOK = data.token;
+  const u = new URL(location.href); u.searchParams.set('g', GID); u.searchParams.set('t', GTOK); history.replaceState(null, '', u);
+  await cargarCompra();
+};
+
+async function cargarCompra() {
+  const { data, error } = await sb.rpc('get_gift_publico', { p_id: GID, p_token: GTOK });
+  if (error || !data) { $('vacio-t').textContent = 'No encontramos esta compra'; $('vacio-s').textContent = 'El link no es válido. Escríbele al negocio.'; ver('vacio'); return; }
+  G = data;
+  if (!NEG) { NEG = { id: data.barberia_id, nombre: data.negocio, color_marca: data.color_marca, modo_tema: data.modo_tema }; aplicarTema(NEG); }
+  document.title = 'Gift card — ' + data.negocio;
+  if (data.estado === 'Activa' || data.estado === 'Canjeada') {
+    $('li-texto').textContent = `La gift card de ${data.servicio} para ${data.para} ya fue confirmada y enviada por correo.`;
+    $('li-link').href = `regalo.html?g=${encodeURIComponent(GID)}&t=${encodeURIComponent(GTOK)}`; ver('lista'); return;
+  }
+  if (data.estado === 'Rechazada' || data.estado === 'Anulada') {
+    $('vacio-t').textContent = 'Esta compra fue anulada'; $('vacio-s').textContent = `${data.negocio} no pudo confirmar la transferencia. Escríbeles si crees que es un error.`; ver('vacio'); return;
+  }
+  if (data.estado === 'Por confirmar') { pintarEspera(); return; }
+  $('pg-detalle').textContent = `Gift card de ${data.servicio} para ${data.para}, de ${data.de}.`;
+  $('pg-monto').textContent = money(data.valor);
+  const filas = [['Banco', data.banco], ['Tipo de cuenta', data.tipo_cuenta], ['N° de cuenta', data.numero_cuenta], ['Titular', data.titular], ['RUT', data.rut], ['Monto', money(data.valor)]].filter(f => f[1]);
+  $('pg-datos').innerHTML = filas.map(([k, v]) => `<div class="dato"><span>${k}</span><span>${esc(v)}<button class="copiar" data-v="${esc(v)}">Copiar</button></span></div>`).join('');
+  $('pg-datos').querySelectorAll('.copiar').forEach(b => b.onclick = async () => { const v = b.dataset.v; try { await navigator.clipboard.writeText(v.startsWith('$') ? v.replace(/\D/g, '') : v); b.textContent = 'Copiado'; } catch (e) {} });
+  $('pg-instr').textContent = data.instrucciones || '';
+  ver('pagar');
+}
+function pintarEspera() {
+  $('es-texto').textContent = `${G.negocio} va a revisar la transferencia. Cuando la confirme, te llega la gift card a tu correo${G.para ? ` para que se la des a ${G.para}` : ''}. Puedes cerrar esta página.`;
+  ver('espera');
+}
+
+$('archivo').onchange = () => {
+  const f = $('archivo').files[0], l = $('sube');
+  if (!f) { l.classList.remove('listo'); $('sube-t').textContent = 'Adjuntar comprobante'; return; }
+  if (f.size > 5 * 1024 * 1024) { $('archivo').value = ''; err('err2', 'El archivo pesa más de 5 MB.'); return; }
+  err('err2'); l.classList.add('listo'); $('sube-t').textContent = '✓ ' + f.name;
+};
+$('btn-enviar').onclick = async () => {
+  err('err2');
+  const f = $('archivo').files[0];
+  if (!f) return err('err2', 'Adjunta el comprobante de la transferencia.');
+  const btn = $('btn-enviar'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Enviando…';
+  try {
+    const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
+    const path = `${G.barberia_id}/${GID}/${GTOK}-${Date.now()}.${ext}`;
+    const { error: up } = await sb.storage.from('comprobantes-gift').upload(path, f, { contentType: f.type, upsert: false });
+    if (up) throw new Error('No se pudo subir el comprobante. Intenta de nuevo.');
+    const { error } = await sb.rpc('gift_marcar_transferido', { p_id: GID, p_token: GTOK, p_path: path });
+    if (error) throw new Error(error.message);
+    fetch('/api/gift-card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'aviso', id: GID, token: GTOK }) }).catch(() => {});
+    G.estado = 'Por confirmar'; pintarEspera();
+  } catch (e) { err('err2', e.message); btn.disabled = false; btn.textContent = 'Enviar comprobante'; }
+};
+
+(async () => {
+  if (UUID.test(GID || '') && UUID.test(GTOK || '')) { await cargarCompra(); return; }
+  NEG = await negocio();
+  if (!NEG) { $('vacio-t').textContent = 'Negocio no encontrado'; $('vacio-s').textContent = 'Revisa el link.'; ver('vacio'); return; }
+  aplicarTema(NEG);
+  document.title = 'Regala una gift card — ' + NEG.nombre;
+  const { data } = await sb.rpc('gift_info_publico', { p_barberia_id: NEG.id });
+  INFO = data;
+  if (!INFO || !INFO.activo || !INFO.servicios.length) { ver('vacio'); return; }
+  pintarArmar();
+})();
+}
+</script>
+</body>
+</html>

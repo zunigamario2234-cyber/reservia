@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Tienes un regalo 🎁</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<style>
+/* Una gift card que se abre: sobre cerrado → se rompe el sello → sale la
+   tarjeta girando en 3D. Tres diseños: navidad, año nuevo y clásica (con el
+   color de la marca). Sin librerías: transform 3D y keyframes. */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--fondo:#0d3b2e;--fondo2:#082a20;--sobre:#b3262f;--sobre2:#8e1c25;--sello:#d9b45a;--card1:#123f31;--card2:#0a2a20;--oro:#e6c36a;--tinta:#fff8ea;--suave:rgba(255,248,234,.72)}
+body.anio_nuevo{--fondo:#10142b;--fondo2:#070914;--sobre:#1d2450;--sobre2:#141a3b;--sello:#e6c36a;--card1:#1a1f45;--card2:#0b0e24;--oro:#f0d48a}
+body.clasica{--fondo:#15151c;--fondo2:#0b0b10;--sobre:var(--marca,#5b5bd6);--sobre2:color-mix(in srgb,var(--marca,#5b5bd6) 75%,#000);--sello:#f2f2f2;--card1:color-mix(in srgb,var(--marca,#5b5bd6) 70%,#000);--card2:#0e0e14;--oro:#f4f4f4}
+html,body{height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(120% 90% at 50% 0%,var(--fondo),var(--fondo2));color:var(--tinta);overflow-x:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100%;padding:calc(env(safe-area-inset-top,0px) + 24px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px))}
+#copos{position:fixed;inset:0;pointer-events:none;z-index:0}
+.escena{position:relative;z-index:1;width:min(340px,86vw);aspect-ratio:1.6/1;perspective:1200px;margin:56px 0 52px;cursor:pointer}
+.titulo{position:relative;z-index:1;text-align:center;transition:opacity .5s}
+.titulo h1{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:clamp(34px,8vw,48px);line-height:1.05;letter-spacing:-.01em}
+.titulo p{color:var(--suave);font-size:15px;margin-top:6px}
+/* ── Sobre: piezas hermanas de la tarjeta para que ella pueda salir ── */
+.pz{position:absolute;inset:0;border-radius:10px;transition:transform .8s cubic-bezier(.6,0,.4,1),opacity .6s}
+.espalda{background:linear-gradient(160deg,var(--sobre),var(--sobre2));box-shadow:0 30px 60px -20px rgba(0,0,0,.6);z-index:1}
+.bolsillo{z-index:3;background:linear-gradient(to top,color-mix(in srgb,var(--sobre) 88%,#000),var(--sobre));clip-path:polygon(0 0,50% 58%,100% 0,100% 100%,0 100%)}
+.bolsillo::before{content:"";position:absolute;inset:0;background:linear-gradient(to top right,var(--sobre2) 50%,transparent 50.4%) left bottom/50% 100% no-repeat,linear-gradient(to top left,var(--sobre2) 50%,transparent 50.4%) right bottom/50% 100% no-repeat;opacity:.55}
+.solapa{position:absolute;left:0;right:0;top:0;height:62%;z-index:4;transform-origin:top center;transition:transform .7s ease .15s,opacity .6s}
+.solapa::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--sobre) 82%,#fff 18%),var(--sobre));clip-path:polygon(0 0,100% 0,50% 100%);border-radius:10px 10px 0 0}
+.sello{position:absolute;left:50%;top:58%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;z-index:6;
+  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--sello) 70%,#fff),var(--sello) 55%,color-mix(in srgb,var(--sello) 60%,#000));
+  box-shadow:0 4px 10px rgba(0,0,0,.35),inset 0 0 0 3px color-mix(in srgb,var(--sello) 80%,#000);display:grid;place-items:center;font-size:24px;transition:transform .4s, opacity .4s;animation:latido 2.2s ease-in-out infinite}
+@keyframes latido{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.toca{position:absolute;left:0;right:0;bottom:-40px;text-align:center;font-size:14px;color:var(--suave);transition:opacity .3s}
+.escena:not(.abierta):hover .pz,.escena:not(.abierta):hover .solapa{transform:translateY(-4px)}
+/* Abierto: sello fuera, solapa atrás, tarjeta sube, sobre cae */
+.abierta{cursor:default}
+.abierta .pz,.abierta .solapa,.abierta .sello,.abierta .toca{pointer-events:none}
+.abierta.fuera .tarjeta{z-index:7}
+.abierta .sello{transform:scale(1.6);opacity:0;animation:none}
+.abierta .solapa{transform:rotateX(180deg);z-index:0}
+.abierta .toca{opacity:0}
+.abierta.fuera .pz,.abierta.fuera .solapa{transform:translateY(70%) rotate(4deg);opacity:0}
+/* ── Tarjeta ── */
+.tarjeta{position:absolute;inset:6% 5%;z-index:2;transform-style:preserve-3d;pointer-events:none}
+.abierta .tarjeta{animation:salir 1.2s cubic-bezier(.2,.9,.25,1) .45s forwards}
+@keyframes salir{0%{transform:translateY(0)}100%{transform:translateY(-82%)}}
+.abierta.fuera .tarjeta{animation:bajar 1.6s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes bajar{0%{transform:translateY(-82%) rotateY(0) scale(1)}100%{transform:translateY(0) rotateY(720deg) scale(1.1)}}
+.tarjeta.lista{animation:none!important;transform:scale(1.1) rotateY(var(--giro,0deg));pointer-events:auto;cursor:pointer;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.cara{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;
+  background:linear-gradient(135deg,var(--card1),var(--card2));box-shadow:0 24px 50px -18px rgba(0,0,0,.7),inset 0 0 0 1px color-mix(in srgb,var(--oro) 35%,transparent);padding:16px 18px;display:flex;flex-direction:column}
+.cara::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.18) 50%,transparent 60%);transform:translateX(-60%);animation:brillo 4s ease-in-out 3s infinite;pointer-events:none}
+@keyframes brillo{0%,70%{transform:translateX(-60%)}100%{transform:translateX(60%)}}
+.dorso{transform:rotateY(180deg)}
+.c-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.c-neg{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;min-width:0}
+.c-neg img{width:26px;height:26px;border-radius:6px;object-fit:cover;background:#fff}
+.c-neg span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-gift{font-size:11px;letter-spacing:.08em;color:var(--oro);font-weight:700}
+.c-serv{font-family:"Instrument Serif",Georgia,serif;font-size:clamp(24px,7vw,32px);line-height:1;margin-top:auto;color:var(--oro)}
+.c-para{font-size:13px;color:var(--suave);margin-top:6px}
+.c-deco{position:absolute;right:-14px;top:22%;font-size:84px;opacity:.12;transform:rotate(12deg);pointer-events:none}
+.d-cod{font-family:ui-monospace,Menlo,monospace;font-size:clamp(17px,5vw,21px);letter-spacing:.12em;font-weight:700;color:var(--oro);margin-top:2px}
+.d-lbl{font-size:10px;color:var(--suave);letter-spacing:.06em}
+.d-msg{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-size:16px;line-height:1.25;margin:8px 0 auto;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.d-pie{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--suave);margin-top:8px}
+/* ── Detalle y acciones ── */
+.info{position:relative;z-index:1;width:min(420px,100%);text-align:center;opacity:0;transform:translateY(12px);transition:opacity .6s,transform .6s;visibility:hidden}
+.listo .info{opacity:1;transform:none;visibility:visible}
+.info .gira{font-size:13px;color:var(--suave);margin-bottom:14px}
+.btns{display:flex;flex-direction:column;gap:10px}
+.btn{display:block;padding:14px 18px;border-radius:12px;font-weight:700;font-size:15px;text-decoration:none;border:0;cursor:pointer}
+.btn.pri{background:var(--oro);color:#1b1408}
+.btn.sec{background:rgba(255,255,255,.08);color:var(--tinta);border:1px solid rgba(255,255,255,.16)}
+.nota{font-size:12px;color:var(--suave);margin-top:14px;line-height:1.6}
+.estado{position:relative;z-index:1;max-width:380px;text-align:center;line-height:1.6}
+.estado h1{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:34px;margin-bottom:8px}
+.canjeada .tarjeta .cara{filter:grayscale(.7) brightness(.8)}
+@media (prefers-reduced-motion:reduce){.sello{animation:none}.cara::after{animation:none}}
+</style>
+</head>
+<body class="navidad">
+<canvas id="copos" aria-hidden="true"></canvas>
+<main id="app" style="display:contents">
+  <div class="estado" id="cargando"><p>Cargando tu regalo…</p></div>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
+const M = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const fecha = iso => { if (!iso) return ''; const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return `${d} de ${M[m-1]} de ${y}`; };
+const qs = new URLSearchParams(location.search);
+const ID = qs.get('g'), TOKEN = qs.get('t');
+const DECO = { navidad: '🎄', anio_nuevo: '✨', clasica: '🎁' };
+const SELLO = { navidad: '❄️', anio_nuevo: '🥂', clasica: '🎁' };
+
+function nieve(tipo) {
+  const cv = $('copos'), ctx = cv.getContext('2d');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let W, H, ps = [];
+  const N = tipo === 'clasica' ? 0 : 70;
+  const tam = () => { W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; };
+  tam(); addEventListener('resize', tam);
+  const cols = tipo === 'anio_nuevo' ? ['#f0d48a', '#ffffff', '#c9a6ff', '#7fd1ff'] : ['#ffffff'];
+  for (let i = 0; i < N; i++) ps.push({ x: Math.random() * W, y: Math.random() * H, r: (Math.random() * 2.4 + .8) * devicePixelRatio, v: Math.random() * .6 + .3, d: Math.random() * 6.28, c: cols[i % cols.length] });
+  (function paso() {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of ps) {
+      p.y += p.v * devicePixelRatio; p.d += .01; p.x += Math.sin(p.d) * .4 * devicePixelRatio;
+      if (p.y > H) { p.y = -5; p.x = Math.random() * W; }
+      ctx.globalAlpha = .75; ctx.fillStyle = p.c;
+      if (tipo === 'anio_nuevo') ctx.fillRect(p.x, p.y, p.r * 1.4, p.r * .7); else { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill(); }
+    }
+    requestAnimationFrame(paso);
+  })();
+}
+
+function mostrarEstado(t, p) { $('app').innerHTML = `<div class="estado"><h1>${t}</h1><p>${p}</p></div>`; }
+
+async function init() {
+  if (typeof SUPABASE_URL === 'undefined' || !ID || !TOKEN) { mostrarEstado('Link incompleto', 'Revisa que hayas copiado el link completo del correo.'); return; }
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const { data: g, error } = await sb.rpc('get_gift_publico', { p_id: ID, p_token: TOKEN });
+  if (error || !g) { mostrarEstado('No encontramos este regalo', 'El link no es válido. Pídele a quien te lo regaló que te lo reenvíe.'); return; }
+  const tipo = ['navidad', 'anio_nuevo', 'clasica'].includes(g.diseno) ? g.diseno : 'clasica';
+  document.body.className = tipo + (g.estado === 'Canjeada' ? ' canjeada' : '');
+  if (g.color_marca && /^#[0-9a-f]{6}$/i.test(g.color_marca)) document.body.style.setProperty('--marca', g.color_marca);
+  nieve(tipo);
+  if (g.estado !== 'Activa' && g.estado !== 'Canjeada') {
+    mostrarEstado('Tu regalo está en camino', g.estado === 'Rechazada' || g.estado === 'Anulada'
+      ? 'Esta gift card fue anulada. Escríbele a ' + esc(g.negocio) + ' si crees que es un error.'
+      : esc(g.negocio) + ' está confirmando el pago. Te llegará apenas esté lista.');
+    return;
+  }
+  const reservar = g.slug ? `/reservar/${encodeURIComponent(g.slug)}` : `/reservar.html?id=${encodeURIComponent(g.barberia_id)}`;
+  const logo = g.logo_url && /^https?:\/\//.test(g.logo_url) ? `<img src="${esc(g.logo_url)}" alt="">` : '';
+  $('app').innerHTML = `
+    <div class="titulo"><h1>${esc(g.para) ? 'Para ' + esc(g.para) : 'Tienes un regalo'}</h1><p>de ${esc(g.de)}</p></div>
+    <div class="escena" id="escena" role="button" tabindex="0" aria-label="Abrir el regalo">
+      <div class="pz espalda"></div>
+      <div class="tarjeta" id="tarjeta" aria-live="polite">
+        <div class="cara frente">
+          <div class="c-top"><div class="c-neg">${logo}<span>${esc(g.negocio)}</span></div><div class="c-gift">GIFT CARD</div></div>
+          <div class="c-deco">${DECO[tipo]}</div>
+          <div class="c-serv">${esc(g.servicio)}</div>
+          <div class="c-para">Para ${esc(g.para)} · de ${esc(g.de)}</div>
+        </div>
+        <div class="cara dorso">
+          <div class="d-lbl">CÓDIGO</div>
+          <div class="d-cod">${esc(g.codigo)}</div>
+          <div class="d-msg">${g.mensaje ? '“' + esc(g.mensaje) + '”' : '¡Disfrútalo!'}</div>
+          <div class="d-pie"><span>${g.estado === 'Canjeada' ? 'Ya usada' : g.vence ? 'Válida hasta el ' + esc(fecha(g.vence)) : ''}</span><span>${money(g.valor)}</span></div>
+        </div>
+      </div>
+      <div class="pz bolsillo"></div>
+      <div class="solapa"></div>
+      <div class="sello">${SELLO[tipo]}</div>
+      <div class="toca">Toca el sobre para abrirlo</div>
+    </div>
+    <div class="info">
+      <div class="gira">Toca la tarjeta para darla vuelta</div>
+      <div class="btns">
+        ${g.estado === 'Canjeada' ? '' : `<a class="btn pri" href="${reservar}">Reservar mi hora</a>`}
+        <button class="btn sec" id="copiar">Copiar código ${esc(g.codigo)}</button>
+      </div>
+      <p class="nota">${g.estado === 'Canjeada' ? 'Esta gift card ya fue usada.' : 'Reserva tu hora y muestra el código al pagar.'}${g.direccion ? '<br>' + esc(g.negocio) + ' · ' + esc(g.direccion) : ''}</p>
+    </div>`;
+  const esc_ = $('escena'), tarjeta = $('tarjeta');
+  let abierto = false, giro = 0;
+  const abrir = () => {
+    if (abierto) return; abierto = true;
+    esc_.classList.add('abierta'); esc_.removeAttribute('role'); esc_.tabIndex = -1;
+    if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
+    setTimeout(() => esc_.classList.add('fuera'), 1700);
+    setTimeout(() => { tarjeta.classList.add('lista'); document.body.classList.add('listo'); }, 3350);
+  };
+  esc_.addEventListener('click', abrir);
+  esc_.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
+  tarjeta.addEventListener('click', e => { if (!tarjeta.classList.contains('lista')) return; e.stopPropagation(); giro += 180; tarjeta.style.setProperty('--giro', giro + 'deg'); });
+  $('copiar').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(g.codigo); $('copiar').textContent = 'Código copiado ✓'; } catch (e) { $('copiar').textContent = g.codigo; }
+  });
+}
+init();
+}
+</script>
+</body>
+</html>
