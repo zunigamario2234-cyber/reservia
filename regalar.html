@@ -210,7 +210,8 @@ function pintarArmar() {
   $('disenos').querySelectorAll('.dis').forEach(b => b.onclick = () => { SEL.diseno = b.dataset.d; pintarSel(); });
   SEL.diseno = disenoDeTemporada();
   if (INFO.servicios.length === 1) SEL.servicio = INFO.servicios[0];
-  $('nota-vence').textContent = `La gift card es válida por ${INFO.vence_meses} ${INFO.vence_meses === 1 ? 'mes' : 'meses'} desde que se confirma el pago.`;
+  const d = INFO.vence_dias || 30;
+  $('nota-vence').textContent = `La gift card es válida por ${d === 30 ? '1 mes' : d + ' días'} desde que se confirma el pago.`;
   pintarSel(); ver('armar');
 }
 function pintarSel() {

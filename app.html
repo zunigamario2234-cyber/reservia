@@ -950,7 +950,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
         <button class="btn btn-ghost btn-sm" onclick="copiarAlPortapapeles(giftLinkVenta())">Copiar link</button>
         <a class="btn btn-ghost btn-sm" id="go-wsp" target="_blank" rel="noopener">Compartir por WhatsApp</a>
       </div>
-      <div class="fr"><div class="fg"><label>Válida por</label><select id="go-vence"><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option></select></div>
+      <div class="fr"><div class="fg"><label>Válida por</label><select id="go-vence"><option value="5">5 días</option><option value="10">10 días</option><option value="15">15 días</option><option value="20">20 días</option><option value="30">1 mes</option></select></div>
       <div class="fg"><label>Banco</label><input id="go-banco" type="text" maxlength="60" placeholder="Banco de Chile"></div></div>
       <div class="fr"><div class="fg"><label>Tipo de cuenta</label><select id="go-tcuenta"><option value="">—</option><option>Cuenta corriente</option><option>Cuenta vista</option><option>Cuenta RUT</option><option>Cuenta de ahorro</option></select></div>
       <div class="fg"><label>N° de cuenta</label><input id="go-ncuenta" type="text" maxlength="30"></div></div>
@@ -5637,7 +5637,7 @@ async function pintarGiftOnline(){
   const g=id=>document.getElementById(id); if(!g('go-activo')||S.perfil?.rol!=='dueno'){ if(g('gift-online-card')) g('gift-online-card').hidden=true; return; }
   if(ABONO_CFG===null){ try{ const {data}=await sb.from('abono_config').select('*').eq('barberia_id',S.barberia.id).maybeSingle(); ABONO_CFG=data||{}; }catch(e){ ABONO_CFG={}; } }
   const c=ABONO_CFG||{};
-  g('go-activo').checked=!!c.gift_online; g('go-vence').value=String(c.gift_vence_meses||6);
+  g('go-activo').checked=!!c.gift_online; g('go-vence').value=String(c.gift_vence_dias||30);
   g('go-banco').value=c.banco||''; g('go-tcuenta').value=c.tipo_cuenta||''; g('go-ncuenta').value=c.numero_cuenta||''; g('go-titular').value=c.titular||''; g('go-rut').value=c.rut||'';
   g('go-link').value=giftLinkVenta();
   g('go-wsp').href=waSinNumero(`🎁 ¿Buscas un regalo para Navidad? Regala un servicio en ${S.barberia?.nombre||'nuestro local'}: ${giftLinkVenta()}`);
@@ -5649,7 +5649,7 @@ function giftOnlineToggle(soloPintar){
 }
 async function guardarGiftOnline(){
   const g=id=>document.getElementById(id), t=id=>g(id).value.trim()||null;
-  const o={barberia_id:S.barberia.id,gift_online:g('go-activo').checked,gift_vence_meses:parseInt(g('go-vence').value)||6,
+  const o={barberia_id:S.barberia.id,gift_online:g('go-activo').checked,gift_vence_dias:parseInt(g('go-vence').value)||30,
     banco:t('go-banco'),tipo_cuenta:g('go-tcuenta').value||null,numero_cuenta:t('go-ncuenta'),titular:t('go-titular'),rut:t('go-rut'),updated_at:new Date().toISOString()};
   if(o.gift_online&&(!o.banco||!o.numero_cuenta||!o.titular)){ notify('Completa banco, número de cuenta y titular: es lo que verá tu cliente para transferir','warn'); return; }
   const {error}=await sb.from('abono_config').upsert(o,{onConflict:'barberia_id'});

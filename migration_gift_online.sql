@@ -226,3 +226,12 @@ $$;
 
 -- ── VERIFICACIÓN ─────────────────────────────────────────────────────────────
 -- select public.gift_info_publico('<barberia_id>');   → {"activo": false} hasta activarlo
+
+-- ── Vencimiento en días (5, 10, 15, 20 o 30) — 01-12-2026 ─────────────────
+-- Reemplaza gift_vence_meses (queda sin uso). El vencimiento se fija al
+-- confirmar el pago: gift_confirmar, gift_info_publico y crear_gift_online se
+-- actualizaron en la base (migración gift_online_vence_dias) para usar
+-- abono_config.gift_vence_dias.
+alter table public.abono_config add column if not exists gift_vence_dias integer not null default 30;
+alter table public.abono_config drop constraint if exists abono_config_gift_vence_dias_chk;
+alter table public.abono_config add constraint abono_config_gift_vence_dias_chk check (gift_vence_dias in (5,10,15,20,30));

@@ -9,7 +9,7 @@ const BID='1f97f706-4fcc-4965-a49c-9d29c2b94bbe', GID='11111111-1111-4111-8111-1
  await p.route(/^https:\/\/(cdn\.jsdelivr\.net|fonts\.)/, r=>{const m='/tmp/cdn/node_modules/@supabase/supabase-js/dist/umd/supabase.js';return /supabase-js/.test(r.request().url())&&fs.existsSync(m)?r.fulfill({status:200,contentType:'application/javascript',body:fs.readFileSync(m)}):r.fulfill({status:200,body:''});});
  await p.route(/supabase\.co\//, async r=>{ const u=r.request().url(); const body=r.request().postData(); const j=o=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(o)});
    if(/\/rest\/v1\/barberias/.test(u)) return j({id:BID,nombre:'Essentials Studio',logo_url:null,slug:'essentials',modo_tema:'oscuro',color_marca:'#222222'});
-   if(/rpc\/gift_info_publico/.test(u)) return j({activo:true,vence_meses:6,servicios:[{nombre:'Corte Essentials',precio:15000},{nombre:'Essential Kids',precio:13000,descripcion:'Hasta 12 años'}]});
+   if(/rpc\/gift_info_publico/.test(u)) return j({activo:true,vence_dias:15,servicios:[{nombre:'Corte Essentials',precio:15000},{nombre:'Essential Kids',precio:13000,descripcion:'Hasta 12 años'}]});
    if(/rpc\/crear_gift_online/.test(u)){ llamadas.push(['crear',JSON.parse(body)]); return j({id:GID,token:TOK}); }
    if(/rpc\/get_gift_publico/.test(u)) return j({estado,servicio:'Corte Essentials',valor:15000,de:'Camila',para:'Diego',banco:'Banco Estado',tipo_cuenta:'Cuenta RUT',numero_cuenta:'12345678',titular:'Essentials Studio SpA',rut:'78.267.664-4',negocio:'Essentials Studio',barberia_id:BID});
    if(/storage\/v1\/object\/comprobantes-gift/.test(u)){ llamadas.push(['subir',u]); return j({Key:'x'}); }
