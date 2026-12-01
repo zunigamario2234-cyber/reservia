@@ -228,6 +228,20 @@ async function llamar(body, user, headers) {
   a = await llamar({ accion: 'anotar_folio', boletaId: bLocV.id, folio: '5003' }, U_PROF);
   ok('Mi Agenda: anota la del local de su corte', a.status === 200 && bLocV.estado === 'emitida' && bLocV.folio === '5003', bLocV);
 
+  // Folio sugerido: el siguiente al último anotado del local.
+  const VIS2 = 'ffffffff-0000-4000-8000-000000000003', VIS3 = 'ffffffff-0000-4000-8000-000000000004';
+  DB.visitas.push({ ...DB.visitas[0], id: VIS2, cobro_id: null }, { ...DB.visitas[0], id: VIS3, cobro_id: null });
+  a = await llamar({ accion: 'emitir', visitaId: VIS2 }, U_DUENO);
+  ok('Folio sugerido: siguiente al 5003', a.boletas.find(b => b.emisor === 'local').folio_sugerido === '5004', a.boletas);
+  ok('Folio sugerido: no en la de honorarios', !a.boletas.find(b => b.emisor === 'profesional').folio_sugerido, a.boletas);
+  a = await llamar({ accion: 'folio_sugerido', tipo: 39 }, U_DUENO);
+  ok('Panel: último folio del local', a.status === 200 && a.ultimo === '5003', a);
+  a = await llamar({ accion: 'folio_sugerido', tipo: 39 }, U_PROF);
+  ok('Panel: profesional no consulta folios', a.status === 403, a);
+  reset({ boletas_proveedor: 'manual', boletas_emisor_ref: '76123456-0' });
+  a = await llamar({ accion: 'emitir', visitaId: VIS }, U_DUENO);
+  ok('Folio sugerido: sin folios anteriores no sugiere', !a.boletas.find(b => b.emisor === 'local').folio_sugerido, a.boletas);
+
   // ── Bóveda de claves ─────────────────────────────────────────────────────
   const { cifrar, descifrar, normalizarRut } = require('./api/_lib/boletas/boveda');
   ok('RUT: normaliza y valida dígito', normalizarRut('12.345.678-5') === '12345678-5' && normalizarRut('12345678-9') === null && normalizarRut('11111111-1') === '11111111-1');

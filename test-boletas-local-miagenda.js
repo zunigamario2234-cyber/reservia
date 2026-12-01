@@ -29,8 +29,9 @@ const res=[]; const ok=(n,c,x)=>res.push((c?'OK    ':'FALLO ')+n+(c?'':'  -> '+J
  ok('Aviso: 1 boleta por emitir',/1 boleta por emitir/.test(r1.aviso),r1);
  // Modal justo después de cobrar
  TIPO=0;
- await p.evaluate(()=>{ BARBERO={id:'p1',nombre:'FELIPE',boletas_tipo_dte:0}; bolLocalModal([{id:'l1',monto_total:7500,detalle:'Corte',cliente_nombre:'Diego Soto',medio_pago:'PAGO_ELECTRONICO'}]); });
+ await p.evaluate(()=>{ BARBERO={id:'p1',nombre:'FELIPE',boletas_tipo_dte:0}; bolLocalModal([{id:'l1',monto_total:7500,detalle:'Corte',cliente_nombre:'Diego Soto',medio_pago:'PAGO_ELECTRONICO',folio_sugerido:'5004'}]); });
  const r2=await p.evaluate(()=>({open:document.getElementById('m-bol-local').classList.contains('open'),txt:document.getElementById('m-bol-local').textContent}));
+ ok('Trae el folio sugerido ya escrito',(await p.inputValue('#bolx-f-l1'))==='5004');
  ok('Al cobrar se abre "Boleta del local por emitir" con monto y método',r2.open&&/\$7\.500/.test(r2.txt)&&/E-Boleta/.test(r2.txt),r2);
  if(SHOT) await p.screenshot({path:SHOT+'/2-modal-local.png'});
  await p.fill('#bolx-f-l1','5004'); await p.evaluate(()=>bolMiAnotarLocal('l1','bolx')); await p.waitForTimeout(900);

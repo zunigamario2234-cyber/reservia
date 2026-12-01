@@ -1975,7 +1975,8 @@ const BOL_MEDIO={EFECTIVO:'Efectivo',PAGO_ELECTRONICO:'Pago Electrónico',TRANSF
 function bolLocalFila(b,pfx){
   return `<div id="${pfx}-${b.id}" style="padding:10px 0;border-top:1px solid var(--borde)">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div style="min-width:0"><div style="font-weight:600">${escapeHtml(b.cliente_nombre||'Cliente')}</div><div style="font-size:12px;color:var(--texto-suave)">${b.fecha?escapeHtml(b.fecha)+' · ':''}${escapeHtml(b.detalle||'Servicios')}${b.medio_pago&&BOL_MEDIO[b.medio_pago]?' · pago: <strong>'+BOL_MEDIO[b.medio_pago]+'</strong>':''}</div></div><div style="font-size:20px;font-weight:800">$${Number(b.monto_total).toLocaleString('es-CL')}</div></div>
-    <div style="display:flex;gap:8px;margin-top:8px"><input id="${pfx}-f-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio de E-Boleta" style="flex:1;min-width:0;font-size:16px"><button class="btn btn-primary" style="width:auto;flex:none;padding-left:18px;padding-right:18px" onclick="bolMiAnotarLocal('${b.id}','${pfx}')">Guardar</button></div></div>`;
+    ${b.folio_sugerido?'<div style="font-size:12px;color:var(--texto-suave);margin-top:6px">Folio sugerido: el siguiente al último. Confirma que sea el que muestra E-Boleta.</div>':''}
+    <div style="display:flex;gap:8px;margin-top:8px"><input id="${pfx}-f-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio de E-Boleta" value="${b.folio_sugerido?escapeHtml(b.folio_sugerido):''}" style="flex:1;min-width:0;font-size:16px"><button class="btn btn-primary" style="width:auto;flex:none;padding-left:18px;padding-right:18px" onclick="bolMiAnotarLocal('${b.id}','${pfx}')">Guardar</button></div></div>`;
 }
 function bolPintarLocales(lista){
   const el=document.getElementById('bol-mi-local'); if(!el) return;

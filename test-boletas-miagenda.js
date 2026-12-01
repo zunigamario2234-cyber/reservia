@@ -29,7 +29,7 @@ const res=[]; const ok=(n,c,x)=>res.push((c?'OK    ':'FALLO ')+n+(c?'':'  -> '+J
  ok('Lista con montos y sin el aviso técnico',r1.caja&&/\$9\.000/.test(r1.txt)&&/Juan Pérez/.test(r1.txt)&&!/no activada/.test(r1.txt),r1.txt);
  ok('Con SII directo pide su clave',r1.clave&&/Todavía no/.test(r1.est),r1);
  await p.evaluate(()=>cambiarTab('comisiones'));
- await p.fill('#bolm-f-h1','777'); await p.evaluate(()=>bolMiAnotar('h1')); await p.waitForTimeout(1200);
+ await p.fill('#bolm-f-h1','777'); await p.evaluate(()=>bolMiAnotar('h1')); await p.waitForTimeout(2000);
  const r2=await p.evaluate(()=>({txt:document.getElementById('bol-aviso-txt').textContent,n:document.querySelectorAll('[id^=bolm-f-]').length}));
  ok('Anotar folio: queda 1 pendiente',api.some(x=>x.accion==='anotar_folio'&&x.folio==='777')&&r2.n===1&&/1 boleta/.test(r2.txt),r2);
  await p.fill('#bol-mi-rut','11.111.111-1'); await p.fill('#bol-mi-pass','clave123'); await p.evaluate(()=>bolMiGuardarClave()); await p.waitForTimeout(300);

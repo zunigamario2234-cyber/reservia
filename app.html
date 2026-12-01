@@ -9208,7 +9208,8 @@ function bolMostrarPendientes(lista){
       <div style="font-size:22px;font-weight:700">${fmt(b.monto_total)}</div></div>
     <div style="font-size:12px;color:var(--text2);margin:4px 0 8px">${escHtml(b.detalle||'Servicios')}${b.cliente_nombre?' · '+escHtml(b.cliente_nombre):''}${b.emisor==='local'&&BOL_MEDIO_TXT[b.medio_pago]?' · en E-Boleta elige <strong>'+BOL_MEDIO_TXT[b.medio_pago]+'</strong>':''}</div>
     ${b.error&&!/no activada/.test(b.error)?`<div style="font-size:12px;color:var(--alerta-texto,#e05050);margin-bottom:8px">${escHtml(b.error)}</div>`:''}
-    <div style="display:flex;gap:8px"><input id="bolp-folio-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio del SII" style="flex:1;min-width:0">
+    ${b.folio_sugerido?`<div style="font-size:12px;color:var(--text2);margin-bottom:6px">Folio sugerido: el siguiente al último anotado. Confirma que sea el mismo que muestra E-Boleta.</div>`:''}
+    <div style="display:flex;gap:8px"><input id="bolp-folio-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio del SII" value="${b.folio_sugerido?escHtml(b.folio_sugerido):''}" style="flex:1;min-width:0">
     <button class="btn btn-primary btn-sm" onclick="bolAnotar('${b.id}','bolp-folio-${b.id}')">Guardar folio</button></div></div>`).join('');
   openM('m-bol-pend');
 }
@@ -9306,11 +9307,17 @@ async function bolCargarLista(){
   const {data,error}=await sb.from('boletas').select('id,fecha,emisor,barbero_id,monto_total,estado,folio,pdf_url,error,tipo_dte').eq('barberia_id',S.barberia.id).order('created_at',{ascending:false}).limit(30);
   if(error){ el.innerHTML='<tr><td colspan="6" class="empty">Las boletas aún no están activadas en la base.</td></tr>'; return; }
   const nom=id=>((S.barberos||[]).find(b=>b.id===id)||{}).nombre||'Profesional';
+  // Folio sugerido para las del local por anotar: siguiente al último anotado, en orden.
+  const sug={};
+  const locPend=(data||[]).filter(b=>b.emisor==='local'&&['por_emitir','error','desconocido','rechazada'].includes(b.estado)).reverse();
+  if(locPend.length){ try{ const tipos=[...new Set(locPend.map(b=>b.tipo_dte))];
+    for(const t of tipos){ const j=await bolApi('folio_sugerido',{tipo:t}); let n=j.ultimo?Number(j.ultimo):null;
+      if(n!=null) locPend.filter(b=>b.tipo_dte===t).forEach(b=>{ n+=1; sug[b.id]=String(n); }); } }catch(e){} }
   el.innerHTML=(data||[]).map(b=>{
     const [txt,cls]=BOL_ESTADOS[b.estado]||[b.estado,'b-orange'];
     const pdf=b.pdf_url&&/^https?:\/\//i.test(b.pdf_url)?`<a class="btn btn-ghost btn-sm" href="${escHtml(b.pdf_url)}" target="_blank" rel="noopener">PDF</a>`:'';
     const anotable=['por_emitir','error','desconocido','rechazada'].includes(b.estado)&&b.estado!=='emitida';
-    const folioCel=anotable?`<div style="display:flex;gap:6px"><input id="boll-folio-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio" style="width:90px"><button class="btn btn-primary btn-sm" onclick="bolAnotar('${b.id}','boll-folio-${b.id}')">Anotar</button></div>`:escHtml(b.folio||'—');
+    const folioCel=anotable?`<div style="display:flex;gap:6px"><input id="boll-folio-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio" value="${sug[b.id]||''}" title="${sug[b.id]?'Sugerido: el siguiente al último anotado. Confírmalo con E-Boleta.':''}" style="width:90px"><button class="btn btn-primary btn-sm" onclick="bolAnotar('${b.id}','boll-folio-${b.id}')">Anotar</button></div>`:escHtml(b.folio||'—');
     return `<tr><td data-label="Fecha">${escHtml(b.fecha)}</td><td data-label="Emisor">${b.emisor==='local'?escHtml(S.barberia.nombre):escHtml(nom(b.barbero_id))}<div style="font-size:11px;color:var(--text3)">${bolTipoTxt(b.tipo_dte)}</div></td><td data-label="Monto">${fmt(b.monto_total)}</td><td data-label="Estado"><span class="badge ${cls}" title="${escHtml(b.error||'')}">${txt}</span>${b.error&&b.estado!=='emitida'?`<div style="font-size:11px;color:var(--text3);max-width:220px;margin-top:3px">${escHtml(b.error)}</div>`:''}</td><td data-label="Folio">${folioCel}</td><td data-label="">${pdf}</td></tr>`;
   }).join('')||'<tr><td colspan="6" class="empty">Todavía no hay boletas</td></tr>';
   // Al abrir la pantalla, una vez cada 5 minutos, se empujan las pendientes.

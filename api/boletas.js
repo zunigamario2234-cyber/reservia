@@ -218,6 +218,27 @@ async function miBarberoId(u) {
   return (b[0] && b[0].id) || null;
 }
 
+// Folio sugerido para anotar a mano la boleta del local: el siguiente al último
+// anotado (E-Boleta numera seguido). Solo una sugerencia: quien anota la
+// confirma o la corrige con lo que muestra E-Boleta.
+async function ultimoFolioLocal(barberiaId, tipo) {
+  const fs = await supabaseGet(`boletas?barberia_id=eq.${barberiaId}&emisor=eq.local&tipo_dte=eq.${Number(tipo) || 39}&estado=eq.emitida&folio=not.is.null&select=folio&order=updated_at.desc&limit=50`);
+  const ns = fs.map(f => Number(f.folio)).filter(n => Number.isSafeInteger(n) && n > 0);
+  return ns.length ? Math.max(...ns) : null;
+}
+async function conFolioSugerido(barberiaId, vistas) {
+  const locales = vistas.filter(v => v.emisor === 'local' && ANOTABLES.includes(v.estado));
+  if (!locales.length) return vistas;
+  const porTipo = new Map();
+  for (const v of locales) {
+    if (!porTipo.has(v.tipo_dte)) porTipo.set(v.tipo_dte, await ultimoFolioLocal(barberiaId, v.tipo_dte));
+    const u = porTipo.get(v.tipo_dte);
+    if (u == null) continue;
+    v.folio_sugerido = String(u + 1); porTipo.set(v.tipo_dte, u + 1);
+  }
+  return vistas;
+}
+
 // La boleta del LOCAL de un corte que cobró este profesional en Mi Agenda: él
 // la emite en E-Boleta en el momento y anota el folio. Se reconoce por la
 // visita (cobro de una sola visita) y el barbero de esa visita (id o nombre).
@@ -306,7 +327,7 @@ const acciones = {
     const porProcesar = filas.filter(f => f.estado === 'pendiente' || f.estado === 'error' || f.estado === 'desconocido');
     const hechas = await procesarLote(porProcesar);
     const porId = new Map(hechas.map(f => [f.id, f]));
-    return { boletas: filas.map(f => vista(porId.get(f.id) || f)) };
+    return { boletas: await conFolioSugerido(u.barberia_id, filas.map(f => vista(porId.get(f.id) || f))) };
   },
 
   async anotar_folio(u, body) {
@@ -330,13 +351,20 @@ const acciones = {
     return { boleta: vista(hechas[0]) };
   },
 
+  // Panel: folio siguiente al último de la boleta del local.
+  async folio_sugerido(u, body) {
+    if (u.rol !== 'dueno' && u.rol !== 'recepcion') throw new Falla(403, 'No tienes permiso.');
+    const ult = await ultimoFolioLocal(u.barberia_id, body.tipo);
+    return { ultimo: ult == null ? null : String(ult) };
+  },
+
   // Boletas del local por emitir de los cortes que cobró este profesional.
   async locales_mias(u) {
     const bid = await miBarberoId(u);
     if (!bid) return { boletas: [] };
     const filas = await supabaseGet(`boletas?barberia_id=eq.${u.barberia_id}&emisor=eq.local&visita_id=not.is.null&estado=in.(${ANOTABLES.join(',')})&select=${CAMPOS_BOLETA},fecha&order=created_at&limit=100`);
     const mias = await visitasDelBarbero(u, bid, [...new Set(filas.map(f => f.visita_id).filter(x => UUID.test(x)))]);
-    return { boletas: filas.filter(f => mias.has(f.visita_id)).map(f => ({ ...vista(f), fecha: f.fecha || null })) };
+    return { boletas: await conFolioSugerido(u.barberia_id, filas.filter(f => mias.has(f.visita_id)).map(f => ({ ...vista(f), fecha: f.fecha || null }))) };
   },
 
   async guardar_credencial(u, body) {
@@ -453,7 +481,7 @@ module.exports = async function handler(req, res) {
       const h = req.headers && (req.headers['x-cron-secret'] || req.headers['X-Cron-Secret']);
       if (!process.env.BOLETAS_CRON_SECRET || !secretoIgual(h, process.env.BOLETAS_CRON_SECRET)) throw new Falla(401, 'No autorizado.');
       out = await acciones.cron();
-    } else if (['emitir', 'reintentar', 'anotar_folio', 'guardar_credencial', 'borrar_credencial', 'probar_robot', 'probar_local', 'locales_mias'].includes(b.accion)) {
+    } else if (['emitir', 'reintentar', 'anotar_folio', 'guardar_credencial', 'borrar_credencial', 'probar_robot', 'probar_local', 'locales_mias', 'folio_sugerido'].includes(b.accion)) {
       const u = await usuario(req);
       out = await acciones[b.accion](u, b);
     } else { res.status(400).json({ ok: false, error: 'Acción no válida.' }); return; }
