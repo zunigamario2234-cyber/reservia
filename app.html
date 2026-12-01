@@ -169,6 +169,20 @@ input[readonly]{background:#111;color:#666;cursor:default}
 .imp-map-arrow{color:var(--text3);font-size:12px}
 .imp-summary{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
 .imp-summary .mc{flex:1;min-width:120px}
+.inv-barra{height:10px;border-radius:99px;background:var(--bg3);overflow:hidden;display:flex}
+.inv-barra>span{display:block;height:100%}
+.inv-prog{height:6px;border-radius:99px;background:var(--bg3);overflow:hidden;margin-top:5px;min-width:90px}
+@media (min-width:769px){.inv-rec{min-width:150px}}
+@media (max-width:768px){#t-inv td.inv-rec>div{text-align:right}#t-inv .inv-prog{margin-left:auto;max-width:160px}}
+.inv-prog>span{display:block;height:100%;background:var(--p1);border-radius:99px}
+.inv-prog.ok>span{background:#2fb872}
+.inv-acc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:0.5px solid var(--border2)}
+.inv-acc:first-of-type{border-top:0}
+.inv-acc .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:15px;background:var(--bg3)}
+.inv-leyenda{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--text2);margin-top:8px}
+.inv-leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.invd-fila{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:0.5px solid var(--border2);font-size:13px}
+.invd-fila b{white-space:nowrap}
 .imp-warn-list{max-height:140px;overflow-y:auto;font-size:11px;color:var(--text2)}
 .imp-warn-list div{padding:4px 0;border-bottom:0.5px solid var(--border)}
 /* Misc */
@@ -945,17 +959,32 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <input type="text" id="q-inv" placeholder="Buscar producto..." style="max-width:260px" oninput="renderInventario()">
     <button class="btn btn-primary" onclick="abrirProducto()">+ Producto</button>
     <button class="btn btn-ghost" onclick="openM('m-entrada')">📦 Entrada stock</button>
+    <select id="inv-iva-modo" onchange="invGuardarModo()" style="width:auto;margin-left:auto" title="Cómo anotaste el costo de los productos">
+      <option value="con_iva">Costo anotado con IVA (compro con factura)</option>
+      <option value="neto">Costo anotado sin IVA (neto de la factura)</option>
+      <option value="sin_factura">Compro sin factura (no recupero IVA)</option>
+    </select>
   </div>
+  <div id="inv-resumen" class="card inv-only-dueno" style="margin-bottom:14px"></div>
   <div class="g4" style="margin-bottom:14px">
-    <div class="mc"><div class="mc-label">Productos</div><div class="mc-val" id="i-total">0</div></div>
-    <div class="mc"><div class="mc-label">Stock crítico</div><div class="mc-val down" id="i-crit">0</div></div>
-    <div class="mc"><div class="mc-label">Sobrestock</div><div class="mc-val" id="i-sobre">0</div></div>
-    <div class="mc"><div class="mc-label">Valor inventario</div><div class="mc-val" id="i-valor">$0</div></div>
+    <div class="mc"><div class="mc-label">Valor del inventario</div><div class="mc-val" id="i-valor">$0</div><div class="mc-sub" id="i-valor-sub"></div></div>
+    <div class="mc inv-only-dueno"><div class="mc-label">Ganancia si vendes todo el stock</div><div class="mc-val gold" id="i-gan">$0</div><div class="mc-sub" id="i-gan-sub"></div></div>
+    <div class="mc inv-only-dueno"><div class="mc-label">IVA de productos este mes</div><div class="mc-val" id="i-iva">$0</div><div class="mc-sub" id="i-iva-sub"></div></div>
+    <div class="mc"><div class="mc-label">Stock</div><div class="mc-val" id="i-total">0</div><div class="mc-sub" id="i-stock-sub"></div></div>
   </div>
+  <div id="inv-acciones" class="card inv-only-dueno" style="margin-bottom:14px"></div>
   <div id="i-alertas"></div>
   <div class="card">
-    <div class="tbl-wrap tbl-cards"><table><thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Stock</th><th>Mín</th><th>Máx</th><th>Estado</th><th>Costo</th><th>Precio</th><th></th></tr></thead>
+    <div class="card-hdr"><span class="card-title">Productos</span><span style="font-size:12px;color:var(--text3)" id="inv-tabla-nota"></span></div>
+    <div class="tbl-wrap tbl-cards"><table><thead><tr><th>Producto</th><th>Stock</th><th>Precio / costo</th><th class="inv-only-dueno">Ganas por unidad</th><th>Vendidos 30 días</th><th class="inv-only-dueno">Inversión recuperada</th><th>Estado</th><th></th></tr></thead>
     <tbody id="t-inv"></tbody></table></div>
+  </div>
+</div>
+
+<div class="overlay" id="m-inv-detalle">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-hdr"><span class="modal-title" id="invd-titulo">Producto</span><button class="xbtn" onclick="closeM('m-inv-detalle')">×</button></div>
+    <div id="invd-cuerpo"></div>
   </div>
 </div>
 
@@ -7244,33 +7273,173 @@ async function marcarVIPMsg(id){
 async function togglePlantilla(id,v){await sb.from('plantillas_mensajes').update({activo:v}).eq('id',id);await loadPlantillas();}
 async function editPlantilla(id,v){await sb.from('plantillas_mensajes').update({mensaje:v}).eq('id',id);await loadPlantillas();}
 
+// ─── INVENTARIO: valor, recuperación de la inversión, ganancia e IVA ───
+//
+// Todo sale de lo que ya existe: costo y precio de cada producto, el stock y
+// las ventas registradas (cobro_productos). Supuestos, a la vista del dueño:
+//  · Unidades compradas = stock actual + unidades vendidas. Lo invertido es eso
+//    por el costo (el de cada venta si se guardó, si no el del producto).
+//  · El costo puede estar anotado con IVA, sin IVA o venir de una compra sin
+//    factura (no hay crédito). Lo elige el dueño arriba y se recuerda en este
+//    navegador.
+//  · "Recuperado" es la plata que de verdad vuelve al local por cada venta:
+//    precio − IVA a pagar (débito − crédito) − comisión del profesional.
+const INV_IVA=0.19;
+function invModo(){ try{ return localStorage.getItem('inv_iva_modo')||'con_iva'; }catch(e){ return 'con_iva'; } }
+function invGuardarModo(){ try{ localStorage.setItem('inv_iva_modo',document.getElementById('inv-iva-modo').value); }catch(e){} renderInventario(); }
+// Costo de una unidad según cómo se anotó: lo que salió de la caja, su neto y su IVA crédito.
+function invCosto(c,modo){
+  c=Number(c)||0;
+  if(modo==='neto') return {caja:c*(1+INV_IVA),neto:c,credito:c*INV_IVA};
+  if(modo==='sin_factura') return {caja:c,neto:c,credito:0};
+  return {caja:c,neto:c/(1+INV_IVA),credito:c-c/(1+INV_IVA)};
+}
+// Tasa de comisión de productos: la real de las ventas registradas; si no hay,
+// el promedio de lo configurado en el equipo.
+function invTasaComision(){
+  const ls=S.cobroProductos||[]; const v=ls.reduce((a,l)=>a+(Number(l.valor)||0),0), c=ls.reduce((a,l)=>a+(Number(l.comision_monto)||0),0);
+  if(v>0) return c/v;
+  const ps=(S.barberos||[]).map(b=>Number(b.comision_producto_pct)||0).filter(x=>x>0);
+  return ps.length?ps.reduce((a,b)=>a+b,0)/ps.length/100:0;
+}
+function invAnalisis(p,modo,tasa,hoy,mes){
+  const ventas=(S.cobroProductos||[]).filter(l=>l.producto_id===p.id);
+  const precio=Number(p.precio_venta)||0, cu=invCosto(p.costo_unitario,modo);
+  const ivaDeb=precio-precio/(1+INV_IVA), com=precio*tasa;
+  const ivaPagarU=Math.max(0,ivaDeb-cu.credito);
+  const ganU=precio/(1+INV_IVA)-cu.neto-com-(modo==='sin_factura'?0:0);
+  const recU=precio-ivaPagarU-com;                       // plata que vuelve por unidad vendida
+  const hace30=new Date(hoy+'T12:00:00'); hace30.setDate(hace30.getDate()-30); const d30=hace30.toISOString().slice(0,10);
+  let vendidas=0, recuperado=0, invVend=0, v30=0, ivaMes=0, ganHist=0;
+  for(const l of ventas){
+    const n=Number(l.cantidad)||0, val=Number(l.valor)||0, cm=Number(l.comision_monto)||0;
+    const cl=invCosto(S.costoVentaProd?.[l.id]??p.costo_unitario,modo);
+    const ivaL=Math.max(0,val-val/(1+INV_IVA)-cl.credito*n);
+    vendidas+=n; invVend+=cl.caja*n; recuperado+=val-ivaL-cm; ganHist+=val/(1+INV_IVA)-cl.neto*n-cm;
+    if((l.fecha||'')>=d30) v30+=n;
+    if((l.fecha||'').startsWith(mes)) ivaMes+=ivaL;
+  }
+  const stock=Math.max(0,Number(p.stock)||0);
+  const invertido=invVend+stock*cu.caja;
+  const falta=Math.max(0,invertido-recuperado);
+  const paraRecuperar=recU>0?Math.ceil(falta/recU):null;
+  const ganTotal=recuperado+stock*recU-invertido;        // si se vende todo el stock
+  const margen=precio>0?ganU/(precio/(1+INV_IVA)):0;
+  const ritmo=v30/30;                                    // unidades por día
+  const dias=ritmo>0?Math.round(stock/ritmo):null;
+  return {p,precio,cu,ivaDeb,ivaPagarU,com,ganU,recU,vendidas,recuperado,invertido,falta,paraRecuperar,ganTotal,ganHist,margen,v30,dias,stock,ivaMes,pct:invertido>0?Math.min(1,recuperado/invertido):0};
+}
 function renderInventario(){
+  const dueno=!esRecepcion();
+  document.querySelectorAll('#p-inventario .inv-only-dueno').forEach(e=>e.hidden=!dueno);
+  const sel=document.getElementById('inv-iva-modo'); if(sel){ sel.hidden=!dueno; sel.value=invModo(); }
+  const modo=invModo(), tasa=invTasaComision(), hoy=ahoraEnChile().fecha, mes=hoy.slice(0,7);
   const q=(document.getElementById('q-inv').value||'').toLowerCase();
-  const list=S.inventario.filter(p=>!q||p.nombre.toLowerCase().includes(q)||(p.codigo||'').toLowerCase().includes(q));
+  const A=S.inventario.map(p=>invAnalisis(p,modo,tasa,hoy,mes));
+  const list=A.filter(a=>!q||a.p.nombre.toLowerCase().includes(q)||(a.p.codigo||'').toLowerCase().includes(q));
   const crit=S.inventario.filter(p=>p.stock<=p.stock_min);
   const sobre=S.inventario.filter(p=>p.stock>p.stock_max);
-  const valor=S.inventario.reduce((s,p)=>s+p.stock*(p.costo_unitario||0),0);
-  document.getElementById('i-total').textContent=S.inventario.length;
-  document.getElementById('i-crit').textContent=crit.length;
-  document.getElementById('i-sobre').textContent=sobre.length;
-  document.getElementById('i-valor').textContent=fmt(valor);
-  document.getElementById('i-alertas').innerHTML=[...crit.map(p=>`<div class="alert al-err" style="margin-bottom:6px">⚠️ Stock crítico: <strong>${p.nombre}</strong> — ${p.stock} uds (mín ${p.stock_min})</div>`),...sobre.map(p=>`<div class="alert al-warn" style="margin-bottom:6px">📦 Sobrestock: <strong>${p.nombre}</strong> — ${p.stock} uds (máx ${p.stock_max})</div>`)].join('');
-  document.getElementById('t-inv').innerHTML=list.map(p=>{
-    const est=p.stock<=p.stock_min?'Crítico':p.stock>p.stock_max?'Sobrestock':'Normal';
-    const eb=est==='Crítico'?'b-red':est==='Sobrestock'?'b-orange':'b-green';
-    return`<tr><td data-label="Código" style="font-size:10px;color:var(--text3)">${p.codigo||'—'}</td><td data-label="Producto"><strong style="color:var(--text)">${p.nombre}</strong>${etiquetaSuc(p.sucursal_id)}</td><td data-label="Categoría">${p.categoria||'—'}</td>
-    <td data-label="Stock" style="color:${p.stock<=p.stock_min?'#e05050':'inherit'};font-weight:600">${p.stock}</td>
-    <td data-label="Mín" style="color:var(--text3)">${p.stock_min}</td><td data-label="Máx" style="color:var(--text3)">${p.stock_max}</td>
+  const unidades=A.reduce((s,a)=>s+a.stock,0);
+  const valorCosto=A.reduce((s,a)=>s+a.stock*a.cu.caja,0), valorVenta=A.reduce((s,a)=>s+a.stock*a.precio,0);
+  document.getElementById('i-total').textContent=unidades+' uds';
+  document.getElementById('i-stock-sub').textContent=`${S.inventario.length} productos · ${crit.length} por reponer`;
+  document.getElementById('i-valor').textContent=fmt(valorCosto);
+  document.getElementById('i-valor-sub').textContent=dueno?`a costo · ${fmt(valorVenta)} a precio de venta`:'';
+  if(!dueno){ document.getElementById('i-valor').textContent=fmt(valorVenta); document.getElementById('i-valor-sub').textContent='a precio de venta'; }
+  if(dueno){
+    const inv=A.reduce((s,a)=>s+a.invertido,0), rec=A.reduce((s,a)=>s+a.recuperado,0), falta=Math.max(0,inv-rec);
+    const ganTodo=A.reduce((s,a)=>s+a.ganTotal,0), ivaMes=A.reduce((s,a)=>s+a.ivaMes,0);
+    const ganStock=A.reduce((s,a)=>s+a.stock*a.ganU,0);
+    // Unidades para cubrir lo que falta, vendiendo al ritmo de la mezcla actual.
+    const recProm=unidades>0?A.reduce((s,a)=>s+a.stock*a.recU,0)/unidades:0;
+    const nRec=recProm>0?Math.ceil(falta/recProm):0;
+    const pct=inv>0?Math.min(100,Math.round(rec/inv*100)):0;
+    document.getElementById('i-gan').textContent=fmt(ganTodo);
+    document.getElementById('i-gan-sub').textContent=`ya ganado ${fmt(A.reduce((s,a)=>s+a.ganHist,0))} · en stock ${fmt(ganStock)}`;
+    document.getElementById('i-iva').textContent=fmt(ivaMes);
+    document.getElementById('i-iva-sub').textContent=modo==='sin_factura'?'débito de lo vendido, sin crédito':'débito − crédito de lo vendido';
+    const ganado=rec>=inv&&inv>0;
+    document.getElementById('inv-resumen').innerHTML=inv<=0?`<div style="font-size:13px;color:var(--text2)">Agrega productos con su costo y precio para ver cuánto has recuperado de lo invertido.</div>`:`
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+        <div style="font-size:18px;font-weight:700;line-height:1.3;max-width:640px">${ganado?`Ya recuperaste lo invertido en productos y vas ${fmt(rec-inv)} arriba.`:`Has recuperado ${fmt(rec)} de ${fmt(inv)} invertidos en productos.`}</div>
+        <div style="font-size:28px;font-weight:800">${pct}%</div></div>
+      <div class="inv-barra" style="margin-top:10px"><span style="width:${pct}%;background:#2fb872"></span></div>
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--text2);margin-top:8px">
+        <span>${ganado?'Todo lo que vendas desde ahora es ganancia, descontando IVA y comisión.':`Faltan <strong style="color:var(--text)">${fmt(falta)}</strong>: unas <strong style="color:var(--text)">${nRec} unidades</strong> más de las ${unidades} que tienes en stock.`}</span>
+        <span>Si vendes todo el stock, ganas <strong style="color:var(--text)">${fmt(ganTodo)}</strong> en total.</span></div>`;
+    document.getElementById('inv-acciones').innerHTML=invAcciones(A,tasa);
+    document.getElementById('inv-tabla-nota').textContent=`Comisión de productos usada: ${Math.round(tasa*1000)/10}% del precio`;
+    document.getElementById('i-alertas').innerHTML='';
+  } else {
+    document.getElementById('i-alertas').innerHTML=crit.map(p=>`<div class="alert al-err" style="margin-bottom:6px">⚠️ Stock crítico: <strong>${escHtml(p.nombre)}</strong> — ${p.stock} uds (mín ${p.stock_min})</div>`).join('');
+  }
+  document.getElementById('t-inv').innerHTML=list.map(a=>{
+    const p=a.p;
+    const est=p.stock<=0?'Agotado':p.stock<=p.stock_min?'Reponer':p.stock>p.stock_max?'Sobrestock':'Normal';
+    const eb=est==='Agotado'||est==='Reponer'?'b-red':est==='Sobrestock'?'b-orange':'b-green';
+    const rec=a.invertido>0?`<div style="min-width:0"><div style="font-size:12px">${fmt(a.recuperado)} de ${fmt(a.invertido)}</div><div class="inv-prog${a.pct>=1?' ok':''}"><span style="width:${Math.round(a.pct*100)}%"></span></div><div style="font-size:11px;color:var(--text3);margin-top:3px">${a.falta<=0?'Recuperado ✓':a.paraRecuperar!=null?(a.paraRecuperar<=a.stock?`Vende ${a.paraRecuperar} de ${a.stock} para recuperar`:`Ni vendiendo todo se recupera`):'—'}</div></div>`:'—';
+    return`<tr><td data-label="Producto"><div style="min-width:0"><strong style="color:var(--text)">${escHtml(p.nombre)}</strong>${etiquetaSuc(p.sucursal_id)}<div style="font-size:11px;color:var(--text3)">${escHtml([p.codigo,p.categoria].filter(Boolean).join(' · ')||'—')}</div></div></td>
+    <td data-label="Stock"><div><span style="font-weight:700;color:${p.stock<=p.stock_min?'#e05050':'inherit'}">${p.stock}</span><div style="font-size:11px;color:var(--text3)">mín ${p.stock_min} · máx ${p.stock_max}</div></div></td>
+    <td data-label="Precio / costo"><div>${fmt(p.precio_venta)}${dueno?`<div style="font-size:11px;color:var(--text3)">costo ${fmt(p.costo_unitario)}</div>`:''}</div></td>
+    ${dueno?`<td data-label="Ganas por unidad"><div><strong style="color:${a.ganU>0?'#2fb872':'#e05050'}">${fmt(a.ganU)}</strong><div style="font-size:11px;color:var(--text3)">margen ${Math.round(a.margen*100)}%</div></div></td>`:''}
+    <td data-label="Vendidos 30 días"><div><strong>${a.v30}</strong><div style="font-size:11px;color:var(--text3)">${a.dias!=null&&a.stock>0?`stock para ~${a.dias} días`:a.vendidas?`${a.vendidas} en total`:'sin ventas'}</div></div></td>
+    ${dueno?`<td data-label="Inversión recuperada" class="inv-rec">${rec}</td>`:''}
     <td data-label="Estado"><span class="badge ${eb}">${est}</span></td>
-    <td data-label="Costo">${fmt(p.costo_unitario)}</td><td data-label="Precio">${fmt(p.precio_venta)}</td>
     <td data-label="" style="white-space:nowrap">
-      <!-- La puerta principal a la venta suelta: acá ya estás viendo el stock
-           y el precio, y el producto entra preseleccionado al buscador. Se
-           deshabilita sin stock, igual que en el buscador del cobro. -->
+      ${dueno?`<button class="btn btn-ghost btn-sm" onclick="invDetalle('${p.id}')" title="Ver números del producto">📊</button>`:''}
       <button class="btn btn-primary btn-sm" onclick="abrirVentaProducto('${p.id}')" ${p.stock<=0?'disabled':''} title="${p.stock<=0?'Sin stock':'Vender este producto'}">💵 Vender</button>
-      <button class="btn btn-ghost btn-sm" onclick="abrirProducto('${p.id}')" title="Editar producto">✏️ Editar</button>
+      <button class="btn btn-ghost btn-sm" onclick="abrirProducto('${p.id}')" title="Editar producto">✏️</button>
       <button class="btn btn-danger btn-sm" onclick="eliminar('inventario','${p.id}',loadInventario,renderInventario)">×</button></td></tr>`;
-  }).join('');
+  }).join('')||`<tr><td colspan="8" class="empty">No hay productos${q?' con esa búsqueda':''}.</td></tr>`;
+}
+// Qué hacer ahora: reponer lo que se vende, mover lo quieto, revisar precios.
+function invAcciones(A,tasa){
+  const it=[];
+  const vende=A.filter(a=>a.v30>0&&a.stock<=a.p.stock_min).sort((x,y)=>y.v30-x.v30);
+  vende.forEach(a=>{ const pedir=Math.max(1,(a.p.stock_max||a.p.stock_min*2||3)-a.stock);
+    it.push(['🛒',`Reponer <strong>${escHtml(a.p.nombre)}</strong>`,`Vendiste ${a.v30} en 30 días y ${a.stock?`quedan ${a.stock}`:'está agotado'}. Pide ${pedir}: son ${fmt(pedir*a.cu.caja)} y dejan ${fmt(pedir*a.ganU)} de ganancia.`,'b-red','Reponer']); });
+  const quietos=A.filter(a=>a.stock>0&&a.v30===0).sort((x,y)=>y.stock*y.cu.caja-x.stock*x.cu.caja);
+  if(quietos.length){ const plata=quietos.reduce((s,a)=>s+a.stock*a.cu.caja,0);
+    it.push(['📦',`${quietos.length===1?'1 producto sin ventas':quietos.length+' productos sin ventas'} en 30 días`,`${quietos.slice(0,4).map(a=>escHtml(a.p.nombre)).join(', ')}${quietos.length>4?'…':''}. Hay ${fmt(plata)} parados ahí: ponlos a la vista en el mesón, que el barbero los recomiende al terminar el corte, o arma un pack con un servicio.`,'b-orange','Mover']); }
+  const top=A.filter(a=>a.v30>0).sort((x,y)=>y.v30*y.ganU-x.v30*x.ganU)[0];
+  if(top) it.push(['⭐',`Lo que más deja: <strong>${escHtml(top.p.nombre)}</strong>`,`${top.v30} vendidos en 30 días, ${fmt(top.ganU)} de ganancia cada uno. Que nunca falte y ofrécelo primero.`,'b-green','Potenciar']);
+  A.filter(a=>a.precio>0&&a.margen<0.25).forEach(a=>it.push(['💲',`Margen bajo en <strong>${escHtml(a.p.nombre)}</strong>`,`Ganas ${fmt(a.ganU)} por unidad (${Math.round(a.margen*100)}%). Revisa el precio o busca un proveedor más barato.`,'b-orange','Precio']));
+  const nunca=A.filter(a=>a.falta>0&&a.paraRecuperar!=null&&a.paraRecuperar>a.stock);
+  nunca.forEach(a=>it.push(['⚠️',`<strong>${escHtml(a.p.nombre)}</strong> no alcanza a recuperar`,`Aunque vendas las ${a.stock} que quedan, faltan ${fmt(a.falta-a.stock*a.recU)}. Revisa el costo anotado o el precio.`,'b-red','Revisar']));
+  if(!it.length) return `<div class="card-hdr" style="margin-bottom:0"><span class="card-title">Qué hacer ahora</span></div><div style="font-size:13px;color:var(--text2)">Todo en orden: nada por reponer ni productos quietos.</div>`;
+  return `<div class="card-hdr" style="margin-bottom:4px"><span class="card-title">Qué hacer ahora</span></div>`+it.slice(0,7).map(([ic,t,d,cls,tag])=>`<div class="inv-acc"><div class="ic">${ic}</div><div style="min-width:0"><div style="font-size:14px">${t}</div><div style="font-size:12px;color:var(--text2);line-height:1.5">${d}</div></div><span class="badge ${cls}">${tag}</span></div>`).join('');
+}
+// Ficha de un producto: en qué se va cada peso del precio y cuánto falta.
+function invDetalle(id){
+  const p=S.inventario.find(x=>x.id===id); if(!p) return;
+  const modo=invModo(), tasa=invTasaComision(), hoy=ahoraEnChile().fecha;
+  const a=invAnalisis(p,modo,tasa,hoy,hoy.slice(0,7));
+  const partes=[['Costo',modo==='sin_factura'?a.cu.caja:a.cu.neto,'#8a90a6'],['IVA a pagar',a.ivaPagarU,'#e0a040'],['Comisión',a.com,'#7b6cf6'],['Ganancia',Math.max(0,a.ganU),'#2fb872']];
+  const tot=partes.reduce((s,x)=>s+x[1],0)||1;
+  document.getElementById('invd-titulo').textContent=p.nombre;
+  document.getElementById('invd-cuerpo').innerHTML=`
+    <div style="font-size:13px;color:var(--text2);margin-bottom:6px">De cada venta a ${fmt(a.precio)}:</div>
+    <div class="inv-barra" style="height:16px">${partes.map(x=>`<span style="width:${x[1]/tot*100}%;background:${x[2]}"></span>`).join('')}</div>
+    <div class="inv-leyenda">${partes.map(x=>`<span><i style="background:${x[2]}"></i>${x[0]} ${fmt(x[1])}</span>`).join('')}</div>
+    <div style="margin-top:14px">
+      <div class="invd-fila"><span>Precio de venta (con IVA)</span><b>${fmt(a.precio)}</b></div>
+      <div class="invd-fila"><span>IVA de la venta (débito)</span><b>${fmt(a.ivaDeb)}</b></div>
+      <div class="invd-fila"><span>IVA de la compra (crédito)</span><b>${a.cu.credito?'− '+fmt(a.cu.credito):'no se recupera'}</b></div>
+      <div class="invd-fila"><span>IVA a pagar por unidad</span><b>${fmt(a.ivaPagarU)}</b></div>
+      <div class="invd-fila"><span>Comisión del profesional (${Math.round(tasa*1000)/10}%)</span><b>${fmt(a.com)}</b></div>
+      <div class="invd-fila"><span>Ganancia por unidad</span><b style="color:${a.ganU>0?'#2fb872':'#e05050'}">${fmt(a.ganU)} · ${Math.round(a.margen*100)}%</b></div>
+    </div>
+    <div style="margin-top:14px">
+      <div class="invd-fila"><span>Unidades compradas</span><b>${a.vendidas+a.stock} (${a.vendidas} vendidas, ${a.stock} en stock)</b></div>
+      <div class="invd-fila"><span>Invertido</span><b>${fmt(a.invertido)}</b></div>
+      <div class="invd-fila"><span>Recuperado con las ventas</span><b>${fmt(a.recuperado)}</b></div>
+      <div class="invd-fila"><span>Falta por recuperar</span><b>${a.falta>0?fmt(a.falta):'nada ✓'}</b></div>
+      <div class="invd-fila"><span>Para recuperar la inversión</span><b>${a.falta<=0?'ya está recuperada':a.paraRecuperar!=null?`vender ${a.paraRecuperar} más`:'—'}</b></div>
+      <div class="invd-fila"><span>Si vendes todo el stock, ganas</span><b>${fmt(a.ganTotal)}</b></div>
+      <div class="invd-fila"><span>Ritmo de venta</span><b>${a.v30} en 30 días${a.dias!=null&&a.stock>0?` · stock para ~${a.dias} días`:''}</b></div>
+    </div>
+    <div style="font-size:11px;color:var(--text3);margin-top:12px;line-height:1.5">Unidades compradas = vendidas + stock. El IVA a pagar y la ganancia dependen de cómo anotaste el costo (selector arriba). Si el costo cambió entre compras, se usa el de cada venta cuando quedó guardado.</div>`;
+  openM('m-inv-detalle');
 }
 
 // ─── PERÍODO DE COSTOS E IVA ───
