@@ -262,6 +262,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--acento)}
      agrega al body. Acá no va markup. -->
 <script src="ubicacion-modal.js"></script>
 <script src="tema.js"></script>
+<script src="temporada.js"></script>
 <script>
 // Tema público (ver unirse.html y club.html): opcional, sin tema.js la página queda como siempre.
 function aplicarTemaPublico(barb){
@@ -622,6 +623,7 @@ async function init(){
   if(!barb){ document.body.innerHTML='<div style="text-align:center;padding:60px;color:var(--texto-debil)">Negocio no encontrada.</div>'; return; }
   B.barberia = barb;
   aplicarTemaPublico(barb);
+  if(typeof iniciarTemporada==='function') iniciarTemporada(barb);
   // Antes de cualquier render de grilla. renderHorarios() recién corre cuando
   // el cliente elige un día, así que acá va sobradísimo de tiempo — pero el
   // orden importa: si se asignara después, la primera grilla saldría en 30.

@@ -280,6 +280,7 @@ label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
      agrega su markup al body. -->
 <script src="ubicacion-modal.js"></script>
 <script src="tema.js"></script>
+<script src="temporada.js"></script>
 <script>
 // Tema público (ver unirse.html): opcional por diseño, si tema.js no carga la página queda como siempre.
 function aplicarTemaPublico(barb){
@@ -933,6 +934,7 @@ async function init(){
   if(barb.club_vip_activo === false){ mostrarError('Este negocio no tiene el Club VIP activo por ahora.'); return; }
   BARBERIA = barb;
   aplicarTemaPublico(barb);
+  if(typeof iniciarTemporada==='function') iniciarTemporada(barb);
   // Antes de initReservar(), que arma la grilla.
   // Gift cards online: botón solo si el negocio las vende (gift_info_publico).
   sb.rpc('gift_info_publico',{p_barberia_id:BARBERIA_ID}).then(({data})=>{
