@@ -97,6 +97,8 @@ function contenidoDueno({ motivo, barbero, reserva, a, n }) {
 }
 
 module.exports = async function handler(req, res) {
+  // /api/avisar-cancelacion-reserva se reescribe acá (vercel.json): una función menos.
+  if ((req.query || {}).tipo === 'cancelacion') return require('./_lib/avisar-cancelacion')(req, res);
   res.setHeader('Content-Type', 'application/json');
   if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'Método no permitido' }); return; }
   const { reservaId } = req.body || {};

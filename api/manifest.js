@@ -15,8 +15,12 @@ const APPS = {
   panel: { url: '/app.html', sufijo: 'Panel', icono: '/panel-icon', nombre: 'Reservia' }
 };
 
+const icono = require('./_lib/icono');
+
 module.exports = async function handler(req, res) {
   const q = req.query || {};
+  // /api/icono se reescribe acá (vercel.json): una función menos en el plan.
+  if (q.icono) return icono(req, res);
   const app = APPS[q.app] || APPS.agenda;
   let negocio = null;
   if (q.b && UUID.test(String(q.b))) {

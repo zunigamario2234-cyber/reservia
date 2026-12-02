@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
-const { supabaseGet } = require('./_lib/resend');
+const { supabaseGet } = require('./resend');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -43,7 +43,7 @@ async function componer({ logo, fondo, S }) {
 }
 
 function iconoReservia(S) {
-  const archivo = path.join(__dirname, '..', S >= 512 ? 'mi-agenda-icon-512.png' : 'mi-agenda-icon-192.png');
+  const archivo = path.join(__dirname, '..', '..', S >= 512 ? 'mi-agenda-icon-512.png' : 'mi-agenda-icon-192.png');
   return sharp(fs.readFileSync(archivo)).resize(S, S).png().toBuffer();
 }
 

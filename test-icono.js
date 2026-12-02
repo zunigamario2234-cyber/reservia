@@ -7,7 +7,7 @@ const SHOT=process.env.SHOT_DIR;
  const logo=await sharp({create:{width:400,height:200,channels:4,background:'#7B8D76'}}).png().toBuffer();
  let NEG={logo_url:'https://x.supabase.co/storage/logo.png',color_fondo_logo:'#FFFFFF',modo_tema:'claro'};
  global.fetch=async(u)=>{ u=String(u); if(u.includes('/rest/v1/barberias')) return {ok:true,status:200,json:async()=>NEG?[NEG]:[],text:async()=>JSON.stringify(NEG?[NEG]:[])}; if(u.includes('logo.png')) return {ok:true,status:200,arrayBuffer:async()=>logo}; return {ok:false,status:404}; };
- const h=require('./api/icono.js');
+ const h=require('./api/_lib/icono.js');
  const call=q=>new Promise(r=>{ const o={h:{},setHeader(k,v){this.h[k]=v;},status(c){this.c=c;return this;},send(b){r({c:this.c,h:this.h,b});}}; h({query:q},o); });
  let a=await call({b:'1f97f706-4fcc-4965-a49c-9d29c2b94bbe',s:'512'});
  const m=await sharp(a.b).metadata();

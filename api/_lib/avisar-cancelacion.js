@@ -10,8 +10,8 @@
 // Solo para citas de hoy en adelante: cancelar reservas viejas para ordenar la
 // agenda no le escribe a nadie.
 
-const { supabaseGet, supabasePatch, enviarEmail, emailShell, negocioParaEmail } = require('./_lib/resend');
-const { resolverProfesional, esc } = require('./enviar-confirmacion');
+const { supabaseGet, supabasePatch, enviarEmail, emailShell, negocioParaEmail } = require('./resend');
+const { resolverProfesional, esc } = require('../enviar-confirmacion');
 
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];

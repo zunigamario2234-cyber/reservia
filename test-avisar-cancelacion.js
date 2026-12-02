@@ -11,7 +11,7 @@ global.fetch=async(url,opt={})=>{ const u=String(url); const J=o=>({ok:true,stat
   if(u.includes('/rest/v1/barberias')) return J([{nombre:'Essentials',email:'d@e.cl'}]);
   if(u.includes('/rest/v1/barberos')) return J([{nombre:'FELIPE',email:'felipe@x.cl',activo:true}]);
   return J([]); };
-const h=require('./api/avisar-cancelacion-reserva.js');
+const h=require('./api/_lib/avisar-cancelacion.js');
 const call=b=>new Promise(r=>{ const rs={setHeader(){},status(c){this.c=c;return this;},json(o){r({c:this.c,o});}}; h({method:'POST',body:b},rs); });
 (async()=>{
  let a=await call({reservaId:RID});
