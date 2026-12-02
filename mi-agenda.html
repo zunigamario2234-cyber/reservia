@@ -2139,6 +2139,18 @@ function renderComisionResumen(todas,desde,hasta){
 // ─── Init ───
 
 async function init(){
+  // Acceso reenviado por el dueño (/api/acceso-profesional): ?acceso=<token>.
+  // Abre sesión con el token de un solo uso y pide elegir contraseña nueva.
+  const ACCESO=new URLSearchParams(location.search).get('acceso');
+  if(ACCESO){
+    history.replaceState(null,'',location.pathname);
+    try{ await sb.auth.signOut({scope:'local'}); }catch(e){}
+    const {data,error}=await sb.auth.verifyOtp({token_hash:ACCESO,type:'recovery'});
+    if(error||!data?.session){ mostrarLoginError('Ese enlace venció o ya se usó. Pídele al dueño que te lo reenvíe.'); return; }
+    document.getElementById('login-view').style.display='none';
+    document.getElementById('recuperar-view').style.display='';
+    return;
+  }
   // Enlace vencido o ya usado: Supabase lo informa por el hash, no por HTTP.
   if(ERROR_ENLACE){
     limpiarHash();

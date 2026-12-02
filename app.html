@@ -2397,7 +2397,7 @@ function abrirAppMovil(){
     const wa=b.whatsapp&&wspLink(b.whatsapp,msgAppEquipo(b.nombre));
     const accion=!b.auth_user_id
       ? `<button class="btn btn-ghost btn-sm" onclick="closeM('m-app-movil');abrirInvitarProfesional('${b.id}')" title="Todavía no tiene usuario para entrar">👤 Crearle cuenta</button>`
-      : (wa?`<a class="btn-wa" href="${wa}" target="_blank" rel="noopener">📱 Enviarle</a>`:`<a class="btn-wa" href="${waSinNumero(msgAppEquipo(b.nombre))}" target="_blank" rel="noopener">📱 Enviar</a>`);
+      : `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${wa?`<a class="btn-wa" href="${wa}" target="_blank" rel="noopener">📱 Enviarle</a>`:`<a class="btn-wa" href="${waSinNumero(msgAppEquipo(b.nombre))}" target="_blank" rel="noopener">📱 Enviar</a>`}<button class="btn btn-ghost btn-sm" onclick="reenviarAcceso('${b.id}',this)" title="Se le olvidó la contraseña o cambió de celular">🔑 Reenviar acceso</button></span>`;
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:0.5px solid var(--border)">
       <span style="font-size:13px;color:var(--text)">${escHtml(b.nombre)}${b.auth_user_id?'':' <span style="font-size:11px;color:var(--text3)">· sin cuenta</span>'}</span>${accion}</div>`;
   }).join('');
@@ -4328,6 +4328,26 @@ async function crearCuentaProfesional(){
   document.getElementById('inv-form').style.display='none';
   document.getElementById('inv-listo').style.display='';
   notify('Cuenta de profesional creada ✓');
+}
+
+// Reenvía el acceso a Mi Agenda a un profesional que ya tiene cuenta: le llega
+// un correo con un enlace de un solo uso para elegir contraseña nueva y se abre
+// WhatsApp con el mismo enlace (api/acceso-profesional.js).
+async function reenviarAcceso(id,btn){
+  const b=S.barberos.find(x=>x.id===id); if(!b) return;
+  const w=window.open('about:blank','_blank');
+  if(btn){ btn.disabled=true; btn.textContent='Enviando…'; }
+  try{
+    const {data:ses}=await sb.auth.getSession();
+    const r=await fetch('/api/acceso-profesional',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(ses?.session?.access_token||'')},body:JSON.stringify({barberoId:id})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok) throw new Error(j.error||'No se pudo reenviar');
+    const msg=`Hola ${b.nombre} 👋 Este es tu acceso a Mi Agenda de ${S.barberia?.nombre||'la barbería'}. Ábrelo, elige una contraseña nueva y entras directo:\n${j.link}\n\nTu correo para entrar: ${j.email}\n(El link sirve una sola vez.)`;
+    const url=b.whatsapp?wspLink(b.whatsapp,msg):waSinNumero(msg);
+    if(w) w.location=url; else window.open(url,'_blank');
+    notify(j.correo?`Acceso enviado a ${j.email} ✓ y listo para WhatsApp`:'Acceso listo para enviar por WhatsApp (el correo falló)');
+  }catch(e){ if(w) w.close(); notify(e.message,'err'); }
+  if(btn){ btn.disabled=false; btn.textContent='🔑 Reenviar acceso'; }
 }
 
 function compartirInvitacionWA(){
@@ -8415,7 +8435,7 @@ function renderProfesionals(){
         <label class="btn btn-ghost btn-sm" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer" title="Si lo das de baja deja de aparecer en la página de reservas y no puede entrar a Mi Agenda. Sus citas y comisiones se conservan.">
           <input type="checkbox" ${b.activo?'checked':''} onchange="toggleProfesionalActivo('${b.id}',this.checked)" style="width:auto"> Activo
         </label>
-        ${b.auth_user_id?'<span class="badge b-green" title="Ya tiene cuenta en Mi Agenda">✓ Mi Agenda</span>':`<button class="btn btn-ghost btn-sm" onclick="abrirInvitarProfesional('${b.id}')" title="Crear cuenta de Mi Agenda">👤 Invitar a Mi Agenda</button>`}
+        ${b.auth_user_id?`<span class="badge b-green" title="Ya tiene cuenta en Mi Agenda">✓ Mi Agenda</span>${b.activo?`<button class="btn btn-ghost btn-sm" onclick="reenviarAcceso('${b.id}',this)" title="Se le olvidó la contraseña, borró la app o cambió de celular">🔑 Reenviar acceso</button>`:''}`:`<button class="btn btn-ghost btn-sm" onclick="abrirInvitarProfesional('${b.id}')" title="Crear cuenta de Mi Agenda">👤 Invitar a Mi Agenda</button>`}
       </div>
     </div>`;
   }).join('')||'<div class="empty" style="grid-column:1/-1">Agrega tu primer profesional.</div>';
