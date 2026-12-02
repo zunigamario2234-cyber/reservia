@@ -31,8 +31,11 @@ self.addEventListener('push', (event) => {
   try { d = event.data ? event.data.json() : {}; } catch (e) {}
   event.waitUntil(self.registration.showNotification(d.title || 'Mi Agenda', {
     body: d.body || '',
-    icon: '/mi-agenda-icon-192.png',
+    icon: d.icon || '/mi-agenda-icon-192.png',
     badge: '/mi-agenda-icon-192.png',
+    image: d.image || undefined,
+    timestamp: Date.now(),
+    actions: [{ action: 'abrir', title: 'Ver agenda' }],
     tag: d.tag || 'mi-agenda',
     renotify: true,
     data: { url: d.url || '/mi-agenda.html' },

@@ -102,6 +102,12 @@ Deno.serve(async (req) => {
     if (!pub || !priv) return new Response("sin claves", { status: 500 });
     webpush.setVapidDetails("mailto:soporte@mireservia.cl", pub, priv);
 
+    // Marca del negocio: el aviso sale con su nombre, su logo y su portada, para
+    // que quien trabaja en más de un local sepa al tiro dónde lo agendaron.
+    const { data: neg } = await sb.from("barberias").select("nombre,logo_url,foto_portada").eq("id", r.barberia_id).maybeSingle();
+    const http = (u: unknown) => (typeof u === "string" && /^https:\/\//.test(u) ? u : undefined);
+    const marca = { negocio: neg?.nombre || "", icon: http(neg?.logo_url), image: http(neg?.foto_portada) };
+
     const { data: subs } = await sb.from("push_suscripciones")
       .select("id,endpoint,p256dh,auth,barbero_id").eq("barberia_id", r.barberia_id);
     if (!subs?.length) return new Response("sin suscripciones", { status: 200 });
@@ -114,7 +120,12 @@ Deno.serve(async (req) => {
       const ids = idsDe(m.barberos);
       const destino = subs.filter((s: any) => (m.dueno && !s.barbero_id) || (s.barbero_id && ids.has(s.barbero_id)));
       await Promise.all(destino.map(async (s: any) => {
-        const payload = JSON.stringify({ title: m.title, body: m.body, tag: m.tag, url: s.barbero_id ? "/mi-agenda.html" : "/app.html" });
+        const payload = JSON.stringify({
+          title: marca.negocio ? `${marca.negocio} · ${m.title}` : m.title, body: m.body, tag: m.tag,
+          url: s.barbero_id ? "/mi-agenda.html" : "/app.html", icon: marca.icon,
+          // La portada solo en lo que conviene mirar grande: reservas nuevas.
+          image: m.title === "Nueva reserva" ? marca.image : undefined,
+        });
         try {
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600, urgency: "high" });
           enviados++;

@@ -15,8 +15,11 @@ self.addEventListener('push', (event) => {
       if (list.some((c) => c.visibilityState === 'visible')) return;
       return self.registration.showNotification(d.title || 'Nueva reserva', {
       body: d.body || '',
-      icon: '/panel-icon-192.png',
+      icon: d.icon || '/panel-icon-192.png',
       badge: '/panel-icon-192.png',
+      image: d.image || undefined,
+      timestamp: Date.now(),
+      actions: [{ action: 'abrir', title: 'Ver agenda' }],
       tag: d.tag || 'reserva',
       renotify: true,
       requireInteraction: true,
