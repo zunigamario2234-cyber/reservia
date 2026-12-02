@@ -169,6 +169,11 @@ input[readonly]{background:#111;color:#666;cursor:default}
 .imp-map-arrow{color:var(--text3);font-size:12px}
 .imp-summary{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
 .imp-summary .mc{flex:1;min-width:120px}
+.promo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.promo-card{border:0.5px solid var(--border);border-radius:12px;padding:14px;background:var(--bg2);display:flex;flex-direction:column;gap:6px}
+.promo-card.off{opacity:.55}
+.pv-vis{display:flex;flex-direction:column;gap:3px;font-size:12px}
+.pv-vis span{white-space:nowrap}
 .inv-barra{height:10px;border-radius:99px;background:var(--bg3);overflow:hidden;display:flex}
 .inv-barra>span{display:block;height:100%}
 .inv-prog{height:6px;border-radius:99px;background:var(--bg3);overflow:hidden;margin-top:5px;min-width:90px}
@@ -582,6 +587,10 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <svg viewBox="0 0 24 24"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
       <span>Gift cards</span>
     </div>
+    <div class="nav-item" data-page="promos" onclick="nav('promos')">
+      <svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
+      <span>Promociones</span>
+    </div>
     <div class="nav-item" data-page="costos" onclick="nav('costos')">
       <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
       <span>Costos e IVA</span>
@@ -928,6 +937,56 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <div id="e-caja" style="display:none;padding:14px;color:var(--text3);font-size:13px">Todavía no hay ventas hoy.</div>
     <div class="tbl-wrap tbl-cards"><table><thead><tr><th>Hora</th><th>Detalle</th><th>Profesional</th><th>Pago</th><th>Valor</th><th>Propina</th></tr></thead>
     <tbody id="t-caja"></tbody></table></div>
+  </div>
+</div>
+
+<div id="p-promos" class="page">
+  <div class="filtros-bar" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
+    <button class="btn btn-primary" onclick="abrirVentaPromo()">+ Vender promoción</button>
+    <button class="btn btn-ghost" onclick="abrirPromo()">Nueva promoción</button>
+    <select id="pv-filtro" onchange="renderPromos()" style="width:auto;margin-left:auto"><option value="activas">En curso</option><option value="todas">Todas</option></select>
+  </div>
+  <div id="promo-lista" class="promo-grid" style="margin-bottom:14px"></div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-hdr"><span class="card-title">Promociones vendidas</span><span style="font-size:12px;color:var(--text3)" id="pv-resumen"></span></div>
+    <div class="tbl-wrap tbl-cards"><table><thead><tr><th>Cliente</th><th>Promoción</th><th>Visitas</th><th>Pago</th><th></th></tr></thead><tbody id="t-promo-ventas"></tbody></table></div>
+  </div>
+  <div class="card">
+    <div class="card-hdr"><span class="card-title">Cuentas donde recibes pagos</span></div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:8px">Para anotar a qué cuenta llegó cada pago de promoción. Ej.: "BCI Essentials", "Mercado Pago".</div>
+    <div id="cuentas-lista" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
+    <div style="display:flex;gap:6px;max-width:420px"><input type="text" id="cuenta-nueva" maxlength="40" placeholder="Nombre de la cuenta" style="flex:1;min-width:0"><button class="btn btn-ghost btn-sm" onclick="agregarCuenta()">Agregar</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="m-promo">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-hdr"><span class="modal-title" id="mp-titulo">Nueva promoción</span><button class="xbtn" onclick="closeM('m-promo')">×</button></div>
+    <input type="hidden" id="mp-id">
+    <div class="fg"><label>Nombre</label><input id="mp-nombre" type="text" maxlength="60" placeholder="2 cortes por $24.990"></div>
+    <div class="fg"><label>En qué consiste</label><textarea id="mp-desc" rows="2" maxlength="300" placeholder="Pagas el primero y el segundo queda agendado al mismo precio"></textarea></div>
+    <div class="fr"><div class="fg"><label>Servicio de cada visita</label><select id="mp-servicio"></select></div>
+    <div class="fg"><label>N° de visitas</label><select id="mp-visitas"><option>2</option><option>3</option><option>4</option><option>5</option></select></div></div>
+    <div class="fg"><label>Precio total de la promoción (con IVA)</label><input id="mp-precio" type="number" min="1" step="10" placeholder="24990"></div>
+    <div class="fg"><label>Métodos de pago</label><div id="mp-metodos" style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px"></div></div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0 12px"><input type="checkbox" id="mp-activa" style="width:auto" checked> Activa</label>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ghost" onclick="closeM('m-promo')">Cancelar</button><button class="btn btn-primary" onclick="guardarPromo()">Guardar</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="m-promo-venta">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-hdr"><span class="modal-title">Vender promoción</span><button class="xbtn" onclick="closeM('m-promo-venta')">×</button></div>
+    <div class="fg"><label>Promoción</label><select id="pvv-promo" onchange="pvPintarVisitas()"></select></div>
+    <div class="fg"><label>Cliente</label>
+      <input id="pvv-q" type="text" placeholder="Buscar por nombre o WhatsApp" autocomplete="off" oninput="pvBuscarCliente()">
+      <div id="pvv-res" style="margin-top:6px"></div>
+      <div id="pvv-cliente" style="font-size:13px;margin-top:6px"></div></div>
+    <div id="pvv-visitas"></div>
+    <div class="fr"><div class="fg"><label>Se paga con</label><select id="pvv-metodo" onchange="pvPintarCuenta()"></select></div>
+    <div class="fg" id="pvv-cuenta-wrap"><label>Llega a la cuenta</label><select id="pvv-cuenta"></select></div></div>
+    <div style="font-size:12px;color:var(--text2);margin:-2px 0 12px;line-height:1.5">El total se cobra en la primera visita, con el cobro de siempre (sale su boleta). Las siguientes visitas se cobran en $0.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ghost" onclick="closeM('m-promo-venta')">Cancelar</button><button class="btn btn-primary" id="pvv-btn" onclick="guardarVentaPromo()">Guardar y agendar</button></div>
   </div>
 </div>
 
@@ -2685,7 +2744,7 @@ async function loadAll(){
   aplicarTemaPanel();
   VIP_HABILITADO = calcularVipHabilitado();
   document.body.classList.toggle('no-vip', !VIP_HABILITADO);
-  const cargas=[loadClientes(),loadVisitas(),loadReservas(),loadServicios(),loadBarberos(),loadBarberoServicios(),loadInventario(),loadCostos(),loadCobroProductos(),loadPlantillas(),loadEncuestas(),loadHorarioNegocio(),loadBloqueos(),loadGiftCards(),loadAnticipos(),loadIvaHistorico(),loadPointConfig(),loadBoletasHonorarios()];
+  const cargas=[loadClientes(),loadVisitas(),loadReservas(),loadServicios(),loadBarberos(),loadBarberoServicios(),loadInventario(),loadCostos(),loadCobroProductos(),loadPlantillas(),loadEncuestas(),loadHorarioNegocio(),loadBloqueos(),loadGiftCards(),loadPromos(),loadAnticipos(),loadIvaHistorico(),loadPointConfig(),loadBoletasHonorarios()];
   if(VIP_HABILITADO)cargas.push(loadVIP(),loadAlianzas(),loadAlianzaCanjes(),loadNivelesVip());
   await Promise.all(cargas);
   // Después de las dos fuentes, nunca antes: S.ventas es derivado.
@@ -2942,11 +3001,11 @@ function nav(page){
   if(ni)ni.classList.add('active');
   document.querySelectorAll('#mnav button').forEach(b=>b.classList.toggle('on',b.dataset.page===page||(b.dataset.page==='mas'&&!['inicio','agenda','reservas','clientes','caja'].includes(page))));
   if(esMovil()) window.scrollTo(0,0);
-  const titles={inicio:S.barberia?.nombre||'Inicio',reportes:'Reportes y análisis',agenda:'Agenda',dashboard:'Dashboard',clientes:'Clientes',citas:'Citas',reservas:'Reservas',vip:'Club VIP',mensajes:'Mensajes automáticos',inventario:'Inventario',caja:'Caja del día',impuestos:'Impuestos',gift:'Gift cards',costos:'Costos e IVA',profesionals:'Equipo',config:'Configuración',boletas:'Boletas'};
+  const titles={inicio:S.barberia?.nombre||'Inicio',reportes:'Reportes y análisis',agenda:'Agenda',dashboard:'Dashboard',clientes:'Clientes',citas:'Citas',reservas:'Reservas',vip:'Club VIP',mensajes:'Mensajes automáticos',inventario:'Inventario',caja:'Caja del día',impuestos:'Impuestos',gift:'Gift cards',promos:'Promociones',costos:'Costos e IVA',profesionals:'Equipo',config:'Configuración',boletas:'Boletas'};
   document.getElementById('page-title').textContent=titles[page]||page;
   // costos entra por entrarCostos y no por renderCostos: resetea el período al
   // mes en curso cada vez que se abre la pantalla.
-  const renders={inicio:renderInicio,reportes:renderReporteResumen,agenda:renderAgenda,dashboard:renderDashboard,clientes:renderClientes,citas:renderVisitas,reservas:renderReservas,vip:renderVIP,mensajes:renderMensajes,inventario:renderInventario,caja:renderCaja,impuestos:renderImpuestos,gift:renderGiftCards,costos:entrarCostos,profesionals:renderProfesionals,config:renderConfig,boletas:bltEntrar};
+  const renders={inicio:renderInicio,reportes:renderReporteResumen,agenda:renderAgenda,dashboard:renderDashboard,clientes:renderClientes,citas:renderVisitas,reservas:renderReservas,vip:renderVIP,mensajes:renderMensajes,inventario:renderInventario,caja:renderCaja,impuestos:renderImpuestos,gift:renderGiftCards,costos:entrarCostos,profesionals:renderProfesionals,config:renderConfig,boletas:bltEntrar,promos:renderPromos};
   if(renders[page])renders[page]();
 }
 function switchTab(el,tid){
@@ -3885,6 +3944,7 @@ async function guardarReserva(){
   }
   renderReservas();
   if(document.getElementById('p-agenda').classList.contains('active'))renderAgenda();
+  if(document.getElementById('p-promos')?.classList.contains('active'))renderPromos();
 }
 
 async function guardarCosto(){
@@ -4950,6 +5010,14 @@ function resolveServicioPrecio(servicioRaw){
 // lo dice al dueño (mismo criterio que tenía el cobro individual).
 function cobroLineaDesde(r){
   const {sv,como}=resolveServicioPrecio(r.servicio);
+  // Visita de promoción: la 1ª se cobra por el total de la promo, las demás en $0 (ya pagadas).
+  const pr=typeof promoDeReserva==='function'?promoDeReserva(r.id):null;
+  if(pr){
+    const pagar=pr.visita.numero===1&&pr.venta.estado==='Por pagar';
+    return {reservaId:r.id,nombre:r.nombre_cliente||'',servicio:`${resolveServicioInfo(r.servicio).nombre} · promo ${pr.venta.promo_nombre} (${pr.visita.numero}/${pr.venta.visitas}${pagar?'':', ya pagada'})`,
+      servicioRaw:r.servicio||'',profesional:r.barbero_nombre||'',fecha:r.fecha,hora:r.hora,
+      lista:pagar?Number(pr.venta.precio):0,sinPrecio:false,matchNormalizado:false,matchNombre:sv?.nombre||'',promo:{ventaId:pr.venta.id,numero:pr.visita.numero,pagar,metodo:pr.venta.metodo_pago}};
+  }
   return {
     reservaId:r.id, nombre:r.nombre_cliente||'', servicio:resolveServicioInfo(r.servicio).nombre,
     servicioRaw:r.servicio||'', profesional:r.barbero_nombre||'', fecha:r.fecha, hora:r.hora,
@@ -5353,6 +5421,7 @@ function cobroMontarModal(resumenHtml){
     `<button type="button" class="btn btn-ghost btn-sm" onclick="cobroPropina(${p})">${p===0?'Sin propina':p+'%'}</button>`).join('');
   sel('cob-metodo',METODOS_PAGO.map(m=>({v:m,t:m})));
   document.getElementById('cob-metodo').disabled=false;
+  { const pl=(COBRO_CTX.lineas||[]).find(l=>l.promo&&l.promo.pagar&&l.promo.metodo); if(pl&&METODOS_PAGO.includes(pl.promo.metodo)) document.getElementById('cob-metodo').value=pl.promo.metodo; }
   COBRO_CTX.gift=null;
   document.getElementById('cob-gift-codigo').value='';
   document.getElementById('cob-gift-codigo').disabled=false;
@@ -5628,6 +5697,228 @@ function giftEstadoEfectivo(g){
   if(g.vence&&g.vence<ahoraEnChile().fecha) return 'Vencida';
   return 'Activa';
 }
+// ─── PROMOCIONES (migration_promociones.sql) ───
+// Packs de varias visitas pagadas en la primera: se cobra el total con el cobro
+// de siempre (con boleta) y las visitas siguientes se cobran en $0.
+S.promos=[]; S.promoVentas=[]; S.promoVisitas=[];
+async function loadPromos(){
+  try{
+    const b=S.barberia.id;
+    const [a,v,x]=await Promise.all([
+      sb.from('promociones').select('*').eq('barberia_id',b).order('created_at',{ascending:false}),
+      sb.from('promocion_ventas').select('*').eq('barberia_id',b).order('created_at',{ascending:false}).limit(300),
+      sb.from('promocion_visitas').select('*').eq('barberia_id',b)]);
+    S.promos=a.data||[]; S.promoVentas=v.data||[]; S.promoVisitas=x.data||[];
+  }catch(e){ S.promos=[]; S.promoVentas=[]; S.promoVisitas=[]; }
+}
+function cuentasPago(){ const c=S.barberia?.cuentas_pago; return Array.isArray(c)?c.filter(x=>typeof x==='string'&&x.trim()):[]; }
+// Si la reserva es una visita de promo, devuelve {visita, venta}.
+function promoDeReserva(reservaId){
+  const vis=(S.promoVisitas||[]).find(x=>x.reserva_id===reservaId&&x.estado==='Agendada'); if(!vis) return null;
+  const venta=(S.promoVentas||[]).find(v=>v.id===vis.venta_id); if(!venta||venta.estado==='Anulada') return null;
+  return {visita:vis,venta};
+}
+const pEsc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderPromos(){
+  const lista=document.getElementById('promo-lista'); if(!lista) return;
+  const ventasDe=id=>(S.promoVentas||[]).filter(v=>v.promocion_id===id&&v.estado!=='Anulada').length;
+  lista.innerHTML=(S.promos||[]).map(p=>`<div class="promo-card${p.activa?'':' off'}">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><strong style="font-size:15px">${pEsc(p.nombre)}</strong><span class="badge ${p.activa?'b-green':''}" style="${p.activa?'':'background:var(--bg3);color:var(--text3)'}">${p.activa?'Activa':'Inactiva'}</span></div>
+    <div style="font-size:22px;font-weight:800">${fmt(p.precio)}</div>
+    <div style="font-size:12px;color:var(--text2)">${p.visitas} visitas de ${pEsc(p.servicio)} · ${fmt(Math.round(p.precio/p.visitas))} cada una</div>
+    ${p.descripcion?`<div style="font-size:12px;color:var(--text2);line-height:1.5">${pEsc(p.descripcion)}</div>`:''}
+    <div style="font-size:11px;color:var(--text3)">Pago: ${(p.metodos||[]).map(pEsc).join(', ')||'—'} · ${ventasDe(p.id)} vendidas</div>
+    <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
+      ${p.activa?`<button class="btn btn-primary btn-sm" onclick="abrirVentaPromo('${p.id}')">Vender</button>`:''}
+      <button class="btn btn-ghost btn-sm" onclick="abrirPromo('${p.id}')">Editar</button>
+      <button class="btn btn-ghost btn-sm" onclick="togglePromo('${p.id}')">${p.activa?'Desactivar':'Activar'}</button></div></div>`).join('')
+    ||`<div class="card empty" style="grid-column:1/-1">Crea tu primera promoción, por ejemplo "2 cortes por $24.990".</div>`;
+  const filtro=document.getElementById('pv-filtro').value;
+  const ventas=(S.promoVentas||[]).filter(v=>filtro==='todas'||v.estado==='Por pagar'||v.estado==='Pagada');
+  const porPagar=(S.promoVentas||[]).filter(v=>v.estado==='Por pagar').length, curso=(S.promoVentas||[]).filter(v=>v.estado==='Pagada').length;
+  document.getElementById('pv-resumen').textContent=`${porPagar} por pagar · ${curso} pagadas con visitas pendientes`;
+  const resv=id=>(S.reservas||[]).find(r=>r.id===id);
+  const fechaCorta=(f,h)=>f?new Date(f+'T12:00:00').toLocaleDateString('es-CL',{weekday:'short',day:'numeric',month:'short'})+(h?' '+String(h).slice(0,5):''):'sin agendar';
+  document.getElementById('t-promo-ventas').innerHTML=ventas.map(v=>{
+    const vis=(S.promoVisitas||[]).filter(x=>x.venta_id===v.id).sort((a,b)=>a.numero-b.numero);
+    const visHtml=vis.map(x=>{ const r=resv(x.reserva_id);
+      const est=x.estado==='Atendida'?'✓':x.estado==='Cancelada'?'✕':'';
+      return `<span>${x.numero}ª: ${r?pEsc(fechaCorta(r.fecha,r.hora)):'—'}${r?.barbero_nombre?' · '+pEsc(r.barbero_nombre):''} ${est}</span>`; }).join('');
+    const pend=vis.find(x=>x.estado==='Agendada');
+    const badge={'Por pagar':'b-orange','Pagada':'b-blue','Completada':'b-green','Anulada':'b-red'}[v.estado]||'';
+    const accion=v.estado==='Anulada'||v.estado==='Completada'?'':pend&&pend.reserva_id?`<button class="btn btn-primary btn-sm" onclick="abrirCobro('${pend.reserva_id}')">${pend.numero===1?'Cobrar '+fmt(v.precio):'Atender visita '+pend.numero}</button>`:'';
+    return `<tr><td data-label="Cliente"><div><strong>${pEsc(v.cliente_nombre)}</strong><div style="font-size:11px;color:var(--text3)">${pEsc(v.cliente_whatsapp||'')}</div></div></td>
+      <td data-label="Promoción"><div>${pEsc(v.promo_nombre)}<div style="font-size:11px;color:var(--text3)">${fmt(v.precio)}</div></div></td>
+      <td data-label="Visitas"><div class="pv-vis">${visHtml}</div></td>
+      <td data-label="Pago"><div><span class="badge ${badge}">${v.estado}</span><div style="font-size:11px;color:var(--text3);margin-top:3px">${pEsc(v.metodo_pago||'')}${v.cuenta?' · '+pEsc(v.cuenta):''}</div></div></td>
+      <td data-label="" style="white-space:nowrap">${accion}
+        ${v.estado!=='Anulada'&&v.estado!=='Completada'?`<button class="btn btn-ghost btn-sm" onclick="editarCuentaVenta('${v.id}')" title="Cambiar medio de pago o cuenta">✏️</button>`:''}
+        ${v.estado==='Por pagar'?`<button class="btn btn-danger btn-sm" onclick="anularVentaPromo('${v.id}')">Anular</button>`:''}</td></tr>`;
+  }).join('')||`<tr><td colspan="5" class="empty">${filtro==='todas'?'Aún no vendes promociones.':'No hay promociones en curso.'}</td></tr>`;
+  document.getElementById('cuentas-lista').innerHTML=cuentasPago().map((c,i)=>`<span class="badge" style="background:var(--bg3);color:var(--text);padding:6px 10px;font-size:12px">${pEsc(c)} <button onclick="quitarCuenta(${i})" style="background:none;border:0;color:var(--text3);cursor:pointer;font-size:14px;margin-left:4px" aria-label="Quitar">×</button></span>`).join('')||'<span style="font-size:12px;color:var(--text3)">Sin cuentas todavía.</span>';
+}
+async function guardarCuentas(lista){
+  const {error}=await sb.from('barberias').update({cuentas_pago:lista}).eq('id',S.barberia.id);
+  if(error){ notify(error.message,'err'); return false; }
+  S.barberia.cuentas_pago=lista; renderPromos(); return true;
+}
+async function agregarCuenta(){
+  const i=document.getElementById('cuenta-nueva'), n=i.value.trim(); if(!n) return;
+  if(cuentasPago().some(c=>c.toLowerCase()===n.toLowerCase())){ notify('Esa cuenta ya está','warn'); return; }
+  if(await guardarCuentas([...cuentasPago(),n])){ i.value=''; notify('Cuenta agregada ✓'); }
+}
+async function quitarCuenta(i){ const l=cuentasPago(); l.splice(i,1); await guardarCuentas(l); }
+function abrirPromo(id){
+  const p=id?(S.promos||[]).find(x=>x.id===id):null;
+  document.getElementById('mp-titulo').textContent=p?'Editar promoción':'Nueva promoción';
+  document.getElementById('mp-id').value=p?.id||'';
+  document.getElementById('mp-nombre').value=p?.nombre||'';
+  document.getElementById('mp-desc').value=p?.descripcion||'';
+  sel('mp-servicio',(S.servicios||[]).filter(x=>x.activo!==false).map(x=>({v:x.nombre,t:`${x.nombre} (${fmt(x.precio)})`})));
+  if(p) document.getElementById('mp-servicio').value=p.servicio;
+  document.getElementById('mp-visitas').value=String(p?.visitas||2);
+  document.getElementById('mp-precio').value=p?.precio||'';
+  const ms=p?.metodos||METODOS_PAGO;
+  document.getElementById('mp-metodos').innerHTML=METODOS_PAGO.map(m=>`<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" value="${m}" style="width:auto" ${ms.includes(m)?'checked':''}> ${m}</label>`).join('');
+  document.getElementById('mp-activa').checked=p?p.activa:true;
+  openM('m-promo');
+}
+async function guardarPromo(){
+  const g=id=>document.getElementById(id);
+  const o={barberia_id:S.barberia.id,nombre:g('mp-nombre').value.trim(),descripcion:g('mp-desc').value.trim()||null,servicio:g('mp-servicio').value,
+    visitas:parseInt(g('mp-visitas').value)||2,precio:Math.round(Number(g('mp-precio').value)||0),
+    metodos:[...g('mp-metodos').querySelectorAll('input:checked')].map(x=>x.value),activa:g('mp-activa').checked};
+  if(!o.nombre||!o.servicio||o.precio<=0){ notify('Completa nombre, servicio y precio','warn'); return; }
+  if(!o.metodos.length){ notify('Elige al menos un método de pago','warn'); return; }
+  const id=g('mp-id').value;
+  const {error}=id?await sb.from('promociones').update(o).eq('id',id):await sb.from('promociones').insert(o);
+  if(error){ notify(error.message,'err'); return; }
+  await loadPromos(); closeM('m-promo'); renderPromos(); notify('Promoción guardada ✓');
+}
+async function togglePromo(id){
+  const p=(S.promos||[]).find(x=>x.id===id); if(!p) return;
+  const {error}=await sb.from('promociones').update({activa:!p.activa}).eq('id',id);
+  if(error){ notify(error.message,'err'); return; }
+  await loadPromos(); renderPromos();
+}
+// ── Vender ──
+let PV_CLIENTE=null;
+function abrirVentaPromo(promoId){
+  const act=(S.promos||[]).filter(p=>p.activa);
+  if(!act.length){ notify('Primero crea una promoción activa','warn'); abrirPromo(); return; }
+  sel('pvv-promo',act.map(p=>({v:p.id,t:`${p.nombre} — ${fmt(p.precio)}`})));
+  if(promoId) document.getElementById('pvv-promo').value=promoId;
+  PV_CLIENTE=null; document.getElementById('pvv-q').value=''; document.getElementById('pvv-res').innerHTML=''; document.getElementById('pvv-cliente').innerHTML='';
+  pvPintarVisitas(); openM('m-promo-venta'); setTimeout(()=>document.getElementById('pvv-q').focus(),50);
+}
+function pvPromo(){ return (S.promos||[]).find(p=>p.id===document.getElementById('pvv-promo').value); }
+function pvBuscarCliente(){
+  const q=document.getElementById('pvv-q').value.trim().toLowerCase(), qd=q.replace(/\D/g,'');
+  const res=document.getElementById('pvv-res');
+  if(q.length<2){ res.innerHTML=''; return; }
+  const hits=(S.clientes||[]).filter(c=>`${c.nombre||''} ${c.apellido||''}`.toLowerCase().includes(q)||(qd.length>=4&&String(c.whatsapp||'').replace(/\D/g,'').includes(qd))).slice(0,6);
+  res.innerHTML=hits.map(c=>`<button type="button" class="btn btn-ghost btn-sm" style="display:block;width:100%;text-align:left;margin-bottom:4px" onclick="pvElegirCliente('${c.id}')">${pEsc((c.nombre||'')+' '+(c.apellido||''))} <span style="color:var(--text3)">${pEsc(c.whatsapp||'')}</span></button>`).join('')
+    +`<button type="button" class="btn btn-ghost btn-sm" style="display:block;width:100%;text-align:left" onclick="pvClienteNuevo()">+ Cliente nuevo: "${pEsc(document.getElementById('pvv-q').value.trim())}"</button>`;
+}
+function pvElegirCliente(id){
+  const c=(S.clientes||[]).find(x=>x.id===id); if(!c) return;
+  PV_CLIENTE={id:c.id,nombre:((c.nombre||'')+' '+(c.apellido||'')).trim(),whatsapp:c.whatsapp||'',email:c.email||null};
+  pvMostrarCliente();
+}
+function pvClienteNuevo(){
+  const nombre=document.getElementById('pvv-q').value.trim();
+  PV_CLIENTE={id:null,nombre,whatsapp:'',email:null,nuevo:true}; pvMostrarCliente();
+}
+function pvMostrarCliente(){
+  document.getElementById('pvv-res').innerHTML='';
+  const c=PV_CLIENTE;
+  document.getElementById('pvv-cliente').innerHTML=c.nuevo
+    ?`<div class="fr"><div class="fg"><label>Nombre</label><input id="pvv-nnombre" type="text" value="${pEsc(c.nombre)}"></div><div class="fg"><label>WhatsApp</label><input id="pvv-nwsp" type="tel" placeholder="+56 9 ..."></div></div>`
+    :`✓ <strong>${pEsc(c.nombre)}</strong> <span style="color:var(--text3)">${pEsc(c.whatsapp)}</span>`;
+  pvPintarVisitas();
+}
+// Visita 1: una reserva que ya tenga el cliente (la agendó por la app) o una nueva.
+function pvPintarVisitas(){
+  const p=pvPromo(); if(!p) return;
+  const hoy=ahoraEnChile().fecha;
+  const wn=PV_CLIENTE&&!PV_CLIENTE.nuevo?String(PV_CLIENTE.whatsapp||'').replace(/\D/g,'').slice(-8):'';
+  const suyas=wn?(S.reservas||[]).filter(r=>!r.procesado&&r.fecha>=hoy&&!['Cancelada','No asistió'].includes(r.estado)&&String(r.whatsapp_cliente||'').replace(/\D/g,'').slice(-8)===wn&&!promoDeReserva(r.id)):[];
+  const profs=(S.barberos||[]).filter(b=>b.activo!==false);
+  const opProf=profs.map(b=>`<option value="${pEsc(b.nombre)}">${pEsc(b.nombre)}</option>`).join('');
+  let h='';
+  for(let i=1;i<=p.visitas;i++){
+    const ex=i===1&&suyas.length?`<select id="pvv-r1" onchange="document.getElementById('pvv-n1').style.display=this.value?'none':''" style="margin-bottom:6px"><option value="">Agendar una nueva</option>${suyas.map(r=>`<option value="${r.id}">Su reserva: ${pEsc(new Date(r.fecha+'T12:00:00').toLocaleDateString('es-CL',{weekday:'short',day:'numeric',month:'short'}))} ${String(r.hora).slice(0,5)} · ${pEsc(r.barbero_nombre||'')} · ${pEsc(r.servicio||'')}</option>`).join('')}</select>`:'';
+    h+=`<div class="fg"><label>${i}ª visita${i===1?' (se paga acá)':''}</label>${ex}
+      <div id="pvv-n${i}" class="fr" style="gap:6px"><input type="date" id="pvv-f${i}" min="${hoy}"><input type="time" id="pvv-h${i}" step="900"><select id="pvv-b${i}">${opProf}</select></div></div>`;
+  }
+  document.getElementById('pvv-visitas').innerHTML=h;
+  if(suyas.length){ document.getElementById('pvv-r1').value=suyas[0].id; document.getElementById('pvv-n1').style.display='none'; }
+  sel('pvv-metodo',(p.metodos||METODOS_PAGO).map(m=>({v:m,t:m})));
+  sel('pvv-cuenta',[{v:'',t:'—'}].concat(cuentasPago().map(c=>({v:c,t:c}))));
+  pvPintarCuenta();
+}
+function pvPintarCuenta(){
+  const m=document.getElementById('pvv-metodo').value;
+  document.getElementById('pvv-cuenta-wrap').style.display=m==='Efectivo'?'none':'';
+}
+async function guardarVentaPromo(){
+  const p=pvPromo(); if(!p) return;
+  const g=id=>document.getElementById(id);
+  if(!PV_CLIENTE){ notify('Busca y elige al cliente','warn'); return; }
+  let cli={...PV_CLIENTE};
+  if(cli.nuevo){ cli.nombre=g('pvv-nnombre').value.trim(); cli.whatsapp=g('pvv-nwsp').value.trim();
+    if(!cli.nombre||cli.whatsapp.replace(/\D/g,'').length<8){ notify('Escribe nombre y WhatsApp del cliente nuevo','warn'); return; } }
+  const visitas=[];
+  for(let i=1;i<=p.visitas;i++){
+    const ex=i===1&&g('pvv-r1')?g('pvv-r1').value:'';
+    if(ex){ visitas.push({numero:i,reservaId:ex}); continue; }
+    const f=g('pvv-f'+i).value, h=g('pvv-h'+i).value, b=g('pvv-b'+i).value;
+    if(!f||!h||!b){ notify(`Elige día, hora y profesional de la ${i}ª visita`,'warn'); return; }
+    visitas.push({numero:i,fecha:f,hora:h,barbero:b});
+  }
+  const metodo=g('pvv-metodo').value, cuenta=metodo==='Efectivo'?null:(g('pvv-cuenta').value||null);
+  const btn=g('pvv-btn'); btn.disabled=true; btn.textContent='Guardando…';
+  try{
+    // 1. Reservas nuevas de la promo (normales en la agenda, con nota).
+    for(const v of visitas){
+      if(v.reservaId){ await sb.from('reservas').update({notas:`Promo ${p.nombre} · visita ${v.numero} de ${p.visitas}`}).eq('id',v.reservaId); continue; }
+      const {data,error}=await sb.from('reservas').insert({barberia_id:S.barberia.id,nombre_cliente:cli.nombre,whatsapp_cliente:cli.whatsapp,email_cliente:cli.email||null,
+        fecha:v.fecha,hora:v.hora,servicio:p.servicio,barbero_nombre:v.barbero,estado:'Confirmada',fuente:'Manual',
+        notas:`Promo ${p.nombre} · visita ${v.numero} de ${p.visitas}${v.numero>1?' · ya pagada':''}`}).select('id').single();
+      if(error) throw error;
+      v.reservaId=data.id;
+    }
+    // 2. La venta y sus visitas.
+    const {data:venta,error:e2}=await sb.from('promocion_ventas').insert({barberia_id:S.barberia.id,promocion_id:p.id,promo_nombre:p.nombre,precio:p.precio,visitas:p.visitas,
+      cliente_id:cli.id||null,cliente_nombre:cli.nombre,cliente_whatsapp:cli.whatsapp||null,metodo_pago:metodo,cuenta}).select('id').single();
+    if(e2) throw e2;
+    const {error:e3}=await sb.from('promocion_visitas').insert(visitas.map(v=>({barberia_id:S.barberia.id,venta_id:venta.id,numero:v.numero,reserva_id:v.reservaId})));
+    if(e3) throw e3;
+    await loadReservas(); await loadPromos(); closeM('m-promo-venta'); renderPromos();
+    notify(`Promoción vendida ✓ Cobra ${fmt(p.precio)} en la primera visita`);
+  }catch(e){ notify(e.message||'No se pudo guardar','err'); }
+  btn.disabled=false; btn.textContent='Guardar y agendar';
+}
+async function editarCuentaVenta(id){
+  const v=(S.promoVentas||[]).find(x=>x.id===id); if(!v) return;
+  const cs=cuentasPago();
+  const metodo=prompt('Medio de pago ('+METODOS_PAGO.join(', ')+'):',v.metodo_pago||''); if(metodo===null) return;
+  const cuenta=metodo.trim().toLowerCase()==='efectivo'?null:prompt('Cuenta donde llegó'+(cs.length?' ('+cs.join(', ')+')':'')+':',v.cuenta||'');
+  if(cuenta===null&&metodo.trim().toLowerCase()!=='efectivo') return;
+  const {error}=await sb.from('promocion_ventas').update({metodo_pago:metodo.trim()||null,cuenta:cuenta?cuenta.trim():null}).eq('id',id);
+  if(error){ notify(error.message,'err'); return; }
+  await loadPromos(); renderPromos(); notify('Pago actualizado ✓');
+}
+async function anularVentaPromo(id){
+  if(!confirm('¿Anular esta promoción? Se cancelan sus visitas agendadas que no se hayan cobrado.')) return;
+  const vis=(S.promoVisitas||[]).filter(x=>x.venta_id===id&&x.estado==='Agendada');
+  for(const x of vis){ if(x.reserva_id) await sb.from('reservas').update({estado:'Cancelada'}).eq('id',x.reserva_id).eq('procesado',false); }
+  await sb.from('promocion_visitas').update({estado:'Cancelada'}).eq('venta_id',id).eq('estado','Agendada');
+  const {error}=await sb.from('promocion_ventas').update({estado:'Anulada'}).eq('id',id);
+  if(error){ notify(error.message,'err'); return; }
+  await loadReservas(); await loadPromos(); renderPromos(); notify('Promoción anulada');
+}
+
 // ─── GIFT CARDS ONLINE (migration_gift_online.sql) ───
 const GIFT_PEND=['Pendiente pago','Por confirmar'];
 function giftLinkVenta(){ const n=S.barberia; return location.origin+'/regalar.html?'+(n?.slug?'b='+encodeURIComponent(n.slug):'id='+n.id); }
@@ -5961,7 +6252,8 @@ async function confirmarCobro(){
   // Mira el total del cobro y no solo los servicios: un cobro de puros
   // productos tiene el precio final de servicios en 0 y es perfectamente
   // legítimo.
-  if(rep.totalCobro<=0&&!confirm('El total a cobrar es $0. ¿Registrar el cobro igual?'))return;
+  const soloPromoPagada=COBRO_CTX.lineas.length>0&&COBRO_CTX.lineas.every(l=>l.promo&&!l.promo.pagar)&&!(COBRO_CTX.productos||[]).length;
+  if(rep.totalCobro<=0&&!soloPromoPagada&&!confirm('El total a cobrar es $0. ¿Registrar el cobro igual?'))return;
 
   const lineas=COBRO_CTX.lineas.map((l,i)=>({
     tipo: 'reserva',
@@ -6029,12 +6321,14 @@ async function confirmarCobro(){
     // Boletas electrónicas: mismo criterio, sin await. Si el proveedor falla,
     // quedan pendientes en el servidor y se reintentan solas.
     emitirBoletas({cobroId});
+    const resPromo=COBRO_CTX.lineas.filter(l=>l.promo).map(l=>l.reservaId);
+    if(resPromo.length){ const {error:ep}=await sb.rpc('promo_tras_cobro',{p_cobro_id:cobroId,p_reservas:resPromo}); if(ep) notify('Cobro listo, pero no se marcó la promoción: '+ep.message,'warn'); }
   }
 
   // loadCobroProductos también: si no, S.ventas queda sin la venta recién
   // hecha y el IVA de esta pantalla muestra menos de lo que entró. Y el
   // inventario, porque la RPC descontó stock.
-  await loadReservas();await loadVisitas();await loadClientes();await loadCobroProductos();await loadInventario();await loadGiftCards();
+  await loadReservas();await loadVisitas();await loadClientes();await loadCobroProductos();await loadInventario();await loadGiftCards();await loadPromos();
   renderReservas();renderDashboard();
   // Con UNA reserva el texto es el de siempre, sin paréntesis: decir
   // "(1 reserva)" es información vacía en el flujo que ya estaba en producción
