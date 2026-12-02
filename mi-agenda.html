@@ -21,7 +21,7 @@
 <script>
 // Si ya entró antes, el ícono y el nombre del negocio se ponen al tiro, antes
 // del login: así "Agregar a inicio" toma el logo del local desde el primer momento.
-try{var _n=JSON.parse(localStorage.getItem('ma_negocio')||'null');if(_n&&_n.b){document.getElementById('manifest-link').href='/api/manifest?app=agenda&b='+encodeURIComponent(_n.b);if(_n.logo)document.getElementById('apple-icon').href=_n.logo;}}catch(e){}
+try{var _n=JSON.parse(localStorage.getItem('ma_negocio')||'null');if(_n&&_n.b){document.getElementById('manifest-link').href='/api/manifest?app=agenda&b='+encodeURIComponent(_n.b);if(_n.logo){var _h=0,_l=String(_n.logo);for(var _i=0;_i<_l.length;_i++)_h=(_h*31+_l.charCodeAt(_i))|0;document.getElementById('apple-icon').href='/api/icono?b='+encodeURIComponent(_n.b)+'&s=180&v='+(_h>>>0).toString(16);}}}catch(e){}
 </script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -639,11 +639,12 @@ function cambiarTab(tab){
 
 // La app instalada lleva el nombre y el logo del negocio (manifest dinámico en
 // /api/manifest). Se recuerda en este teléfono para ponerlo antes del login.
+function iconoApp(b,logo,s){ let h=0; for(const c of String(logo||'')) h=(h*31+c.charCodeAt(0))|0; return '/api/icono?b='+encodeURIComponent(b)+'&s='+(s||180)+'&v='+(h>>>0).toString(16); }
 function marcarAppNegocio(barberiaId,neg){
   if(!barberiaId) return;
   const logo=neg&&/^https:\/\//i.test(neg.logo_url||'')?neg.logo_url:null;
   document.getElementById('manifest-link').href='/api/manifest?app=agenda&b='+encodeURIComponent(barberiaId);
-  if(logo){ document.getElementById('apple-icon').href=logo; const h=document.getElementById('h-logo'); h.src=logo; h.hidden=false; }
+  if(logo){ document.getElementById('apple-icon').href=iconoApp(barberiaId,logo,180); const h=document.getElementById('h-logo'); h.src=logo; h.hidden=false; }
   if(neg&&neg.nombre) document.getElementById('apple-title').content=neg.nombre;
   try{ localStorage.setItem('ma_negocio',JSON.stringify({b:barberiaId,logo,nombre:neg&&neg.nombre})); }catch(e){}
 }

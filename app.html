@@ -2738,7 +2738,7 @@ async function loadAll(){
   S.barberia = b;
   // App instalada con el nombre y el logo del negocio (manifest dinámico).
   try{ const ml=document.querySelector('link[rel="manifest"]'); if(ml&&b&&b.id) ml.href='/api/manifest?app=panel&b='+encodeURIComponent(b.id);
-    const ai=document.querySelector('link[rel="apple-touch-icon"]'); if(ai&&b&&/^https:\/\//.test(b.logo_url||'')) ai.href=b.logo_url;
+    const ai=document.querySelector('link[rel="apple-touch-icon"]'); if(ai&&b&&/^https:\/\//.test(b.logo_url||'')){ let h=0; for(const c of b.logo_url) h=(h*31+c.charCodeAt(0))|0; ai.href='/api/icono?b='+encodeURIComponent(b.id)+'&s=180&v='+(h>>>0).toString(16); }
     const at=document.querySelector('meta[name="apple-mobile-web-app-title"]'); if(at&&b&&b.nombre) at.content=b.nombre; }catch(e){}
   await loadSucursales();
   aplicarTemaPanel();

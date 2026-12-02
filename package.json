@@ -2,9 +2,12 @@
   "name": "reservia",
   "private": true,
   "description": "Reservia: sitio estático + funciones /api en Vercel. Las dependencias son solo para el robot del SII (api/_lib/boletas/sii.js).",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@sparticuz/chromium": "131.0.1",
-    "playwright-core": "1.49.1"
+    "playwright-core": "1.49.1",
+    "sharp": "0.33.5"
   }
 }

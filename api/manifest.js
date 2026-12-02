@@ -29,9 +29,13 @@ module.exports = async function handler(req, res) {
   const nombre = (negocio && negocio.nombre) ? String(negocio.nombre).slice(0, 40) : null;
   const fondo = negocio && HEX.test(negocio.color_fondo_marca || '') ? negocio.color_fondo_marca
               : (negocio && negocio.modo_tema === 'claro' ? '#ffffff' : '#08090d');
+  // Ícono armado: logo del negocio + insignia de Reservia (ver api/icono.js).
+  // v cambia con el logo, para que un logo nuevo no quede pegado en caché.
+  const v = logo ? require('crypto').createHash('sha1').update(logo).digest('hex').slice(0, 10) : '';
+  const icono = s => `/api/icono?b=${encodeURIComponent(q.b)}&s=${s}&v=${v}`;
   const iconos = logo
-    ? [{ src: logo, sizes: '192x192', type: 'image/png', purpose: 'any' },
-       { src: logo, sizes: '512x512', type: 'image/png', purpose: 'any' }]
+    ? [{ src: icono(192), sizes: '192x192', type: 'image/png', purpose: 'any' },
+       { src: icono(512), sizes: '512x512', type: 'image/png', purpose: 'any' }]
     : [{ src: app.icono + '-192.png', sizes: '192x192', type: 'image/png' },
        { src: app.icono + '-512.png', sizes: '512x512', type: 'image/png' }];
   res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
