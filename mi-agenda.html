@@ -255,6 +255,11 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
     <div id="tab-metricas" style="display:none"><div id="met-full"><div class="msg-full">Cargando...</div></div></div>
 
     <div id="tab-agenda">
+      <div id="push-mi" hidden style="display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:12px 14px;border-radius:12px;border:0.5px solid var(--borde);background:var(--tarjeta)">
+        <span aria-hidden="true" style="font-size:22px">🔔</span>
+        <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px" id="push-mi-t">Recibe tus reservas en el celular</div><div style="font-size:12px;color:var(--texto-suave);line-height:1.45" id="push-mi-s">Te avisamos al instante cuando te reservan, cancelan o cambian una hora.</div></div>
+        <button type="button" class="btn btn-primary" id="push-mi-btn" style="width:auto;flex:none;padding:10px 14px" onclick="pushMiActivar()">Activar</button>
+      </div>
       <button type="button" id="bol-aviso" hidden onclick="cambiarTab('comisiones')" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--alerta-borde);background:var(--alerta-fondo);color:var(--alerta-texto);font:inherit;font-weight:600;text-align:left;cursor:pointer"><span id="bol-aviso-txt"></span><span aria-hidden="true">›</span></button>
       <div id="metricas-cuadros"></div>
       <div class="card">
@@ -589,6 +594,7 @@ async function afterLogin(){
   document.getElementById('ag-fecha').value=hoyStr();
   setVistaAgenda(leerVistaAgenda(),true);
   cargarBoletasMi();
+  pushMiPintar();
   cargarContextoAgenda();
   cargarAgenda();
 }
@@ -2167,6 +2173,53 @@ function limpiarHash(){
 }
 
 init();
+
+// ─── Avisos push al celular del profesional ───
+// Se suscribe con el service worker de Mi Agenda y guarda el equipo asociado al
+// profesional (registrar_push_profesional). La base avisa con la edge function
+// push-reserva cuando le reservan, cancelan o cambian una hora.
+function pushMiSoportado(){ return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function pushMiIOS(){ return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); }
+function pushMiInstalada(){ return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }
+function pushMiB64(b64){ const pad='='.repeat((4-b64.length%4)%4), raw=atob((b64+pad).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...raw].map(c=>c.charCodeAt(0))); }
+async function pushMiReg(){ try{ return await navigator.serviceWorker.getRegistration('/mi-agenda.html'); }catch(e){ return null; } }
+async function pushMiPintar(){
+  const box=document.getElementById('push-mi'); if(!box) return;
+  const t=document.getElementById('push-mi-t'), s=document.getElementById('push-mi-s'), b=document.getElementById('push-mi-btn');
+  try{ if(localStorage.getItem('push_mi_oculto')==='1'){ box.hidden=true; return; } }catch(e){}
+  if(!pushMiSoportado()){
+    if(pushMiIOS()&&!pushMiInstalada()){ box.hidden=false; t.textContent='Recibe tus reservas en el iPhone'; s.innerHTML='En Safari toca Compartir → <strong>Agregar a inicio</strong>, abre Mi Agenda desde ese ícono y activa los avisos.'; b.hidden=true; }
+    else box.hidden=true;
+    return;
+  }
+  if(Notification.permission==='denied'){ box.hidden=false; t.textContent='Avisos bloqueados'; s.textContent='Permite las notificaciones para este sitio en la configuración del celular.'; b.hidden=true; return; }
+  const reg=await pushMiReg(); const sub=reg?await reg.pushManager.getSubscription():null;
+  if(sub&&Notification.permission==='granted'){ box.hidden=true; pushMiGuardar(sub).catch(()=>{}); return; }
+  box.hidden=false; b.hidden=false;
+}
+async function pushMiGuardar(sub){
+  const j=sub.toJSON();
+  const {error}=await sb.rpc('registrar_push_profesional',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
+  if(error) throw new Error(error.message);
+}
+async function pushMiActivar(){
+  const b=document.getElementById('push-mi-btn');
+  try{
+    b.disabled=true; b.textContent='Activando…';
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){ alert('Sin permiso no te podemos avisar. Puedes activarlo después en la configuración del celular.'); return; }
+    const reg=(await pushMiReg())||await navigator.serviceWorker.register('/mi-agenda-sw.js',{scope:'/mi-agenda.html'});
+    await navigator.serviceWorker.ready;
+    const {data:clave,error:e1}=await sb.rpc('push_clave_publica');
+    if(e1||!clave) throw new Error('No se pudo obtener la clave de avisos');
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushMiB64(clave)});
+    await pushMiGuardar(sub);
+    document.getElementById('push-mi').hidden=true;
+    alert('Listo 🔔 Te llegará un aviso cuando te reserven, cancelen o cambien una hora.');
+  }catch(e){ alert('No se pudieron activar los avisos: '+(e.message||e)); }
+  finally{ b.disabled=false; b.textContent='Activar'; pushMiPintar(); }
+}
 
 // PWA: registra el service worker acotado a esta página exacta (scope
 // "/mi-agenda.html") — nunca controla app.html/reservar.html/club.html/

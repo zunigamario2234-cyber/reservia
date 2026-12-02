@@ -1,37 +1,100 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
-// Se llama desde un trigger de la base al crearse una reserva. No confía en
-// nada del request: solo recibe el id, relee la reserva y la marca como
-// avisada (una sola vez), así que repetir la llamada no manda nada de nuevo.
+// Avisos push de reservas. La llaman triggers de la base:
+//   · evento ausente  → reserva NUEVA (al dueño y al profesional de la cita)
+//   · "abono"         → abono por confirmar (al dueño)
+//   · "cancelada"     → reserva cancelada (al dueño y al profesional)
+//   · "modificada"    → cambió día, hora, servicio o profesional (al
+//                       profesional nuevo y al anterior; al dueño si el cambio
+//                       no lo hizo él desde el panel)
+// No confía en nada del request: solo recibe el id y el evento, relee la
+// reserva y reclama el aviso una sola vez (push_enviado_at, push_cancelada_at,
+// reserva_cambios.push_at), así que repetir la llamada no manda nada de nuevo.
+//
+// Suscripciones: barbero_id null = equipo del dueño/recepción (panel);
+// barbero_id con valor = celular de ese profesional (Mi Agenda).
+
+const norm = (t: unknown) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+function cuando(fecha: unknown, hora: unknown) {
+  const f = String(fecha ?? ""), h = String(hora ?? "").slice(0, 5);
+  const d = new Date(f + "T12:00:00Z");
+  if (isNaN(d.getTime())) return `${f} ${h}`.trim();
+  return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1} ${h}`.trim();
+}
+
 Deno.serve(async (req) => {
   try {
     const { reserva_id, evento } = await req.json();
     if (!reserva_id || typeof reserva_id !== "string") return new Response("bad", { status: 400 });
 
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-
     const cols = "id,barberia_id,nombre_cliente,servicio,fecha,hora,fuente,barbero_nombre,estado,abono_estado,abono_monto,abono_comprobante";
+
+    // Cada mensaje: a quién (dueño y/o profesionales por nombre) y qué dice.
+    type Msg = { dueno: boolean; barberos: string[]; title: string; body: string; tag: string };
+    const msgs: Msg[] = [];
     let r: any = null;
+
     if (evento === "abono") {
-      // Aviso de "abono por confirmar": solo si de verdad quedó por confirmar.
       const { data } = await sb.from("reservas").select(cols).eq("id", reserva_id).maybeSingle();
       if (!data || data.abono_estado !== "Por confirmar") return new Response("nada que avisar", { status: 200 });
       r = data;
+      msgs.push({ dueno: true, barberos: [], title: "Abono por confirmar",
+        body: `${r.nombre_cliente || "Un cliente"} transfirió $${Number(r.abono_monto || 0).toLocaleString("es-CL")}${r.abono_comprobante ? " (con comprobante)" : ""}\n${cuando(r.fecha, r.hora)}${r.servicio ? " · " + r.servicio : ""}`,
+        tag: "abono-" + r.id });
+    } else if (evento === "cancelada") {
+      const { data } = await sb.from("reservas").update({ push_cancelada_at: new Date().toISOString() })
+        .eq("id", reserva_id).eq("estado", "Cancelada").is("push_cancelada_at", null).select(cols).maybeSingle();
+      if (!data) return new Response("ya avisada o no cancelada", { status: 200 });
+      r = data;
+      msgs.push({ dueno: true, barberos: r.barbero_nombre ? [r.barbero_nombre] : [], title: "Reserva cancelada",
+        body: `${r.nombre_cliente || "Un cliente"}${r.servicio ? " · " + r.servicio : ""}\n${cuando(r.fecha, r.hora)}${r.barbero_nombre ? " · " + r.barbero_nombre : ""}`,
+        tag: "cancelada-" + r.id });
+    } else if (evento === "modificada") {
+      const { data: pend } = await sb.from("reserva_cambios").select("id")
+        .eq("reserva_id", reserva_id).is("push_at", null).order("created_at", { ascending: false }).limit(1);
+      if (!pend?.length) return new Response("sin cambio pendiente", { status: 200 });
+      const { data: cambio } = await sb.from("reserva_cambios").update({ push_at: new Date().toISOString() })
+        .eq("id", pend[0].id).is("push_at", null).select("anterior,nuevo,origen").maybeSingle();
+      if (!cambio) return new Response("ya avisado", { status: 200 });
+      const { data } = await sb.from("reservas").select(cols).eq("id", reserva_id).maybeSingle();
+      if (!data) return new Response("inexistente", { status: 200 });
+      r = data;
+      const a: any = cambio.anterior || {}, n: any = cambio.nuevo || {};
+      const porProfesional = cambio.origen === "mi_agenda";
+      const cambioProfesional = norm(a.barbero) !== norm(n.barbero);
+      const detalle = `${cuando(a.fecha, a.hora)} → ${cuando(n.fecha, n.hora)}${n.servicio && n.servicio !== a.servicio ? " · " + n.servicio : ""}`;
+      if (!porProfesional && n.barbero) {
+        msgs.push({ dueno: false, barberos: [n.barbero], title: cambioProfesional ? "Te asignaron una cita" : "Cita modificada",
+          body: `${r.nombre_cliente || "Un cliente"}\n${cambioProfesional ? cuando(n.fecha, n.hora) + (n.servicio ? " · " + n.servicio : "") : detalle}`,
+          tag: "modificada-" + r.id });
+      }
+      if (!porProfesional && cambioProfesional && a.barbero) {
+        msgs.push({ dueno: false, barberos: [a.barbero], title: "Una cita ya no es tuya",
+          body: `${r.nombre_cliente || "Un cliente"} · ${cuando(a.fecha, a.hora)}\nAhora la atiende ${n.barbero || "otro profesional"}`,
+          tag: "modificada-ant-" + r.id });
+      }
+      if (cambio.origen === "club" || porProfesional) {
+        msgs.push({ dueno: true, barberos: [], title: cambio.origen === "club" ? "El cliente cambió su reserva" : "Cita modificada en Mi Agenda",
+          body: `${r.nombre_cliente || "Un cliente"}${n.barbero ? " · " + n.barbero : ""}\n${detalle}`, tag: "modificada-d-" + r.id });
+      }
     } else {
-      // Reserva con abono aún sin transferir: no se avisa (la hora solo está retenida).
+      // Reserva nueva. Con abono aún sin transferir no se avisa (la hora solo está retenida).
       const { data: previa } = await sb.from("reservas").select("estado,abono_estado").eq("id", reserva_id).maybeSingle();
       if (previa?.estado === "Pendiente de abono" && previa?.abono_estado === "Pendiente") {
         return new Response("espera abono", { status: 200 });
       }
-      // Reclama el aviso de forma atómica: solo una llamada lo consigue.
-      const { data } = await sb.from("reservas")
-        .update({ push_enviado_at: new Date().toISOString() })
-        .eq("id", reserva_id).is("push_enviado_at", null)
-        .select(cols).maybeSingle();
+      const { data } = await sb.from("reservas").update({ push_enviado_at: new Date().toISOString() })
+        .eq("id", reserva_id).is("push_enviado_at", null).select(cols).maybeSingle();
+      if (!data) return new Response("ya avisada o inexistente", { status: 200 });
       r = data;
+      msgs.push({ dueno: true, barberos: r.barbero_nombre ? [r.barbero_nombre] : [], title: "Nueva reserva",
+        body: `${r.nombre_cliente || "Un cliente"}${r.servicio ? " · " + r.servicio : ""}\n${cuando(r.fecha, r.hora)}${r.fuente ? " · " + r.fuente : ""}`,
+        tag: "reserva-" + r.id });
     }
-    if (!r) return new Response("ya avisada o inexistente", { status: 200 });
+    if (!msgs.length) return new Response("nada que avisar", { status: 200 });
 
     const { data: cfg } = await sb.from("push_config").select("clave,valor");
     const pub = cfg?.find((c) => c.clave === "vapid_public")?.valor;
@@ -40,35 +103,29 @@ Deno.serve(async (req) => {
     webpush.setVapidDetails("mailto:soporte@mireservia.cl", pub, priv);
 
     const { data: subs } = await sb.from("push_suscripciones")
-      .select("id,endpoint,p256dh,auth").eq("barberia_id", r.barberia_id);
+      .select("id,endpoint,p256dh,auth,barbero_id").eq("barberia_id", r.barberia_id);
     if (!subs?.length) return new Response("sin suscripciones", { status: 200 });
-
-    const hora = String(r.hora ?? "").slice(0, 5);
-    const payload = JSON.stringify({
-      title: evento === "abono" ? "Abono por confirmar" : "Nueva reserva",
-      body: evento === "abono"
-        ? `${r.nombre_cliente || "Un cliente"} transfirió $${Number(r.abono_monto || 0).toLocaleString("es-CL")}${r.abono_comprobante ? " (con comprobante)" : ""}\n${r.fecha ?? ""} ${hora}${r.servicio ? " · " + r.servicio : ""}`
-        : `${r.nombre_cliente || "Un cliente"}${r.servicio ? " · " + r.servicio : ""}\n${r.fecha ?? ""} ${hora}${r.fuente ? " · " + r.fuente : ""}`,
-      url: "/app.html",
-      tag: (evento === "abono" ? "abono-" : "reserva-") + r.id,
-    });
+    const { data: barberos } = await sb.from("barberos").select("id,nombre,activo").eq("barberia_id", r.barberia_id);
+    const idsDe = (nombres: string[]) => new Set((barberos || []).filter((b: any) => b.activo !== false && nombres.some((n) => norm(n) === norm(b.nombre))).map((b: any) => b.id));
 
     let enviados = 0;
-    await Promise.all(subs.map(async (s) => {
-      try {
-        await webpush.sendNotification(
-          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          payload, { TTL: 3600, urgency: "high" });
-        enviados++;
-      } catch (e: any) {
-        // 404/410: el equipo ya no existe o revocó el permiso -> se limpia.
-        if (e?.statusCode === 404 || e?.statusCode === 410) {
-          await sb.from("push_suscripciones").delete().eq("id", s.id);
-        } else {
-          console.error("push fallo", e?.statusCode, e?.body);
+    const borrar = new Set<string>();
+    for (const m of msgs) {
+      const ids = idsDe(m.barberos);
+      const destino = subs.filter((s: any) => (m.dueno && !s.barbero_id) || (s.barbero_id && ids.has(s.barbero_id)));
+      await Promise.all(destino.map(async (s: any) => {
+        const payload = JSON.stringify({ title: m.title, body: m.body, tag: m.tag, url: s.barbero_id ? "/mi-agenda.html" : "/app.html" });
+        try {
+          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600, urgency: "high" });
+          enviados++;
+        } catch (e: any) {
+          // 404/410: el equipo ya no existe o revocó el permiso -> se limpia.
+          if (e?.statusCode === 404 || e?.statusCode === 410) borrar.add(s.id);
+          else console.error("push fallo", e?.statusCode, e?.body);
         }
-      }
-    }));
+      }));
+    }
+    if (borrar.size) await sb.from("push_suscripciones").delete().in("id", [...borrar]);
     return new Response(JSON.stringify({ enviados }), { status: 200 });
   } catch (e) {
     console.error(e);

@@ -21,3 +21,31 @@ self.addEventListener('fetch', () => {
   // navegador maneja cada request exactamente como si no hubiera service
   // worker (siempre red, nunca caché).
 });
+
+// ── Avisos push (reserva nueva, cancelada o modificada) ──────────────────
+// Los manda la edge function push-reserva al celular del profesional que
+// activó los avisos en Mi Agenda. Si Mi Agenda está abierta y a la vista,
+// igual se muestra: el profesional puede estar en otra pestaña del día.
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) {}
+  event.waitUntil(self.registration.showNotification(d.title || 'Mi Agenda', {
+    body: d.body || '',
+    icon: '/mi-agenda-icon-192.png',
+    badge: '/mi-agenda-icon-192.png',
+    tag: d.tag || 'mi-agenda',
+    renotify: true,
+    data: { url: d.url || '/mi-agenda.html' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/mi-agenda.html';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) { if (c.url.indexOf('/mi-agenda.html') !== -1 && 'focus' in c) return c.focus(); }
+      return self.clients.openWindow(url);
+    })
+  );
+});
