@@ -3,60 +3,70 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Reservia — Login</title>
+<title>Ingresar · Reservia</title>
+<meta name="theme-color" content="#13221C">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
 <style>
+@font-face{font-family:'Hanken Grotesk';src:url('fuentes/HankenGrotesk-latin.woff2') format('woff2');font-weight:400 800;font-display:swap}
+@font-face{font-family:'Bricolage Grotesque';src:url('fuentes/BricolageGrotesque-latin.woff2') format('woff2');font-weight:500 800;font-display:swap}
+:root{--noche:#13221C;--verde:#1F4A3A;--menta:#D5EEE1;--hoja:#FAFAF8;--tinta:#13221C;--suave:#55665D;--linea:#D5DFD8;
+  --texto:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;--display:'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,sans-serif;background:#08090d;color:#e8e8f0;min-height:100vh;display:flex;align-items:center;justify-content:center}
-.wrap{width:100%;max-width:420px;padding:24px}
-.logo{text-align:center;margin-bottom:36px}
-.logo svg{margin-bottom:12px}
-.logo h1{font-size:26px;font-weight:800;letter-spacing:-1px;background:linear-gradient(135deg,#7c6af7,#5b8def,#38c9b0);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.logo p{font-size:13px;color:#555;margin-top:4px}
-.card{background:#0f1020;border:0.5px solid #252545;border-radius:16px;padding:28px}
-.tabs{display:flex;border-bottom:0.5px solid #1e2030;margin-bottom:22px}
-.tab{flex:1;padding:10px;text-align:center;font-size:13px;color:#555;cursor:pointer;border-bottom:2px solid transparent;transition:all 0.15s}
-.tab.active{color:#7c6af7;border-bottom-color:#7c6af7}
-.fg{margin-bottom:12px}
-label{font-size:11px;color:#555;display:block;margin-bottom:4px}
-input{background:#0d0e1a;border:0.5px solid #1e2030;border-radius:8px;color:#e8e8f0;padding:10px 14px;font-size:14px;width:100%;font-family:inherit;transition:all 0.15s}
-input:focus{outline:none;border-color:#7c6af7;box-shadow:0 0 0 3px rgba(124,106,247,0.15)}
-.btn{width:100%;padding:11px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all 0.15s;margin-top:4px}
-.btn-p{background:linear-gradient(135deg,#7c6af7,#5b8def);color:#fff}
-.btn-p:hover{filter:brightness(1.1)}
-.btn-p:disabled{opacity:0.5;cursor:not-allowed}
-.btn-g{background:transparent;color:#777;border:0.5px solid #1e2030;margin-top:8px}
-.btn-g:hover{color:#e8e8f0}
-.alert{padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:12px}
-.alert-err{background:#1f0000;border:0.5px solid #e05050;color:#e05050}
-.alert-ok{background:#001a0d;border:0.5px solid #00e096;color:#00e096}
+body{font-family:var(--texto);background:var(--noche);color:var(--tinta);min-height:100vh;display:flex;align-items:center;justify-content:center;padding-block:24px}
+.wrap{width:100%;max-width:440px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.logo{text-align:center;margin-bottom:28px;color:#EEF3EE}
+.logo a{display:inline-flex;flex-direction:column;align-items:center;gap:12px;text-decoration:none;color:inherit}
+.logo h1{font-family:var(--display);font-size:30px;font-weight:700;letter-spacing:-.02em;color:#EEF3EE}
+.logo p{font-size:14px;color:#A9BCB1;margin-top:6px}
+.card{background:var(--hoja);border-radius:20px;padding:26px 24px;box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
+.tabs{display:flex;background:#ECF1ED;border-radius:12px;padding:4px;margin-bottom:22px}
+.tab{flex:1;padding:10px;text-align:center;font-size:14px;font-weight:600;color:var(--suave);cursor:pointer;border-radius:9px;transition:background .15s,color .15s}
+.tab.active{background:#fff;color:var(--tinta);box-shadow:0 1px 3px rgba(19,34,28,.12)}
+.fg{margin-bottom:14px}
+label{font-size:13px;font-weight:600;color:var(--suave);display:block;margin-bottom:6px}
+input,select{background:#fff;border:1.5px solid var(--linea);border-radius:12px;color:var(--tinta);padding:12px 14px;font-size:16px;width:100%;font-family:inherit;transition:border-color .15s,box-shadow .15s}
+input::placeholder{color:#97A69D}
+input:focus,select:focus{outline:none;border-color:var(--verde);box-shadow:0 0 0 3px rgba(31,74,58,.15)}
+.btn{width:100%;padding:14px;border-radius:999px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;border:none;transition:background .15s,color .15s;margin-top:6px}
+.btn-p{background:var(--verde);color:#fff}
+.btn-p:hover{background:#163A2D}
+.btn-p:disabled{opacity:.55;cursor:not-allowed}
+.btn-g{background:transparent;color:var(--suave);margin-top:8px;font-weight:600}
+.btn-g:hover{color:var(--tinta);text-decoration:underline}
+.alert{padding:11px 14px;border-radius:12px;font-size:14px;margin-bottom:14px;line-height:1.45}
+.alert-err{background:#FBEAE6;color:#8A2E1C}
+.alert-ok{background:var(--menta);color:var(--verde)}
 .step{display:none}.step.active{display:block}
-.dot{width:8px;height:8px;border-radius:50%;background:#252545;display:inline-block}
-.dot.on{background:#7c6af7}
+.dot{width:22px;height:5px;border-radius:3px;background:var(--linea);display:inline-block}
+.dot.on{background:var(--verde)}
 .dots{display:flex;gap:6px;margin-bottom:20px;align-items:center}
+.dots span{font-size:13px!important;color:var(--suave)!important;margin-left:6px!important}
 .plan-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-.plan{border:0.5px solid #1e2030;border-radius:10px;padding:14px;cursor:pointer;transition:all 0.15s}
-.plan:hover,.plan.sel{border-color:#7c6af7;background:#13142a}
-.plan-name{font-size:13px;font-weight:600;color:#e8e8f0;margin-bottom:4px}
-.plan-price{font-size:20px;font-weight:700;color:#7c6af7}
-.plan-price span{font-size:11px;color:#555}
-.plan-feat{font-size:11px;color:#555;margin-top:6px;line-height:1.5}
+.plan{border:1.5px solid var(--linea);border-radius:14px;padding:14px;cursor:pointer;background:#fff;transition:border-color .15s,background .15s}
+.plan:hover{border-color:#9FB8AA}
+.plan.sel{border-color:var(--verde);background:var(--menta)}
+.plan-name{font-size:14px;font-weight:700;color:var(--tinta);margin-bottom:4px}
+.plan-price{font-family:var(--display);font-size:20px;font-weight:700;color:var(--tinta)}
+.plan-price span{font-family:var(--texto);font-size:12px;font-weight:500;color:var(--suave)}
+.plan-feat{font-size:12px;color:var(--suave);margin-top:6px;line-height:1.45}
+.nota{font-size:12.5px;color:var(--suave);margin:-4px 0 14px;line-height:1.5}
+@media(max-width:380px){.plan-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="logo">
-    <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
-      <rect width="56" height="56" rx="16" fill="url(#lg)"/>
-      <rect x="12" y="17" width="32" height="26" rx="3" fill="none" stroke="white" stroke-width="2.2"/>
-      <path d="M20 13v8M36 13v8" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
-      <path d="M12 27h32" stroke="white" stroke-width="2.2"/>
-      <path d="M20 36l3.5 3.5L36 30" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      <defs><linearGradient id="lg" x1="0" y1="0" x2="56" y2="56"><stop stop-color="#7c6af7"/><stop offset="0.5" stop-color="#5b8def"/><stop offset="1" stop-color="#38c9b0"/></linearGradient></defs>
-    </svg>
-    <h1>Reservia</h1>
-    <p>Gestión inteligente para tu negocio</p>
+    <a href="/" aria-label="Reservia, volver al inicio">
+      <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+        <rect width="56" height="56" rx="16" fill="#D5EEE1"/>
+        <rect x="12" y="17" width="32" height="26" rx="3" stroke="#13221C" stroke-width="2.4"/>
+        <path d="M20 13v8M36 13v8M12 27h32" stroke="#13221C" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M20 36l3.5 3.5L36 30" stroke="#13221C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <h1>Reservia</h1>
+    </a>
+    <p>Agenda, cobros y equipo en un solo lugar</p>
   </div>
 
   <div class="card">
@@ -118,7 +128,7 @@ input:focus{outline:none;border-color:#7c6af7;box-shadow:0 0 0 3px rgba(124,106,
             <div class="plan-feat">Agenda, reservas, cobro y caja</div>
           </div>
           <div class="plan" onclick="selPlan(this,'Pro')">
-            <div class="plan-name">Pro ⭐</div>
+            <div class="plan-name">Pro</div>
             <div class="plan-price">$149.990<span>/mes</span></div>
             <div class="plan-feat">Equipo con Mi Agenda, boletas, sueldos y Club</div>
           </div>
@@ -128,7 +138,7 @@ input:focus{outline:none;border-color:#7c6af7;box-shadow:0 0 0 3px rgba(124,106,
             <div class="plan-feat">Todo el Pro con la marca de tu negocio</div>
           </div>
         </div>
-        <div style="font-size:11px;color:#777;margin:-4px 0 12px;line-height:1.5">Los planes se activan por transferencia: te escribimos con los datos. Mientras tanto puedes usar Reservia.</div>
+        <div class="nota">Los planes se activan por transferencia: te escribimos con los datos. Mientras tanto puedes usar Reservia.</div>
         <input type="hidden" id="r-plan" value="free">
         <button class="btn btn-p" id="btn-reg" onclick="doReg()">Crear negocio</button>
         <button class="btn btn-g" onclick="goS(2)">← Volver</button>
@@ -144,7 +154,7 @@ input:focus{outline:none;border-color:#7c6af7;box-shadow:0 0 0 3px rgba(124,106,
 // nada. Se corta acá y se avisa.
 if (typeof SUPABASE_URL === 'undefined') {
   console.error('supabase-config.js no cargó: SUPABASE_URL y SUPABASE_KEY no están definidas. Revisa que el archivo se esté sirviendo (200) junto a esta página.');
-  document.body.innerHTML = '<div style="font-family:system-ui,-apple-system,sans-serif;color:#e8e6e0;background:#08090d;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px;text-align:center;line-height:1.6">No pudimos cargar la página. Intenta de nuevo en unos minutos.</div>';
+  document.body.innerHTML = '<div style="font-family:system-ui,-apple-system,sans-serif;color:#EEF3EE;background:#13221C;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px;text-align:center;line-height:1.6">No pudimos cargar la página. Intenta de nuevo en unos minutos.</div>';
   throw new Error('supabase-config.js no cargó');
 }
 
