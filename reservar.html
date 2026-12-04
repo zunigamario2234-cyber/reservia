@@ -1056,13 +1056,17 @@ function renderResumen(){
 async function mostrarNotaAbono(){
   try{
     const srv=SEL.servicio?.nombre;
-    const {data:monto}=await sb.rpc('abono_monto_para',{p_barberia_id:BARBERIA_ID,p_servicio:srv});
+    // El abono depende del cliente: quien tiene una inasistencia sin haber
+    // vuelto a atenderse abona aunque el negocio no pida abono a todos.
+    const {data:ab}=await sb.rpc('abono_para_reserva',{p_barberia:BARBERIA_ID,p_servicio:srv,
+      p_whatsapp:document.getElementById('cl-wsp').value.trim(),p_email:document.getElementById('cl-email').value.trim()});
+    const monto=ab&&Number(ab.monto);
     const el=document.getElementById('resumen-abono');
     if(!el||SEL.servicio?.nombre!==srv||!(monto>0))return;
-    const {data:info}=await sb.rpc('abono_info_publico',{p_barberia_id:BARBERIA_ID});
-    const min=info&&info.retencion_min;
+    const min=ab.retencion_min;
     const t=min?(min>=60?(min/60).toString().replace('.',',')+(min===60?' hora':' horas'):min+' min'):'';
     el.innerHTML='<span class="resumen-label">Abono</span><span class="resumen-val" style="color:var(--acento)">$'+Number(monto).toLocaleString('es-CL')+'</span>'
+      +(ab.motivo==='falta'?'<div style="flex-basis:100%;font-size:12px;color:var(--texto-suave);margin-top:6px;line-height:1.5">Tu reserva anterior quedó marcada como inasistencia, así que esta vez la hora se confirma con un abono del '+String(ab.pct||50).replace('.',',')+'% del servicio.</div>':'')
       +'<div style="flex-basis:100%;font-size:12px;color:var(--texto-suave);margin-top:6px;line-height:1.5">Al confirmar verás los datos para transferir'+(t?' y tendrás '+t+' para hacerlo':'')+'. Se descuenta del valor del servicio.</div>';
     el.style.display='';el.style.flexWrap='wrap';
   }catch(e){}

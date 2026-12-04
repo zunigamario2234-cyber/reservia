@@ -66,6 +66,7 @@ input[type=file]:focus-visible + label.sube{outline:2px solid var(--acento);outl
       <div class="sub" id="p-detalle"></div>
       <div class="monto" id="p-monto"></div>
       <div class="sub">Se descuenta del valor del servicio cuando te atiendan.</div>
+      <div class="nota" id="p-motivo" hidden></div>
       <div class="reloj" id="reloj"><span>⏱ Tu hora está reservada por</span><b id="reloj-t">--:--</b></div>
     </div>
     <div class="card">
@@ -180,6 +181,9 @@ function pintar(){
     ? filas.map(f => '<div class="dato"><span>' + f[0] + '</span><span>' + esc(f[1]) + (f[0] === 'N° de cuenta' ? '<button class="copiar" onclick="copiar(this)" data-v="' + esc(f[1]) + '">Copiar</button>' : '') + '</span></div>').join('')
     : '<div class="sub">El negocio aún no cargó sus datos de transferencia. Escríbele para coordinar.</div>';
   $('p-instr').textContent = D.instrucciones || '';
+  // Abono pedido porque la reserva anterior quedó sin asistir.
+  $('p-motivo').hidden = D.motivo !== 'falta';
+  $('p-motivo').textContent = D.motivo === 'falta' ? 'Tu reserva anterior quedó marcada como inasistencia, por eso esta vez la hora se confirma con abono. Cuando vuelvas a atenderte, tus próximas reservas son como siempre.' : '';
   $('p-sube-sub').textContent = D.exige_comprobante
     ? 'Sube el comprobante de tu transferencia para avisar al negocio.'
     : 'Puedes adjuntar el comprobante (recomendado) y avisar al negocio.';

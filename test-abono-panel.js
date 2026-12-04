@@ -70,6 +70,15 @@ async function sesion(rol,signupFalla){
  const u=upserts[0]; ok('guarda config',u&&u.tipo==='monto'&&u.valor===5000&&u.retencion_min===120&&u.numero_cuenta==='12345678',u);
  await p.fill('#ab-valor','0'); await p.evaluate(()=>guardarAbonoConfig()); await p.waitForTimeout(200);
  ok('rechaza abono en cero',upserts.length===1);
+ // Abono solo para quien no asistió (general apagado)
+ await p.fill('#ab-valor','5000'); await p.uncheck('#ab-activo'); await p.waitForTimeout(100);
+ const fv=await p.evaluate(()=>({faltas:document.getElementById('ab-faltas').checked,pct:document.getElementById('ab-faltas-pct').value,gen:document.getElementById('ab-general').style.display,det:document.getElementById('ab-detalle').style.display}));
+ ok('inasistencia viene activo al 50% y deja ver los datos del banco con el general apagado',fv.faltas&&fv.pct==='50'&&fv.gen==='none'&&fv.det==='',fv);
+ await p.fill('#ab-faltas-pct','60'); await p.evaluate(()=>guardarAbonoConfig()); await p.waitForTimeout(300);
+ const u2=upserts[upserts.length-1]; ok('guarda abono por inasistencia',upserts.length===2&&u2.activo===false&&u2.faltas_activo===true&&u2.faltas_pct===60,u2);
+ await p.locator('#cfg-abono .card').screenshot({path:'/tmp/claude-0/-home-claude/4d67f6db-2749-5f27-9259-d200e700f3a0/scratchpad/falta-ajustes.png'});
+ await p.uncheck('#ab-faltas'); await p.waitForTimeout(100);
+ ok('con los dos apagados se esconden los datos del banco',await p.evaluate(()=>document.getElementById('ab-detalle').style.display==='none'));
  // Reservas: lista de abonos por confirmar
  await p.evaluate(()=>nav('reservas')); await p.waitForTimeout(400);
  const box=await p.evaluate(()=>{const e=document.getElementById('abonos-pendientes');return{vis:e.style.display!=='none',txt:e.innerText}});

@@ -281,6 +281,7 @@ input[readonly]{background:#111;color:#666;cursor:default}
 .bar-h{height:5px;background:var(--bg3);border-radius:3px;margin:5px 0}
 .bar-fill{height:100%;background:linear-gradient(90deg,var(--p1),var(--p2));border-radius:3px;transition:width 0.3s}
 /* ═══ Equipo (profesionales) ═══ */
+.ab-faltas{border-top:0.5px solid var(--border);border-bottom:0.5px solid var(--border);padding:14px 0;margin:4px 0 14px}
 .eq-top{display:flex;justify-content:flex-end;margin-bottom:14px}
 .eq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:20px}
 .eq-card{position:relative;display:flex;flex-direction:column;gap:16px;padding:20px;--eq-ok:var(--p1);--eq-warn:#e0a03a;--eq-bad:#e5555a;--eq-track:color-mix(in srgb,var(--text3) 28%,transparent)}
@@ -1549,12 +1550,21 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:14px">
         <input type="checkbox" id="ab-activo" onchange="abonoToggle()" style="width:auto"> Pedir abono al reservar
       </label>
-      <div id="ab-detalle" style="display:none">
+      <div id="ab-general" style="display:none">
         <div class="fr">
           <div class="fg"><label>Abono general</label><select id="ab-tipo" onchange="abonoEjemplo()"><option value="porcentaje">Porcentaje del precio</option><option value="monto">Monto fijo ($)</option></select></div>
           <div class="fg"><label id="ab-valor-lbl">Valor</label><input id="ab-valor" type="number" min="0" oninput="abonoEjemplo()"></div>
         </div>
         <div id="ab-ejemplo" style="font-size:12px;color:var(--p1);margin:-4px 0 14px"></div>
+      </div>
+      <div class="ab-faltas">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer">
+          <input type="checkbox" id="ab-faltas" onchange="abonoToggle()" style="width:auto"> Pedir abono a quien no asistió
+        </label>
+        <p style="font-size:12px;color:var(--text2);line-height:1.55;margin:6px 0 0 26px">Si un cliente tiene una reserva marcada "No asistió", la próxima vez que reserve por la web o el Club tendrá que abonar para confirmar. Se reconoce por su WhatsApp o correo. Cuando vuelve a atenderse, sus reservas vuelven a ser como siempre. Funciona aunque no pidas abono a todos.</p>
+        <div id="ab-faltas-det" class="fg" style="max-width:220px;margin:10px 0 0 26px"><label>Porcentaje del servicio (%)</label><input id="ab-faltas-pct" type="number" min="1" max="100" step="5"></div>
+      </div>
+      <div id="ab-detalle" style="display:none">
         <div class="fg" style="max-width:320px"><label>Tiempo que se retiene la hora</label><select id="ab-ret"></select>
           <div style="font-size:10px;color:var(--text3);margin-top:4px">Pasado este tiempo sin abono, la hora vuelve a quedar disponible. Si el cliente sube el comprobante, se mantiene al menos 30 minutos más mientras lo revisas.</div></div>
         <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin:10px 0"><input type="checkbox" id="ab-exige" style="width:auto"> Exigir foto del comprobante (si no, basta con que avisen que transfirieron)</label>
@@ -10164,8 +10174,9 @@ async function cargarAbonoConfig(){
 }
 function pintarAbonoConfig(){
   const g=id=>document.getElementById(id); if(!g('ab-activo')) return;
-  const c={activo:false,tipo:'porcentaje',valor:30,retencion_min:30,exige_comprobante:false,...(ABONO_CFG||{})};
+  const c={activo:false,tipo:'porcentaje',valor:30,retencion_min:30,exige_comprobante:false,faltas_activo:true,faltas_pct:50,...(ABONO_CFG||{})};
   g('ab-activo').checked=!!c.activo; g('ab-tipo').value=c.tipo; g('ab-valor').value=c.valor;
+  g('ab-faltas').checked=c.faltas_activo!==false; g('ab-faltas-pct').value=c.faltas_pct??50;
   const opts=[...new Set([...ABONO_RETENCIONES,c.retencion_min])].sort((a,b)=>a-b);
   g('ab-ret').innerHTML=opts.map(m=>`<option value="${m}">${abonoTextoRetencion(m)}</option>`).join('');
   g('ab-ret').value=String(c.retencion_min);
@@ -10175,8 +10186,11 @@ function pintarAbonoConfig(){
   abonoToggle();
 }
 function abonoToggle(){
-  const on=document.getElementById('ab-activo').checked;
-  document.getElementById('ab-detalle').style.display=on?'':'none';
+  const on=document.getElementById('ab-activo').checked, faltas=document.getElementById('ab-faltas').checked;
+  document.getElementById('ab-general').style.display=on?'':'none';
+  document.getElementById('ab-faltas-det').style.display=faltas?'':'none';
+  // Los datos para transferir sirven para los dos casos.
+  document.getElementById('ab-detalle').style.display=(on||faltas)?'':'none';
   if(on) abonoEjemplo();
 }
 function abonoEjemplo(){
@@ -10192,7 +10206,8 @@ async function guardarAbonoConfig(){
   const o={barberia_id:S.barberia.id,activo,tipo,valor,retencion_min:parseInt(g('ab-ret').value)||30,
     exige_comprobante:g('ab-exige').checked,club_exento:false,
     banco:t('ab-banco'),tipo_cuenta:g('ab-tcuenta').value||null,numero_cuenta:t('ab-ncuenta'),
-    titular:t('ab-titular'),rut:t('ab-rut'),instrucciones:t('ab-instr'),updated_at:new Date().toISOString()};
+    titular:t('ab-titular'),rut:t('ab-rut'),instrucciones:t('ab-instr'),updated_at:new Date().toISOString(),
+    faltas_activo:g('ab-faltas').checked,faltas_pct:Math.min(100,Math.max(1,parseFloat(g('ab-faltas-pct').value)||50))};
   if(activo){
     if(valor<=0){ notify('El abono tiene que ser mayor que cero','warn'); return; }
     if(tipo==='porcentaje'&&valor>100){ notify('El porcentaje no puede pasar de 100','warn'); return; }
@@ -10200,7 +10215,9 @@ async function guardarAbonoConfig(){
   }
   const {error}=await sb.from('abono_config').upsert(o,{onConflict:'barberia_id'});
   if(error){ notify(error.message,'err'); return; }
-  ABONO_CFG={...(ABONO_CFG||{}),...o}; notify(activo?'Abono activado ✓':'Abono guardado (desactivado) ✓');
+  ABONO_CFG={...(ABONO_CFG||{}),...o};
+  if(!activo&&o.faltas_activo&&(!o.banco||!o.numero_cuenta||!o.titular)){ notify('Guardado. El abono por inasistencia empieza a funcionar cuando completes banco, número de cuenta y titular','warn'); return; }
+  notify(activo?'Abono activado ✓':o.faltas_activo?'Guardado: se pedirá abono solo a quien no asistió ✓':'Abono guardado (desactivado) ✓');
 }
 function svAbonoCambio(){
   const tipo=document.getElementById('sv-abono-tipo').value;
@@ -10216,7 +10233,9 @@ function abonoBadge(r){
   const m=r.abono_monto?' '+fmt(r.abono_monto):'';
   const mapa={'Pendiente':['b-orange','Abono pendiente'+m],'Por confirmar':['b-gold','Abono por confirmar'+m],
     'Confirmado':['b-green','Abono pagado'+m],'Vencido':['b-red','Abono vencido'],'Rechazado':['b-red','Abono rechazado']};
-  const x=mapa[r.abono_estado]; return x?` <span class="badge ${x[0]}" style="margin-left:4px">${escHtml(x[1])}</span>`:'';
+  const x=mapa[r.abono_estado]; if(!x) return '';
+  const motivo=r.abono_motivo==='falta'?' · por inasistencia anterior':'';
+  return ` <span class="badge ${x[0]}" style="margin-left:4px" title="${motivo?'Se pidió abono porque su reserva anterior quedó como No asistió':''}">${escHtml(x[1]+motivo)}</span>`;
 }
 function abonoItems(){
   const hace3d=Date.now()-3*864e5;
