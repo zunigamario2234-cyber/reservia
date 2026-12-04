@@ -1,0 +1,21 @@
+/* Identidad Reservia para las páginas públicas y Mi Agenda: letras propias
+   (Hanken Grotesk para el texto, Familjen Grotesk para títulos y precios),
+   esquinas más generosas y botón principal sólido. Los colores siguen siendo
+   los del tema de cada negocio. */
+@font-face{font-family:'Hanken Grotesk';src:url('/fuentes/HankenGrotesk-latin.woff2') format('woff2');font-weight:400 800;font-display:swap}
+@font-face{font-family:'Familjen Grotesk';src:url('/fuentes/FamiljenGrotesk-500.woff2') format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Familjen Grotesk';src:url('/fuentes/FamiljenGrotesk-600.woff2') format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'Familjen Grotesk';src:url('/fuentes/FamiljenGrotesk-700.woff2') format('woff2');font-weight:700;font-display:swap}
+body{font-family:'Hanken Grotesk',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+input,select,textarea,button{font-family:inherit}
+h1,h2,.card-title,#h-nombre,.servicio-precio,.modal-title,.hero-nombre{font-family:'Familjen Grotesk','Hanken Grotesk',system-ui,sans-serif;letter-spacing:-.01em}
+.card{border-radius:18px}
+.card-title{font-size:15px}
+.servicio-card{border-radius:14px}
+.servicio-nombre{font-size:14px}
+.servicio-precio{font-variant-numeric:tabular-nums}
+.btn{border-radius:12px}
+.btn-primary{background:var(--acento)}
+.btn-primary:hover:not(:disabled){background:var(--acento-hover,var(--acento))}
+.horario-btn{border-radius:10px;font-variant-numeric:tabular-nums}
+input,textarea,select{border-radius:11px}
