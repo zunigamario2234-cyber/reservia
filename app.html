@@ -280,6 +280,94 @@ input[readonly]{background:#111;color:#666;cursor:default}
 .empty{text-align:center;padding:40px 20px;color:#333;font-size:13px}
 .bar-h{height:5px;background:var(--bg3);border-radius:3px;margin:5px 0}
 .bar-fill{height:100%;background:linear-gradient(90deg,var(--p1),var(--p2));border-radius:3px;transition:width 0.3s}
+/* ═══ Equipo (profesionales) ═══ */
+.eq-top{display:flex;justify-content:flex-end;margin-bottom:14px}
+.eq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:20px}
+.eq-card{position:relative;display:flex;flex-direction:column;gap:16px;padding:20px;--eq-ok:var(--p1);--eq-warn:#e0a03a;--eq-bad:#e5555a;--eq-track:color-mix(in srgb,var(--text3) 28%,transparent)}
+.eq-card.eq-baja{opacity:.55}
+.eq-cab{display:flex;align-items:center;gap:12px}
+.eq-av{width:46px;height:46px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.eq-av-ini{display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--p1) 16%,transparent);color:var(--p1);font-weight:650;font-size:15px;letter-spacing:.02em}
+.eq-nom{flex:1;min-width:0}
+.eq-nombre{font-weight:650;font-size:15px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}
+.eq-sub{font-size:12px;color:var(--text3);margin-top:2px}
+.eq-baja-t{color:var(--eq-bad);font-weight:600}
+.eq-menu{position:relative}
+.eq-menu summary{list-style:none;cursor:pointer;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text3);fill:currentColor}
+.eq-menu summary::-webkit-details-marker{display:none}
+.eq-menu summary:hover,.eq-menu[open] summary{background:var(--bg4);color:var(--text)}
+.eq-menu summary:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+.eq-menu-l{position:absolute;right:0;top:40px;z-index:30;min-width:220px;background:var(--bg2);border:0.5px solid var(--border2);border-radius:12px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.28);display:flex;flex-direction:column}
+.eq-menu-l>button,.eq-menu-l>a,.eq-menu-l>label{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;font-size:13px;color:var(--text);cursor:pointer}
+.eq-menu-l>*:hover{background:var(--bg4)}
+.eq-menu-l>*:focus-visible{outline:2px solid var(--p1)}
+.eq-menu-l input{width:auto;margin:0;accent-color:var(--p1)}
+.eq-menu-l .eq-peligro{color:var(--eq-bad);border-top:0.5px solid var(--border);border-radius:0 0 8px 8px;margin-top:4px}
+.eq-hero{display:flex;align-items:center;gap:18px}
+.eq-ring{position:relative;width:84px;height:84px;flex-shrink:0}
+.eq-ring svg{width:100%;height:100%;display:block}
+.eq-ring circle{fill:none;stroke-width:6}
+.eq-ring-t{stroke:var(--eq-track)}
+.eq-ring-v{stroke-linecap:round;transition:stroke-dasharray .6s ease}
+.eq-ok .eq-ring-v{stroke:var(--eq-ok)}.eq-warn .eq-ring-v{stroke:var(--eq-warn)}.eq-bad .eq-ring-v{stroke:var(--eq-bad)}
+.eq-ring-n{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.eq-ring-n b{font-size:22px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.eq-ring-n span{font-size:10.5px;color:var(--text3)}
+.eq-plata{display:flex;flex-direction:column;gap:3px;min-width:0}
+.eq-et{font-size:11.5px;color:var(--text3)}
+.eq-ventas{font-size:24px;font-weight:700;color:var(--text);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.eq-delta{font-size:11.5px;color:var(--text3)}
+.eq-delta.sube{color:#1fae78}.eq-delta.baja{color:var(--eq-bad)}
+.eq-com{font-size:12px;color:var(--text3);margin-top:2px}.eq-com b{color:var(--text2);font-weight:600}
+.eq-spark svg{width:100%;height:40px;display:block}
+.eq-spark rect{fill:var(--p1);opacity:.75}
+.eq-spark rect.cero{fill:var(--eq-track);opacity:1}
+.eq-spark rect.hoy{opacity:1}
+.eq-spark-h,.eq-spark-x{display:flex;justify-content:space-between;font-size:11px;color:var(--text3)}
+.eq-spark-h{margin-bottom:6px}.eq-spark-x{margin-top:4px;font-size:10px}
+.eq-tres{display:grid;grid-template-columns:repeat(3,1fr);border-top:0.5px solid var(--border);padding-top:14px}
+.eq-tres>div{display:flex;flex-direction:column;gap:3px;padding:0 8px;border-left:0.5px solid var(--border)}
+.eq-tres>div:first-child{border-left:0;padding-left:0}
+.eq-tres span{font-size:11px;color:var(--text3)}
+.eq-tres b{font-size:15px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums}
+.eq-tres small{font-size:11px;color:var(--text3);font-weight:400}
+.eq-ritmo{border-radius:10px;background:var(--bg4);margin:0 -4px}
+.eq-ritmo summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:12px}
+.eq-ritmo summary::-webkit-details-marker{display:none}
+.eq-ritmo summary:focus-visible{outline:2px solid var(--p1);border-radius:10px}
+.eq-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.eq-dot.eq-ok{background:var(--eq-ok)}.eq-dot.eq-warn{background:var(--eq-warn)}.eq-dot.eq-bad{background:var(--eq-bad)}
+.eq-est{font-weight:600;color:var(--text)}
+.eq-corto{color:var(--text3);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eq-est{white-space:nowrap}
+.eq-ver{margin-left:auto;color:var(--text3);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.eq-ver::after{content:"";flex-shrink:0;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+.eq-ritmo[open] .eq-ver::after{transform:rotate(-135deg) translateY(-1px)}
+.eq-ritmo-c{padding:0 12px 12px}
+.eq-fila{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;border-top:0.5px solid var(--border)}
+.eq-fila span:first-child{color:var(--text3)}
+.eq-hacer{border-radius:8px;padding:10px 12px;margin-top:10px;font-size:12px;line-height:1.55;background:color-mix(in srgb,var(--eq-warn) 12%,transparent)}
+.eq-hacer.eq-bad{background:color-mix(in srgb,var(--eq-bad) 12%,transparent)}
+.eq-hacer-t{font-weight:600;margin-bottom:4px;color:var(--text)}
+.eq-hacer ul{margin:0 0 8px;padding-left:18px;color:var(--text2)}
+.eq-invitar{all:unset;box-sizing:border-box;text-align:center;font-size:12.5px;font-weight:600;color:var(--p1);padding:9px;border-radius:10px;border:1px dashed color-mix(in srgb,var(--p1) 45%,transparent);cursor:pointer}
+.eq-invitar:hover{background:color-mix(in srgb,var(--p1) 8%,transparent)}
+.eq-invitar:focus-visible{outline:2px solid var(--p1)}
+.eq-mia{font-size:11.5px;color:var(--text3);display:flex;align-items:center;gap:6px}
+.eq-mia::before{content:"";width:6px;height:6px;border-radius:50%;background:#1fae78}
+.eq-res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;align-items:center;margin-bottom:14px;padding:20px 22px}
+.eq-res-num{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.eq-res-num>div{display:flex;flex-direction:column;gap:4px}
+.eq-res-num span{font-size:11.5px;color:var(--text3)}
+.eq-res-num b{font-size:22px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.eq-res-bars{display:flex;flex-direction:column;gap:9px}
+.eq-res-fila{display:grid;grid-template-columns:minmax(64px,110px) 1fr auto;align-items:center;gap:10px;font-size:12px}
+.eq-res-nom{color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}
+.eq-res-bar{height:8px;border-radius:4px;background:var(--eq-track,color-mix(in srgb,var(--text3) 28%,transparent));overflow:hidden}
+.eq-res-bar i{display:block;height:100%;border-radius:4px;background:var(--p1)}
+.eq-res-val{color:var(--text);font-variant-numeric:tabular-nums;min-width:72px;text-align:right}
+@media(max-width:720px){.eq-res{grid-template-columns:1fr;gap:18px;padding:16px}.eq-res-num b{font-size:18px}.eq-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.eq-ring-v,.eq-ver::after{transition:none}}
 .notif{position:fixed;bottom:20px;right:20px;background:var(--bg3);border:0.5px solid var(--border);border-radius:9px;padding:11px 16px;font-size:12px;color:var(--text);z-index:999;transform:translateY(80px);opacity:0;transition:all 0.25s;box-shadow:0 4px 20px rgba(0,0,0,0.6)}
 .notif.show{transform:translateY(0);opacity:1}
 .notif.ok{border-color:#00e096;color:#00e096;background:#001a0d}
@@ -1228,10 +1316,11 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
 
 <!-- BARBEROS -->
 <div id="p-profesionals" class="page">
-  <div style="margin-bottom:14px">
+  <div class="eq-top">
     <button class="btn btn-primary" onclick="openM('m-profesional')">+ Agregar profesional</button>
   </div>
-  <div class="g3" id="cards-profesionals"></div>
+  <div class="card eq-res" id="equipo-resumen" hidden></div>
+  <div class="eq-grid" id="cards-profesionals"></div>
   <div class="card fn-recepcion" id="recepcion-card" style="margin-top:18px">
     <div class="card-hdr"><span class="card-title">Recepción</span>
       <button class="btn btn-primary btn-sm" onclick="abrirCrearRecepcion()">+ Crear cuenta de Recepción</button></div>
@@ -8556,11 +8645,43 @@ function graficoRitmo(m){
     <span><span style="display:inline-block;width:14px;border-top:1px dotted var(--text3);vertical-align:middle"></span> Ritmo para la meta</span>
   </div>`;
 }
-// Bloque de ritmo + alerta para la tarjeta del profesional.
-function bloqueRitmo(b){
-  const m=metricasProfesional(b);
-  const chip={cumplida:['b-green','🏆 Meta cumplida'],bien:['b-green','✅ Vas en camino'],atras:['b-orange','⚠️ Un poco atrás'],alerta:['b-red','🚨 Alerta']}[m.estado];
-  const fila=(et,val)=>`<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0"><span style="color:var(--text3)">${et}</span><span>${val}</span></div>`;
+// ═══ EQUIPO: tarjetas de cada profesional ═══
+// Arriba, lo esencial del mes (anillo de meta, ventas, últimos 30 días y tres
+// números). El detalle del ritmo y las acciones quedan plegados para que la
+// tarjeta respire.
+const EQ_ESTADO={cumplida:['ok','Meta cumplida'],bien:['ok','En camino'],atras:['warn','Un poco atrás'],alerta:['bad','Bajo el ritmo']};
+function _eqIniciales(n){ return String(n||'?').trim().split(/\s+/).slice(0,2).map(s=>s[0]||'').join('').toUpperCase()||'?'; }
+function _eqAnillo(hechas,meta,estado){
+  const r=31, c=2*Math.PI*r, p=Math.min(1,meta?hechas/meta:0);
+  return `<div class="eq-ring eq-${EQ_ESTADO[estado][0]}" role="img" aria-label="${hechas} de ${meta} citas este mes">
+    <svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="${r}" class="eq-ring-t"/>${p>0?`<circle cx="38" cy="38" r="${r}" class="eq-ring-v" stroke-dasharray="${(c*p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 38 38)"/>`:''}</svg>
+    <div class="eq-ring-n"><b>${hechas}</b><span>de ${meta}</span></div></div>`;
+}
+// Citas por día de los últimos 30 días, en barritas.
+function _eqUltimos30(nombre){
+  const [Y,M,D]=ahoraEnChile().fecha.split('-').map(Number);
+  const dias=[]; for(let i=29;i>=0;i--) dias.push(_fechaISO(new Date(Y,M-1,D-i)));
+  const idx={}; dias.forEach((d,i)=>idx[d]=i);
+  const n=new Array(30).fill(0);
+  S.visitas.forEach(v=>{ if(v.barbero_nombre===nombre&&v.fecha&&idx[v.fecha]!==undefined) n[idx[v.fecha]]++; });
+  return {dias,n};
+}
+function _eqBarritas(s){
+  const max=Math.max(...s.n,1), W=300, H=40, paso=W/30, ancho=paso-3;
+  const mes=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  const etq=d=>{const [,m,dd]=d.split('-');return Number(dd)+' '+mes[Number(m)-1];};
+  const total=s.n.reduce((a,b)=>a+b,0);
+  return `<div class="eq-spark">
+    <div class="eq-spark-h"><span>Últimos 30 días</span><span>${total} cita${total===1?'':'s'}</span></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Citas por día en los últimos 30 días">
+      ${s.n.map((v,i)=>{ const h=v?Math.max(3,v/max*(H-2)):2; return `<rect x="${(i*paso+1.5).toFixed(1)}" y="${(H-h).toFixed(1)}" width="${ancho.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" class="${v?'':'cero'}${i===29?' hoy':''}"><title>${etq(s.dias[i])}: ${v} cita${v===1?'':'s'}</title></rect>`; }).join('')}
+    </svg>
+    <div class="eq-spark-x"><span>${etq(s.dias[0])}</span><span>Hoy</span></div>
+  </div>`;
+}
+// Ritmo del mes (plegado): gráfico acumulado, comparaciones y qué hacer.
+function detalleRitmo(b,m){
+  const fila=(et,val)=>`<div class="eq-fila"><span>${et}</span><span>${val}</span></div>`;
   let acciones='';
   if(m.estado==='atras'||m.estado==='alerta'){
     const items=[];
@@ -8568,76 +8689,142 @@ function bloqueRitmo(b){
     items.push('Publicar contenido hoy: historias con cortes recientes y sus horas libres de la semana, con su link individual.');
     if(m.perdidos>0) items.push(`Escribirles a sus <strong>${m.perdidos} cliente${m.perdidos===1?'':'s'}</strong> que no vuelven hace más de 30 días.`);
     if(m.estado==='alerta') items.push('Evaluar una promoción corta para los días con menos reservas.');
-    acciones=`<div class="${m.estado==='alerta'?'b-red':'b-orange'}" style="border-radius:8px;padding:10px 12px;margin-top:8px;font-size:12px;line-height:1.5">
-      <div style="font-weight:600;margin-bottom:4px">${m.estado==='alerta'?'Va muy por debajo del ritmo. Qué hacer ahora:':'Qué hacer para recuperar:'}</div>
-      <ul style="margin:0;padding-left:18px">${items.map(t=>`<li>${t}</li>`).join('')}</ul>
-      <button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="copiarLinkProfesional('${b.id}')">🔗 Copiar link para publicar</button>
+    acciones=`<div class="eq-hacer eq-${EQ_ESTADO[m.estado][0]}">
+      <div class="eq-hacer-t">${m.estado==='alerta'?'Qué hacer ahora':'Qué hacer para recuperar'}</div>
+      <ul>${items.map(t=>`<li>${t}</li>`).join('')}</ul>
+      <button class="btn btn-ghost btn-sm" onclick="copiarLinkProfesional('${b.id}')">Copiar link para publicar</button>
     </div>`;
   }
-  return `<div style="margin-top:10px">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span class="badge ${chip[0]}">${chip[1]}</span>
-      <span style="font-size:11px;color:var(--text3)">${m.faltan>0?`Faltan ${m.faltan} · debería llevar ~${Math.round(m.esperado)}`:`Superó la meta por ${m.hechas-m.meta}`}</span>
-    </div>
-    ${graficoRitmo(m)}
+  return `${graficoRitmo(m)}
     ${fila('Este mes vs mes anterior (mismo día)',`${m.hechas} vs ${m.mesAnt} ${_delta(m.hechas,m.mesAnt)}`)}
     ${fila('Esta semana vs la anterior',`${m.semana} vs ${m.semanaAnt} ${_delta(m.semana,m.semanaAnt)}`)}
     ${fila('Ayer vs mismo día semana pasada',`${m.nAyer} vs ${m.nAyerAnt} ${_delta(m.nAyer,m.nAyerAnt)}`)}
     ${fila('Ya agendadas para lo que queda del mes',`${m.agendadas}`)}
     ${fila('Al ritmo actual cierra el mes en',`~${m.proyeccion} de ${m.meta}`)}
-    ${acciones}
-  </div>`;
+    ${acciones}`;
+}
+// Se mantiene para quien lo use fuera de las tarjetas.
+function bloqueRitmo(b){ return detalleRitmo(b,metricasProfesional(b)); }
+
+// Números del mes de un profesional (ventas, comisión, ticket, recurrentes, nota).
+function datosProfesional(b){
+  const hoyS=ahoraEnChile().fecha, mes=hoyS.slice(0,7), [Y,M,D]=hoyS.split('-').map(Number);
+  const pIni=new Date(Y,M-2,1), pMes=_fechaISO(pIni).slice(0,7), pHasta=pMes+'-'+String(Math.min(D,new Date(Y,M-1,0).getDate())).padStart(2,'0');
+  const vs=S.visitas.filter(v=>v.barbero_nombre===b.nombre&&v.fecha?.startsWith(mes));
+  const ws=S.ventas.filter(v=>v.barbero_nombre===b.nombre&&v.fecha?.startsWith(mes));
+  const ventas=ws.reduce((s,v)=>s+(v.valor||0),0);
+  const ventasAnt=S.ventas.filter(v=>v.barbero_nombre===b.nombre&&v.fecha&&v.fecha.startsWith(pMes)&&v.fecha<=pHasta).reduce((s,v)=>s+(v.valor||0),0);
+  // La comisión de producto ya viene congelada con su propio porcentaje: el
+  // respaldo al vuelo con comision_pct solo aplica a servicios.
+  const com=Math.round(ws.reduce((s,v)=>s+(v.tipo==='producto'
+    ? (v.comision_monto||0)
+    : (v.comision_monto??calcularComision(v.valor,b.comision_pct||50))),0));
+  const servicios=vs.reduce((s,v)=>s+(v.valor||0),0);
+  const ticket=vs.length?Math.round(servicios/vs.length):0;
+  // Recurrentes: de los clientes que atendió este mes, cuántos ya se habían
+  // atendido con él antes.
+  const clientes=[...new Set(vs.map(v=>v.cliente_id).filter(Boolean))];
+  const antes=new Set(S.visitas.filter(v=>v.barbero_nombre===b.nombre&&v.cliente_id&&v.fecha&&v.fecha<mes+'-01').map(v=>v.cliente_id));
+  const recurrentes=clientes.length?Math.round(clientes.filter(c=>antes.has(c)).length/clientes.length*100):null;
+  // Nota: encuestas respondidas (últimos 60 días) de visitas suyas.
+  const ids=new Set(S.visitas.filter(v=>v.barbero_nombre===b.nombre).map(v=>v.id));
+  const notas=(S.encuestas||[]).filter(e=>e.puntaje!=null&&ids.has(e.visita_id)).map(e=>Number(e.puntaje));
+  const nota=notas.length?notas.reduce((a,c)=>a+c,0)/notas.length:null;
+  return {citas:vs.length,ventas,ventasAnt,com,ticket,clientes:clientes.length,recurrentes,nota,nNotas:notas.length};
+}
+function _eqDeltaPlata(cur,prev){
+  if(!prev) return cur?'<span class="eq-delta">primer mes</span>':'';
+  const p=Math.round((cur-prev)/prev*100);
+  if(p===0) return '<span class="eq-delta">igual que el mes pasado</span>';
+  return `<span class="eq-delta ${p>0?'sube':'baja'}">${p>0?'+':'−'}${Math.abs(p)}% vs mes pasado</span>`;
+}
+
+// Resumen del equipo: totales del mes y ventas por profesional.
+function resumenEquipo(){
+  const el=document.getElementById('equipo-resumen'); if(!el) return;
+  const act=S.barberos.filter(b=>b.activo);
+  if(act.length<2){ el.innerHTML=''; el.hidden=true; return; }
+  const filas=act.map(b=>({b,d:datosProfesional(b)})).sort((x,y)=>y.d.ventas-x.d.ventas||y.d.citas-x.d.citas);
+  const tot=filas.reduce((s,f)=>({citas:s.citas+f.d.citas,ventas:s.ventas+f.d.ventas}),{citas:0,ventas:0});
+  const max=Math.max(...filas.map(f=>f.d.ventas),1);
+  const nomMes=new Date(ahoraEnChile().fecha+'T12:00:00').toLocaleDateString('es-CL',{month:'long'});
+  el.hidden=false;
+  el.innerHTML=`<div class="eq-res-num">
+      <div><span>Citas en ${nomMes}</span><b>${tot.citas}</b></div>
+      <div><span>Ventas del equipo</span><b>${fmt(tot.ventas)}</b></div>
+      <div><span>Ticket promedio</span><b>${tot.citas?fmt(filas.reduce((s,f)=>s+f.d.ticket*f.d.citas,0)/tot.citas):'—'}</b></div>
+    </div>
+    <div class="eq-res-bars" role="list" aria-label="Ventas por profesional este mes">
+      ${filas.map(f=>`<div class="eq-res-fila" role="listitem" title="${escHtml(f.b.nombre)}: ${fmt(f.d.ventas)} · ${f.d.citas} citas">
+        <span class="eq-res-nom">${escHtml(f.b.nombre)}</span>
+        <span class="eq-res-bar"><i style="width:${(f.d.ventas/max*100).toFixed(1)}%"></i></span>
+        <span class="eq-res-val">${fmt(f.d.ventas)}</span></div>`).join('')}
+    </div>`;
 }
 
 function renderProfesionals(){
-  const mes=mesActual();
+  resumenEquipo();
   document.getElementById('cards-profesionals').innerHTML=S.barberos.map(b=>{
-    // vs CUENTA citas (para la meta); ws SUMA plata (ventas y comisión). Un
-    // producto vendido no acerca al profesional a su meta de citas, pero sí
-    // suma a lo que el negocio le debe.
-    const vs=S.visitas.filter(v=>v.barbero_nombre===b.nombre&&v.fecha?.startsWith(mes));
-    const ws=S.ventas.filter(v=>v.barbero_nombre===b.nombre&&v.fecha?.startsWith(mes));
-    const ventas=ws.reduce((s,v)=>s+(v.valor||0),0);
-    // La comisión de producto ya viene congelada con su propio porcentaje: el
-    // respaldo al vuelo con comision_pct solo aplica a servicios.
-    const com=Math.round(ws.reduce((s,v)=>s+(v.tipo==='producto'
-      ? (v.comision_monto||0)
-      : (v.comision_monto??calcularComision(v.valor,b.comision_pct||50))),0));
-    const meta=b.meta_citas||80;
-    const pct=Math.min(100,(vs.length/meta*100));
+    const d=datosProfesional(b), m=metricasProfesional(b), est=EQ_ESTADO[m.estado];
+    const nom=escHtml(b.nombre);
     const avatar=b.foto_url
-      ?`<img src="${b.foto_url}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid var(--p1);flex-shrink:0">`
-      :`<div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--p1),var(--p2));display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;border:2px solid var(--p1)">👤</div>`;
-    return`<div class="card"${b.activo?'':' style="opacity:.55"'}>
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+      ?`<img class="eq-av" src="${escHtml(b.foto_url)}" alt="">`
+      :`<div class="eq-av eq-av-ini" aria-hidden="true">${escHtml(_eqIniciales(b.nombre))}</div>`;
+    const sub=[`${b.comision_pct||50}% comisión`];
+    if(sucActivas().length>1&&b.sucursal_id) sub.push(escHtml(sucNombre(b.sucursal_id)));
+    const wa=b.whatsapp&&wspLink(b.whatsapp);
+    const corto=m.estado==='cumplida'?(m.hechas>m.meta?`Superó la meta por ${m.hechas-m.meta}`:'Llegó a la meta')
+      :m.estado==='bien'?`Cierra el mes en ~${m.proyeccion}`
+      :`Necesita ${m.porDia} cita${m.porDia===1?'':'s'} por día`;
+    return`<div class="card eq-card${b.activo?'':' eq-baja'}">
+      <div class="eq-cab">
         ${avatar}
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:600;color:var(--text);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.nombre}${b.activo?'':' <span class="badge b-red" title="No aparece en la página de reservas ni puede entrar a Mi Agenda">De baja</span>'}</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:2px">Profesional · ${b.comision_pct||50}% comisión</div>
+        <div class="eq-nom">
+          <div class="eq-nombre">${nom}</div>
+          <div class="eq-sub">${b.activo?sub.join(' · '):'<span class="eq-baja-t" title="No aparece en la página de reservas ni puede entrar a Mi Agenda">De baja</span> · '+sub[0]}</div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <button class="btn btn-ghost btn-sm" onclick="editarProfesional('${b.id}')" title="Editar">✏️</button>
-          <button class="btn btn-danger btn-sm" onclick="eliminarProfesional('${b.id}')" title="Eliminar">×</button>
+        <details class="eq-menu">
+          <summary aria-label="Opciones de ${nom}" title="Opciones">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg>
+          </summary>
+          <div class="eq-menu-l">
+            <button onclick="editarProfesional('${b.id}')">Editar</button>
+            <button onclick="copiarLinkProfesional('${b.id}')" title="Copiar link de reserva individual">Copiar link de reservas</button>
+            ${wa?`<a href="${wa}" target="_blank" rel="noopener">Escribir por WhatsApp</a>`:''}
+            ${b.auth_user_id&&b.activo?`<button class="fn-mi_agenda" onclick="reenviarAcceso('${b.id}',this)" title="Se le olvidó la contraseña, borró la app o cambió de celular">Reenviar acceso a Mi Agenda</button>`:''}
+            <label title="Si lo das de baja deja de aparecer en la página de reservas y no puede entrar a Mi Agenda. Sus citas y comisiones se conservan.">
+              <input type="checkbox" ${b.activo?'checked':''} onchange="toggleProfesionalActivo('${b.id}',this.checked)"> Activo en reservas</label>
+            <button class="eq-peligro" onclick="eliminarProfesional('${b.id}')">Eliminar</button>
+          </div>
+        </details>
+      </div>
+      <div class="eq-hero">
+        ${_eqAnillo(m.hechas,m.meta,m.estado)}
+        <div class="eq-plata">
+          <span class="eq-et">Ventas del mes</span>
+          <b class="eq-ventas">${fmt(d.ventas)}</b>
+          ${_eqDeltaPlata(d.ventas,d.ventasAnt)}
+          <span class="eq-com">Comisión <b>${fmt(d.com)}</b></span>
         </div>
       </div>
-      <div style="display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-bottom:0.5px solid var(--border)"><span style="color:var(--text3)">Citas este mes</span><span style="font-weight:600">${vs.length}/${meta}</span></div>
-      <div class="bar-h"><div class="bar-fill" style="width:${pct.toFixed(0)}%"></div></div>
-      ${b.activo?bloqueRitmo(b):''}
-      <div style="display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-bottom:0.5px solid var(--border)"><span style="color:var(--text3)">Ventas cobradas</span><span>${fmt(ventas)}</span></div>
-      <div style="display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-bottom:0.5px solid var(--border)"><span style="color:var(--text3)">Comisión</span><span class="gold">${fmt(com)}</span></div>
-      <div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap">
-        ${b.whatsapp&&wspLink(b.whatsapp)?`<a class="btn-wa" href="${wspLink(b.whatsapp)}" target="_blank">📱 WhatsApp</a>`:''}
-        ${sucActivas().length>1&&b.sucursal_id?`<span class="badge b-blue" title="Sucursal">${escHtml(sucNombre(b.sucursal_id))}</span>`:''}
-        <button class="btn btn-ghost btn-sm" onclick="copiarLinkProfesional('${b.id}')" title="Copiar link de reserva individual">🔗 Link individual</button>
-        <label class="btn btn-ghost btn-sm" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer" title="Si lo das de baja deja de aparecer en la página de reservas y no puede entrar a Mi Agenda. Sus citas y comisiones se conservan.">
-          <input type="checkbox" ${b.activo?'checked':''} onchange="toggleProfesionalActivo('${b.id}',this.checked)" style="width:auto"> Activo
-        </label>
-        ${b.auth_user_id?`<span class="badge b-green" title="Ya tiene cuenta en Mi Agenda">✓ Mi Agenda</span>${b.activo?`<button class="btn btn-ghost btn-sm fn-mi_agenda" onclick="reenviarAcceso('${b.id}',this)" title="Se le olvidó la contraseña, borró la app o cambió de celular">🔑 Reenviar acceso</button>`:''}`:`<button class="btn btn-ghost btn-sm fn-mi_agenda" onclick="abrirInvitarProfesional('${b.id}')" title="Crear cuenta de Mi Agenda">👤 Invitar a Mi Agenda</button>`}
+      ${_eqBarritas(_eqUltimos30(b.nombre))}
+      <div class="eq-tres">
+        <div><span>Ticket promedio</span><b>${d.ticket?fmt(d.ticket):'—'}</b></div>
+        <div title="De los clientes que atendió este mes, cuántos ya se habían atendido con él antes"><span>Recurrentes</span><b>${d.recurrentes==null?'—':d.recurrentes+'%'}</b></div>
+        <div title="${d.nNotas?`Promedio de ${d.nNotas} encuesta${d.nNotas===1?'':'s'} de los últimos 60 días`:'Sin encuestas respondidas'}"><span>Nota clientes</span><b>${d.nota==null?'—':d.nota.toFixed(1).replace('.',',')+'<small> /5</small>'}</b></div>
       </div>
+      ${b.activo?`<details class="eq-ritmo">
+        <summary><span class="eq-dot eq-${est[0]}"></span><span class="eq-est">${est[1]}</span><span class="eq-corto">${corto}</span><span class="eq-ver">Ver ritmo</span></summary>
+        <div class="eq-ritmo-c">${detalleRitmo(b,m)}</div>
+      </details>`:''}
+      ${b.activo&&!b.auth_user_id?`<button class="eq-invitar fn-mi_agenda" onclick="abrirInvitarProfesional('${b.id}')" title="Crear cuenta de Mi Agenda">Invitar a Mi Agenda</button>`:''}
+      ${b.auth_user_id?`<div class="eq-mia" title="Ya tiene cuenta en Mi Agenda">Usa Mi Agenda</div>`:''}
     </div>`;
   }).join('')||'<div class="empty" style="grid-column:1/-1">Agrega tu primer profesional.</div>';
   cargarRecepcion();
 }
+// Cierra el menú de opciones al tocar fuera.
+document.addEventListener('click',e=>{ document.querySelectorAll('details.eq-menu[open]').forEach(dt=>{ if(!dt.contains(e.target)) dt.removeAttribute('open'); }); });
 
 function renderConfig(){
   // El analisis del logo se dispara al entrar a Ajustes, una vez: es un

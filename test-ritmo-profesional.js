@@ -48,13 +48,28 @@ async function sesion(rol,signupFalla){
 
 (async()=>{
  const {p,b,errs}=await sesion('dueno');
- await p.evaluate(()=>nav('profesionals')); await p.waitForTimeout(400);
+ await p.evaluate(()=>{ S.encuestas=[{id:'e1',visita_id:S.visitas.find(v=>v.barbero_nombre==='FELIPE').id,puntaje:5},{id:'e2',visita_id:S.visitas.filter(v=>v.barbero_nombre==='FELIPE')[1].id,puntaje:4}]; nav('profesionals'); }); await p.waitForTimeout(400);
+ const cerrado=await p.evaluate(()=>document.querySelector('#cards-profesionals .eq-card').innerText);
+ ok('tarjeta limpia: el detalle del ritmo parte plegado',!/mes anterior \(mismo día\)/.test(cerrado)&&/Ventas del mes/.test(cerrado)&&/Últimos 30 días/.test(cerrado),cerrado);
+ ok('muestra ticket, recurrentes y nota',/Ticket promedio/.test(cerrado)&&/Recurrentes/.test(cerrado)&&/Nota clientes/.test(cerrado));
+ const nota=await p.evaluate(()=>[...document.querySelectorAll('.eq-card')].find(c=>/FELIPE/i.test(c.innerText)).querySelector('.eq-tres div:nth-child(3) b').innerText);
+ ok('nota promedio de sus encuestas',/4,5/.test(nota),nota);
+ ok('resumen del equipo con barras',await p.isVisible('#equipo-resumen')&&(await p.$$('.eq-res-fila')).length===2);
+ ok('30 barritas por profesional',(await p.$$('.eq-card .eq-spark rect')).length===60);
+ await p.setViewportSize({width:1360,height:1300});
+ await p.locator('#p-profesionals').screenshot({path:'/tmp/claude-0/-home-claude/4d67f6db-2749-5f27-9259-d200e700f3a0/scratchpad/eq-cerrado.png'});
+ await p.click('.eq-card .eq-menu summary'); await p.waitForTimeout(150);
+ ok('menú de opciones con editar, link, activo y eliminar',await p.evaluate(()=>{const t=document.querySelector('.eq-menu[open] .eq-menu-l').innerText;return /Editar/.test(t)&&/link/i.test(t)&&/Activo/.test(t)&&/Eliminar/.test(t);}));
+ await p.locator('.eq-card').first().screenshot({path:'/tmp/claude-0/-home-claude/4d67f6db-2749-5f27-9259-d200e700f3a0/scratchpad/eq-menu.png'});
+ await p.click('#equipo-resumen'); await p.waitForTimeout(100);
+ ok('el menú se cierra al tocar fuera',(await p.$$('.eq-menu[open]')).length===0);
+ await p.evaluate(()=>document.querySelectorAll('.eq-ritmo').forEach(d=>d.open=true));
  const out=await p.evaluate(()=>({cards:[...document.querySelectorAll('#cards-profesionals .card')].map(c=>c.innerText),
    mF:metricasProfesional(S.barberos.find(x=>x.nombre==='FELIPE')),mV:metricasProfesional(S.barberos.find(x=>x.nombre==='VICENTE'))}));
  const cF=out.cards.find(c=>/FELIPE/.test(c))||'', cV=out.cards.find(c=>/VICENTE/.test(c))||'';
  ok('muestra comparación mes, semana y ayer',/mes anterior/.test(cF)&&/semana/i.test(cF)&&/Ayer/.test(cF),cF);
  ok('muestra proyección y agendadas',/cierra el mes en/.test(cF)&&/agendadas/.test(cF)&&out.mF.agendadas===1,out.mF);
- ok('dibuja un gráfico por profesional',(await p.$$('#cards-profesionals svg')).length===2);
+ ok('dibuja un gráfico de ritmo por profesional',(await p.$$('#cards-profesionals .eq-ritmo svg')).length===2);
  if(D>=5){
    ok('FELIPE (4 por día) va en camino o cumplió',['bien','cumplida'].includes(out.mF.estado),out.mF.estado);
    ok('VICENTE (1 por día) queda en alerta con acciones',out.mV.estado==='alerta'&&/Qué hacer/.test(cV)&&/por día/.test(cV),out.mV.estado);
@@ -65,5 +80,11 @@ async function sesion(rol,signupFalla){
  await p.locator('#cards-profesionals').screenshot({path:'/tmp/claude-0/-home-claude/4d67f6db-2749-5f27-9259-d200e700f3a0/scratchpad/ritmo.png'});
  await p.setViewportSize({width:390,height:1600});
  await p.locator('#cards-profesionals').screenshot({path:'/tmp/claude-0/-home-claude/4d67f6db-2749-5f27-9259-d200e700f3a0/scratchpad/ritmo-movil.png'});
+ await p.evaluate(()=>document.querySelectorAll('.eq-ritmo').forEach(d=>d.open=false));
+ ok('sin scroll horizontal en celular',await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+ await p.locator('#p-profesionals').screenshot({path:'/tmp/claude-0/-home-claude/4d67f6db-2749-5f27-9259-d200e700f3a0/scratchpad/eq-movil.png'});
+ await p.evaluate(()=>{ S.barberia.modo_tema='claro'; aplicarTemaPanel(); }); await p.waitForTimeout(200);
+ await p.setViewportSize({width:1360,height:1300});
+ await p.locator('#p-profesionals').screenshot({path:'/tmp/claude-0/-home-claude/4d67f6db-2749-5f27-9259-d200e700f3a0/scratchpad/eq-claro.png'});
  console.log(res.join('\n')); console.log(res.filter(x=>x.startsWith('FALLO')).length+' fallos de '+res.length); await b.close();
 })();
