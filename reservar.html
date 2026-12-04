@@ -43,8 +43,6 @@ body{font-family:system-ui,-apple-system,sans-serif;background:var(--fondo);colo
 .header-meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;font-size:11px;color:var(--texto-medio)}
 .header-meta a{color:var(--acento);text-decoration:none}
 .header-meta a:hover{text-decoration:underline}
-.gift-cta{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:9px 14px;border-radius:999px;border:0.5px solid var(--acento);color:var(--acento);text-decoration:none;font-size:13px;font-weight:600;background:transparent}
-.gift-cta:hover{background:color-mix(in srgb,var(--acento) 12%,transparent)}
 
 .header-descripcion{font-size:12px;color:var(--texto-suave);line-height:1.5;margin-top:8px}
 @media(max-width:480px){.portada-wrap img{height:130px}}
@@ -282,6 +280,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--acento)}
 <!-- El modal de ubicación y horario lo construye ubicacion-modal.js, que lo
      agrega al body. Acá no va markup. -->
 <script src="destacados.js"></script>
+<script src="giftcta.js"></script>
 <script src="ubicacion-modal.js"></script>
 <script src="tema.js"></script>
 <script src="temporada.js"></script>
@@ -655,9 +654,7 @@ async function init(){
   renderHeaderNegocio(barb);
   // Gift cards online: botón solo si el negocio las vende (gift_info_publico).
   sb.rpc('gift_info_publico',{p_barberia_id:BARBERIA_ID}).then(({data})=>{
-    if(!data||!data.activo||!(data.servicios||[]).length||document.getElementById('gift-cta')) return;
-    const a=document.createElement('a'); a.id='gift-cta'; a.className='gift-cta'; a.href='/regalar.html?id='+encodeURIComponent(BARBERIA_ID);
-    a.textContent='🎁 Regala una gift card'; document.getElementById('header-meta').insertAdjacentElement('afterend',a);
+    if(window.GiftCta) GiftCta.montar(data,BARBERIA_ID,document.getElementById('header-meta'));
   }).catch(()=>{});
   configurarManifestDinamico(barb);
   document.title = 'Reservar — ' + barb.nombre;

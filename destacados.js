@@ -12,6 +12,7 @@
 .sv-tag-dueno{color:var(--texto);background:color-mix(in srgb,var(--texto) 9%,transparent)}
 .servicio-card.sv-destacado{border-color:color-mix(in srgb,var(--acento) 45%,var(--borde-2))}
 .sv-dest{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 12px;padding:10px 12px;border:0.5px solid color-mix(in srgb,var(--acento) 35%,var(--borde-2));border-radius:10px;background:color-mix(in srgb,var(--acento) 7%,transparent);color:var(--texto);font:inherit;text-align:left;cursor:pointer;overflow:hidden}
+.sv-dest[hidden]{display:none}
 .sv-dest:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
 .sv-dest-ico{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:color-mix(in srgb,var(--acento) 18%,transparent);color:var(--acento)}
 .sv-dest-ico svg{width:15px;height:15px}

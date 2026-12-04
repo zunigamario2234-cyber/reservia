@@ -1260,6 +1260,8 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <div class="fr"><div class="fg"><label>Titular</label><input id="go-titular" type="text" maxlength="80"></div>
       <div class="fg"><label>RUT del titular</label><input id="go-rut" type="text" maxlength="14"></div></div>
       <div style="font-size:11px;color:var(--text3);margin:-4px 0 10px">Son los mismos datos para transferir del abono de reservas.</div>
+      <div class="fg"><label>Texto del botón en tu página de reservas</label><input id="go-cta" type="text" maxlength="48" placeholder="Automático según la fecha">
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">Déjalo vacío y cambia solo: «Gift card de Navidad», San Valentín, Día de la Madre, Día del Padre… Va con el color de tu marca.</div></div>
       <button class="btn btn-primary btn-sm" onclick="guardarGiftOnline()">Guardar</button>
     </div>
   </div>
@@ -6300,7 +6302,7 @@ async function pintarGiftOnline(){
   if(ABONO_CFG===null){ try{ const {data}=await sb.from('abono_config').select('*').eq('barberia_id',S.barberia.id).maybeSingle(); ABONO_CFG=data||{}; }catch(e){ ABONO_CFG={}; } }
   const c=ABONO_CFG||{};
   g('go-activo').checked=!!c.gift_online; g('go-vence').value=String(c.gift_vence_dias||30);
-  g('go-banco').value=c.banco||''; g('go-tcuenta').value=c.tipo_cuenta||''; g('go-ncuenta').value=c.numero_cuenta||''; g('go-titular').value=c.titular||''; g('go-rut').value=c.rut||'';
+  g('go-cta').value=c.gift_cta_texto||''; g('go-banco').value=c.banco||''; g('go-tcuenta').value=c.tipo_cuenta||''; g('go-ncuenta').value=c.numero_cuenta||''; g('go-titular').value=c.titular||''; g('go-rut').value=c.rut||'';
   g('go-link').value=giftLinkVenta();
   g('go-wsp').href=waSinNumero(`🎁 ¿Buscas un regalo para Navidad? Regala un servicio en ${S.barberia?.nombre||'nuestro local'}: ${giftLinkVenta()}`);
   giftOnlineToggle(true);
@@ -6312,7 +6314,7 @@ function giftOnlineToggle(soloPintar){
 async function guardarGiftOnline(){
   const g=id=>document.getElementById(id), t=id=>g(id).value.trim()||null;
   const o={barberia_id:S.barberia.id,gift_online:g('go-activo').checked,gift_vence_dias:parseInt(g('go-vence').value)||30,
-    banco:t('go-banco'),tipo_cuenta:g('go-tcuenta').value||null,numero_cuenta:t('go-ncuenta'),titular:t('go-titular'),rut:t('go-rut'),updated_at:new Date().toISOString()};
+    banco:t('go-banco'),tipo_cuenta:g('go-tcuenta').value||null,numero_cuenta:t('go-ncuenta'),titular:t('go-titular'),rut:t('go-rut'),gift_cta_texto:t('go-cta'),updated_at:new Date().toISOString()};
   if(o.gift_online&&(!o.banco||!o.numero_cuenta||!o.titular)){ notify('Completa banco, número de cuenta y titular: es lo que verá tu cliente para transferir','warn'); return; }
   const {error}=await sb.from('abono_config').upsert(o,{onConflict:'barberia_id'});
   if(error){ notify(error.message,'err'); return; }
