@@ -268,6 +268,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
           <div class="form-group" style="display:flex;align-items:flex-end"><button class="btn btn-primary" onclick="abrirNuevaReserva()">+ Reservar</button></div>
         </div>
         <button class="btn btn-ghost" style="margin-top:10px;width:100%" onclick="abrirCompartirHoras()">📲 Compartir horas disponibles</button>
+        <button class="btn btn-ghost" style="margin-top:8px;width:100%" onclick="abrirResenas()">⭐ Compartir mis reseñas</button>
       </div>
       <div class="vista-toggle" role="tablist" aria-label="Forma de ver la agenda">
         <button type="button" id="vista-lista" class="vista-btn" role="tab" onclick="setVistaAgenda('lista')">☰ Lista</button>
@@ -357,6 +358,27 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
     <div style="display:flex;gap:8px">
       <button class="btn btn-primary" style="flex:1" onclick="compartirImagenHoras()">Compartir</button>
       <button class="btn btn-ghost" style="flex:1" onclick="guardarImagenHoras()">Guardar imagen</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="m-resenas">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-hdr"><span class="modal-title">Compartir mis reseñas</span><button class="xbtn" onclick="document.getElementById('m-resenas').classList.remove('open')">×</button></div>
+    <div id="rs-resumen" class="ayuda" style="margin-bottom:10px"></div>
+    <div id="rs-cuerpo">
+      <div class="fr" style="margin-bottom:6px">
+        <div class="form-group"><label>Estilo</label><select id="rs-estilo" onchange="rsDibujar()"><option value="foto">Con tu foto</option><option value="cita">Una reseña destacada</option><option value="simple">Simple</option></select></div>
+        <div class="form-group" style="display:flex;align-items:flex-end"><label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:0 0 12px;text-transform:none;letter-spacing:0"><input type="checkbox" id="rs-nombres" checked onchange="rsDibujar()" style="width:auto">Mostrar nombres</label></div>
+      </div>
+      <canvas id="rs-canvas" width="1080" height="1920" style="width:100%;max-width:300px;display:block;margin:0 auto 14px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.35);background:#fff"></canvas>
+      <div style="display:flex;gap:8px;margin-bottom:14px">
+        <button class="btn btn-primary" style="flex:1" onclick="rsCompartir()">Compartir</button>
+        <button class="btn btn-ghost" style="flex:1" onclick="rsGuardar()">Guardar imagen</button>
+      </div>
+      <div style="font-size:13px;font-weight:700;margin-bottom:2px">Elige cuáles mostrar</div>
+      <div id="rs-ayuda-sel" class="ayuda" style="margin-bottom:6px"></div>
+      <div id="rs-lista"></div>
     </div>
   </div>
 </div>
@@ -1291,6 +1313,163 @@ async function guardarImagenHoras(){
   else { b=await hsBlob(); nombre+='.jpg'; }
   const a=document.createElement('a'); a.href=URL.createObjectURL(b);
   a.download=nombre; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+
+// ─── Compartir mis reseñas como imagen ───
+// Lee las encuestas respondidas de sus atenciones (RPC mis_resenas: solo nombre
+// e inicial del cliente) y arma una imagen de historia con las que elija.
+let RS_TODAS=[], RS_SEL=[];
+const RS_MAX={foto:3,cita:1,simple:4};
+async function abrirResenas(){
+  document.getElementById('m-resenas').classList.add('open');
+  const res=document.getElementById('rs-resumen'), cuerpo=document.getElementById('rs-cuerpo');
+  res.textContent='Cargando tus reseñas…'; cuerpo.hidden=true;
+  try{ const {data,error}=await sb.rpc('mis_resenas'); if(error) throw error; RS_TODAS=Array.isArray(data)?data:[]; }
+  catch(e){ res.textContent='No pudimos cargar tus reseñas. Inténtalo de nuevo.'; return; }
+  if(!RS_TODAS.length){ res.textContent='Todavía no tienes reseñas. Llegan cuando tus clientes responden la encuesta después del corte.'; return; }
+  const prom=RS_TODAS.reduce((a,r)=>a+Number(r.puntaje||0),0)/RS_TODAS.length;
+  res.innerHTML=`<strong style="color:var(--texto-fuerte)">${rsProm(prom)} ★</strong> de promedio en ${RS_TODAS.length} reseña${RS_TODAS.length===1?'':'s'}.`;
+  // Por defecto: las más nuevas con comentario y 4 o 5 estrellas.
+  RS_SEL=RS_TODAS.filter(r=>r.comentario&&Number(r.puntaje)>=4).slice(0,3).map(r=>r.id);
+  if(!RS_SEL.length) RS_SEL=RS_TODAS.filter(r=>Number(r.puntaje)>=4).slice(0,3).map(r=>r.id);
+  cuerpo.hidden=false; rsPintarLista(); await rsDibujar();
+}
+function rsProm(n){ return (Math.round(n*10)/10).toFixed(1).replace('.',','); }
+function rsPintarLista(){
+  const max=RS_MAX[document.getElementById('rs-estilo').value]||3;
+  document.getElementById('rs-ayuda-sel').textContent=max===1?'Este estilo muestra una sola: la primera que marques.':`Este estilo muestra hasta ${max}.`;
+  document.getElementById('rs-lista').innerHTML=RS_TODAS.map(r=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--borde);text-transform:none;letter-spacing:0;font-weight:400;margin:0;cursor:pointer">
+    <input type="checkbox" style="width:auto;margin-top:3px" ${RS_SEL.includes(r.id)?'checked':''} onchange="rsMarcar('${r.id}',this.checked)">
+    <div style="min-width:0;flex:1"><div style="font-size:13px"><span style="color:#e6a800;letter-spacing:1px">${'★'.repeat(Math.max(0,Math.min(5,r.puntaje)))}</span><span style="color:var(--texto-suave)">${'★'.repeat(Math.max(0,5-r.puntaje))}</span> <span style="color:var(--texto-suave);font-size:12px">${escapeHtml(r.cliente||'Cliente')} · ${escapeHtml(r.fecha||'')}</span></div>
+    <div style="font-size:13px;color:var(--texto);line-height:1.45;margin-top:2px;overflow-wrap:anywhere">${r.comentario?escapeHtml(r.comentario):'<span style="color:var(--texto-suave)">Sin comentario</span>'}</div></div></label>`).join('');
+}
+function rsMarcar(id,on){ RS_SEL=RS_SEL.filter(x=>x!==id); if(on) RS_SEL.push(id); rsDibujar(); }
+function rsElegidas(){
+  const max=RS_MAX[document.getElementById('rs-estilo').value]||3;
+  return RS_SEL.map(id=>RS_TODAS.find(r=>r.id===id)).filter(Boolean).slice(0,max);
+}
+// Corta un texto en renglones que caben en `ancho`; si no cabe en `maxL`, termina en "…".
+function rsLineas(x,t,font,ancho,maxL){
+  x.font=font; const pal=String(t||'').replace(/\s+/g,' ').trim().split(' '); const out=[]; let l='';
+  for(const w of pal){ const p=l?l+' '+w:w; if(x.measureText(p).width<=ancho) l=p; else { if(l) out.push(l); l=w; } if(out.length>=maxL) break; }
+  if(out.length<maxL&&l) out.push(l);
+  if(out.length>maxL) out.length=maxL;
+  const usado=out.join(' ').split(' ').length;
+  if(usado<pal.length&&out.length){ let u=out[out.length-1]; while(u&&x.measureText(u+'…').width>ancho) u=u.replace(/\s*\S+$/,''); out[out.length-1]=u+'…'; }
+  return out;
+}
+function rsEstrellas(x,n,X,Y,tam,color,vacia,align){
+  const paso=tam*1.15, total=paso*5-tam*0.15; let x0=align==='center'?X-total/2:align==='right'?X-total:X;
+  for(let i=0;i<5;i++){ const cx=x0+i*paso+tam/2, cy=Y-tam/2; x.beginPath();
+    for(let k=0;k<10;k++){ const r=k%2?tam*0.22:tam*0.5, a=-Math.PI/2+k*Math.PI/5; x.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a)); }
+    x.closePath(); x.fillStyle=i<n?color:vacia; x.fill(); }
+}
+function rsNombre(r){ return document.getElementById('rs-nombres').checked&&r.cliente?r.cliente:'Cliente'; }
+async function rsDibujar(){
+  rsPintarLista();
+  try{ await Promise.all(['italic 400 100px "Fraunces"','italic 600 100px "Fraunces"','300 100px "Manrope"','500 40px "Manrope"','700 40px "Manrope"'].map(f=>document.fonts.load(f))); }catch(e){}
+  const [logo,foto]=await Promise.all([cargarLogoHs(),cargarFotoHs()]);
+  const cv=document.getElementById('rs-canvas'), x=cv.getContext('2d');
+  const prom=RS_TODAS.length?RS_TODAS.reduce((a,r)=>a+Number(r.puntaje||0),0)/RS_TODAS.length:0;
+  const o={lista:rsElegidas(),prom,n:RS_TODAS.length,logo,foto,negocio:NEGOCIO.nombre||NEGOCIO_NOMBRE||'',prof:BARBERO.nombre||'',acento:hsAcento()};
+  ({cita:rsCita,simple:rsSimple}[document.getElementById('rs-estilo').value]||rsFoto)(x,o);
+}
+// Estilo "Con tu foto": la foto arriba, el promedio grande y tarjetas blancas.
+function rsFoto(x,o){
+  const W=1080,H=1920, corte=520;
+  x.fillStyle='#111114'; x.fillRect(0,0,W,H);
+  x.save(); x.beginPath(); x.rect(0,0,W,corte+200); x.clip();
+  if(o.foto) hsFotoCover(x,o.foto,0,0,W,corte+200,0.25); else hsSinFoto(x,W,corte+200,o.acento);
+  const g=x.createLinearGradient(0,corte-300,0,corte+200); g.addColorStop(0,'rgba(17,17,20,0)'); g.addColorStop(1,'rgba(17,17,20,1)'); x.fillStyle=g; x.fillRect(0,0,W,corte+200);
+  x.restore();
+  hsLogoMarca(x,o,130,150,52,'rgba(255,255,255,.9)');
+  hsTexto(x,o.negocio,200,166,HS_M(700,36),'#fff');
+  hsTexto(x,'Lo que dicen de '+hsNombreProf(o),90,corte+20,HS_SERIF(400,72),'#fff');
+  hsTexto(x,rsProm(o.prom),90,corte+150,HS_M(700,110),'#fff');
+  x.font=HS_M(700,110); const wp=x.measureText(rsProm(o.prom)).width;
+  rsEstrellas(x,Math.round(o.prom),90+wp+30,corte+92,52,'#f5b400','rgba(255,255,255,.25)');
+  hsTexto(x,o.n+' reseña'+(o.n===1?'':'s')+' de clientes',90+wp+32,corte+148,HS_M(500,34),'rgba(255,255,255,.7)');
+  let y=corte+210;
+  const L=70, cw=W-L*2;
+  o.lista.forEach(r=>{
+    const lin=r.comentario?rsLineas(x,'“'+r.comentario+'”',HS_M(500,38),cw-80,3):[];
+    const h=40+44+(lin.length?lin.length*52+14:0)+44+30;
+    if(y+h>1340) return;
+    x.fillStyle='#ffffff'; x.beginPath(); x.roundRect(L,y,cw,h,28); x.fill();
+    rsEstrellas(x,r.puntaje,L+40,y+40+36,36,'#f5b400','#e3e3e3');
+    let yy=y+40+44+10;
+    lin.forEach(t=>{ yy+=42; hsTexto(x,t,L+40,yy,HS_M(500,38),'#141414'); yy+=10; });
+    hsTexto(x,'— '+rsNombre(r),L+40,y+h-36,HS_M(700,30),'#6b6b6b');
+    y+=h+24;
+  });
+  hsRecuadroAgenda(x,y+16,{borde:'#fff',texto:'#fff',fuente:HS_M(700,36)});
+  hsTexto(x,'con Reservia',W/2,H-36,HS_M(500,24),'rgba(255,255,255,.45)','center');
+}
+// Estilo "Una reseña destacada": papel claro, la cita en serif cursiva grande.
+function rsCita(x,o){
+  const W=1080,H=1920, papel='#f4f1ec', tinta='#17150f', L=100;
+  x.fillStyle=papel; x.fillRect(0,0,W,H);
+  x.fillStyle=o.acento; x.fillRect(0,0,W,18);
+  hsLogoMarca(x,o,L+40,190,46,null);
+  hsTexto(x,o.negocio,L+104,182,HS_M(700,34),tinta);
+  hsTexto(x,'con '+hsNombreProf(o),L+104,224,HS_M(500,28),'#7a756c');
+  const r=o.lista[0];
+  hsTexto(x,'“',L-14,500,HS_SERIF(400,320),o.acento);
+  if(!r){ hsTexto(x,'Marca una reseña para mostrarla.',L,760,HS_M(500,44),'#7a756c'); }
+  else{
+    const txt=r.comentario||'Excelente atención.';
+    let fs=84, lin; do{ lin=rsLineas(x,txt,HS_SERIF(400,fs),W-L*2,9); fs-=6; }while(fs>44&&(lin.length*fs*1.28>540||/…$/.test(lin[lin.length-1]||'')));
+    fs+=6; let y=560;
+    lin.forEach(t=>{ y+=fs*1.28; hsTexto(x,t,L,y,HS_SERIF(400,fs),tinta); });
+    y+=80; rsEstrellas(x,r.puntaje,L,y,54,'#e0a100','#d8d3ca');
+    hsTexto(x,rsNombre(r),L,y+70,HS_M(700,38),tinta);
+    hsTexto(x,(r.servicio?r.servicio+' · ':'')+rsProm(o.prom)+' ★ en '+o.n+' reseña'+(o.n===1?'':'s'),L,y+118,HS_M(500,30),'#7a756c');
+    o._fin=y+118;
+  }
+  hsRecuadroAgenda(x,(o._fin||900)+80,{borde:tinta,texto:tinta,fuente:HS_M(700,36)});
+  hsTexto(x,'con Reservia',W/2,H-36,HS_M(500,24),'#9a958c','center');
+}
+// Estilo "Simple": blanco, el promedio arriba y las reseñas en lista.
+function rsSimple(x,o){
+  const W=1080,H=1920, tinta='#141414', suave='#8a8a8a', linea='#e6e6e6', L=100;
+  x.fillStyle='#fff'; x.fillRect(0,0,W,H);
+  hsLogoMarca(x,o,L+34,170,34,null);
+  hsTexto(x,o.negocio,L+90,162,HS_M(700,36),tinta);
+  hsTexto(x,'con '+hsNombreProf(o),L+90,204,HS_M(500,28),suave);
+  hsTexto(x,rsProm(o.prom),L-6,440,HS_M(300,190),tinta);
+  rsEstrellas(x,Math.round(o.prom),L,520,46,o.acento,linea);
+  hsTexto(x,o.n+' reseña'+(o.n===1?'':'s')+' de clientes',L,590,HS_M(500,34),suave);
+  let y=650;
+  o.lista.forEach(r=>{
+    const lin=r.comentario?rsLineas(x,r.comentario,HS_M(500,40),W-L*2,3):[];
+    const h=40+lin.length*54+60;
+    if(y+h>1330) return;
+    x.fillStyle=linea; x.fillRect(L,y,W-L*2,2);
+    let yy=y+40;
+    lin.forEach(t=>{ yy+=46; hsTexto(x,t,L,yy,HS_M(500,40),tinta); yy+=8; });
+    rsEstrellas(x,r.puntaje,L,yy+50,28,o.acento,linea);
+    hsTexto(x,rsNombre(r),L+180,yy+48,HS_M(700,28),suave);
+    y+=h+30;
+  });
+  x.fillStyle=linea; x.fillRect(L,y,W-L*2,2);
+  hsRecuadroAgenda(x,y+50,{borde:tinta,texto:tinta,fuente:HS_M(700,36)});
+  hsTexto(x,'con Reservia',W/2,H-36,HS_M(500,24),suave,'center');
+}
+function rsBlob(){ return new Promise(r=>document.getElementById('rs-canvas').toBlob(r,'image/jpeg',0.92)); }
+async function rsCompartir(){
+  const link=linkReservaPropio();
+  try{ navigator.clipboard&&navigator.clipboard.writeText(link).catch(()=>{}); }catch(e){}
+  document.getElementById('rs-resumen').innerHTML='Link copiado ✓ En Instagram, agrega el sticker <strong>«Enlace»</strong>, pega el link y ponlo sobre el recuadro <strong>«Reserva aquí»</strong>.';
+  try{
+    const b=await rsBlob(); const f=new File([b],'resenas-'+hoyStr()+'.jpg',{type:'image/jpeg'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],text:'Reserva aquí: '+link}); return; }
+    rsGuardar();
+  }catch(e){ if(e&&e.name!=='AbortError') rsGuardar(); }
+}
+async function rsGuardar(){
+  const b=await rsBlob(); const a=document.createElement('a'); a.href=URL.createObjectURL(b);
+  a.download='resenas-'+hoyStr()+'.jpg'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
 
