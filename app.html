@@ -341,9 +341,7 @@ input[readonly]{background:#111;color:#666;cursor:default}
 .eq-corto{color:var(--text3);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eq-est{white-space:nowrap}
 .eq-ver{margin-left:auto;color:var(--text3);display:flex;align-items:center;gap:4px;white-space:nowrap}
-.eq-ver::after{content:"";flex-shrink:0;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
-.eq-ritmo[open] .eq-ver::after{transform:rotate(-135deg) translateY(-1px)}
-.eq-ritmo-c{padding:0 12px 12px}
+.eq-ritmo[open] .eq-ritmo-c{padding:0 12px 12px}
 .eq-fila{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;border-top:0.5px solid var(--border)}
 .eq-fila span:first-child{color:var(--text3)}
 .eq-hacer{border-radius:8px;padding:10px 12px;margin-top:10px;font-size:12px;line-height:1.55;background:color-mix(in srgb,var(--eq-warn) 12%,transparent)}
@@ -355,10 +353,10 @@ input[readonly]{background:#111;color:#666;cursor:default}
 .eq-invitar:focus-visible{outline:2px solid var(--p1)}
 .eq-mia{font-size:11.5px;color:var(--text3);display:flex;align-items:center;gap:6px}
 .eq-mia::before{content:"";width:6px;height:6px;border-radius:50%;background:#1fae78}
-.eq-res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;align-items:center;margin-bottom:14px;padding:20px 22px}
+.eq-res{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:center;margin-bottom:14px;padding:20px 22px}
 .eq-res-num{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .eq-res-num>div{display:flex;flex-direction:column;gap:4px}
-.eq-res-num span{font-size:11.5px;color:var(--text3)}
+.eq-res-num span{font-size:11.5px;color:var(--text3);white-space:nowrap}
 .eq-res-num b{font-size:22px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .eq-res-bars{display:flex;flex-direction:column;gap:9px}
 .eq-res-fila{display:grid;grid-template-columns:minmax(64px,110px) 1fr auto;align-items:center;gap:10px;font-size:12px}
@@ -366,8 +364,29 @@ input[readonly]{background:#111;color:#666;cursor:default}
 .eq-res-bar{height:8px;border-radius:4px;background:var(--eq-track,color-mix(in srgb,var(--text3) 28%,transparent));overflow:hidden}
 .eq-res-bar i{display:block;height:100%;border-radius:4px;background:var(--p1)}
 .eq-res-val{color:var(--text);font-variant-numeric:tabular-nums;min-width:72px;text-align:right}
+.eq-tres{grid-template-columns:repeat(3,1fr);row-gap:14px}
+.eq-tres>div:nth-child(3n+1){border-left:0;padding-left:0}
+.eq-ocup{display:flex;flex-direction:column;gap:6px}
+.eq-ocup-h,.eq-ocup-l,.eq-prox-h{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--text3)}
+.eq-ocup-h b{font-size:15px;color:var(--text);font-weight:650;font-variant-numeric:tabular-nums}
+.eq-ocup-bar{height:8px;border-radius:4px;background:var(--eq-track);overflow:hidden}
+.eq-ocup-bar i{display:block;height:100%;background:var(--p1);border-radius:4px}
+.eq-prox{margin-top:8px}
+.eq-prox-d{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:6px}
+.eq-prox-d>div{display:flex;flex-direction:column;align-items:center;gap:4px}
+.eq-prox-c{position:relative;width:100%;max-width:26px;height:30px;border-radius:6px;background:var(--eq-track);overflow:hidden;display:block}
+.eq-prox-c i{position:absolute;left:0;right:0;bottom:0;background:var(--p1);opacity:.8}
+.eq-prox-d small{font-size:10px;color:var(--text3)}
+.eq-prox-d .cerrado .eq-prox-c{background:transparent;border:1px dashed var(--eq-track)}
+.eq-prox-d .cerrado small{opacity:.5}
+.eq-res-cab{font-size:10.5px;color:var(--text3);margin-bottom:-3px}
+.eq-res-cab span:last-child{text-align:right}
+.eq-res-fila{grid-template-columns:minmax(64px,110px) 1fr auto 44px}
+.eq-res-oc{color:var(--text3);text-align:right;font-variant-numeric:tabular-nums}
+.eq-res-num{grid-template-columns:repeat(2,1fr);row-gap:16px}
+@media(min-width:1100px){.eq-res-num{grid-template-columns:repeat(4,auto);justify-content:space-between}}
 @media(max-width:720px){.eq-res{grid-template-columns:1fr;gap:18px;padding:16px}.eq-res-num b{font-size:18px}.eq-grid{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){.eq-ring-v,.eq-ver::after{transition:none}}
+@media(prefers-reduced-motion:reduce){.eq-ring-v,.eq-ver svg{transition:none}}
 .notif{position:fixed;bottom:20px;right:20px;background:var(--bg3);border:0.5px solid var(--border);border-radius:9px;padding:11px 16px;font-size:12px;color:var(--text);z-index:999;transform:translateY(80px);opacity:0;transition:all 0.25s;box-shadow:0 4px 20px rgba(0,0,0,0.6)}
 .notif.show{transform:translateY(0);opacity:1}
 .notif.ok{border-color:#00e096;color:#00e096;background:#001a0d}
@@ -8706,6 +8725,64 @@ function detalleRitmo(b,m){
 // Se mantiene para quien lo use fuera de las tarjetas.
 function bloqueRitmo(b){ return detalleRitmo(b,metricasProfesional(b)); }
 
+// ─── Ocupación ───
+// Disponible = horario del local (o de su sucursal) menos colación y bloqueos
+// del profesional. Ocupado = minutos de sus citas (duración del servicio).
+// Por día se toma lo mayor entre reservas activas y visitas atendidas: así
+// cuentan los que llegaron sin reserva y no se duplica lo que se agendó y
+// después se cobró.
+const _EQ_FUERA=['Cancelada','No asistió'];
+let _eqIdx=null;
+function _eqIndiceOcupado(){
+  if(_eqIdx) return _eqIdx;
+  const r={}, v={};
+  (S.reservas||[]).forEach(x=>{ if(!x.fecha||!x.barbero_nombre||_EQ_FUERA.includes(x.estado)) return; const k=x.barbero_nombre+'|'+x.fecha; r[k]=(r[k]||0)+resolveServicioInfo(x.servicio).dur; });
+  (S.visitas||[]).forEach(x=>{ if(!x.fecha||!x.barbero_nombre||_EQ_FUERA.includes(x.estado)) return; const k=x.barbero_nombre+'|'+x.fecha; v[k]=(v[k]||0)+resolveServicioInfo(x.servicio).dur; });
+  _eqIdx={r,v}; setTimeout(()=>{_eqIdx=null;},0);
+  return _eqIdx;
+}
+function _eqUnion(bandas){
+  const t=bandas.map(b=>[b.ini,b.fin]).sort((a,b)=>a[0]-b[0]); let tot=0, cur=null;
+  for(const [a,z] of t){ if(!cur||a>cur[1]){ if(cur) tot+=cur[1]-cur[0]; cur=[a,z]; } else cur[1]=Math.max(cur[1],z); }
+  if(cur) tot+=cur[1]-cur[0]; return tot;
+}
+function minutosDisponibles(b,fecha){
+  const hor=b.sucursal_id?horarioDeSuc(b.sucursal_id):S.horario;
+  return Math.max(0,1440-_eqUnion(agendaBandas(fecha,hor,S.bloqueos,b.id,0,1440)));
+}
+function ocupacionDia(b,fecha){
+  const disp=minutosDisponibles(b,fecha), ix=_eqIndiceOcupado(), k=b.nombre+'|'+fecha;
+  const ocup=Math.min(disp,Math.max(ix.r[k]||0,ix.v[k]||0));
+  return {fecha,disp,ocup,pct:disp?Math.round(ocup/disp*100):null};
+}
+function ocupacion(b,fechas){
+  const dias=fechas.map(f=>ocupacionDia(b,f));
+  const disp=dias.reduce((s,d)=>s+d.disp,0), ocup=dias.reduce((s,d)=>s+d.ocup,0);
+  return {dias,disp,ocup,libre:disp-ocup,pct:disp?Math.round(ocup/disp*100):null};
+}
+// Fechas del mes hasta hoy y de los 7 días que vienen.
+function _eqFechas(){
+  const [Y,M,D]=ahoraEnChile().fecha.split('-').map(Number);
+  const mes=[], prox=[];
+  for(let d=1;d<=D;d++) mes.push(_fechaISO(new Date(Y,M-1,d)));
+  for(let i=1;i<=7;i++) prox.push(_fechaISO(new Date(Y,M-1,D+i)));
+  return {mes,prox};
+}
+const _eqHoras=min=>{ const h=min/60; return (h>=10?Math.round(h):Math.round(h*10)/10).toString().replace('.',',')+' h'; };
+function _eqOcupacionHtml(o,prox){
+  const pct=o.pct??0, letra=['D','L','M','M','J','V','S'];
+  return `<div class="eq-ocup">
+    <div class="eq-ocup-h"><span>Ocupación del mes</span><b>${o.pct==null?'—':pct+'%'}</b></div>
+    <div class="eq-ocup-bar" role="img" aria-label="${pct}% ocupado, ${100-pct}% libre"><i style="width:${pct}%"></i></div>
+    <div class="eq-ocup-l"><span>${_eqHoras(o.ocup)} con clientes</span><span>${o.pct==null?'Sin horario':`${100-pct}% libre · ${_eqHoras(o.libre)}`}</span></div>
+    <div class="eq-prox">
+      <div class="eq-prox-h"><span>Próximos 7 días</span><span>${prox.pct==null?'—':`${_eqHoras(prox.libre)} libres`}</span></div>
+      <div class="eq-prox-d">${prox.dias.map(d=>{ const dow=new Date(d.fecha+'T12:00:00').getDay(), dd=Number(d.fecha.slice(8));
+        return d.disp?`<div title="${letra[dow]} ${dd}: ${d.pct}% ocupado · ${_eqHoras(d.disp-d.ocup)} libres"><span class="eq-prox-c"><i style="height:${Math.max(d.pct?6:0,d.pct)}%"></i></span><small>${letra[dow]}</small></div>`
+          :`<div class="cerrado" title="${letra[dow]} ${dd}: no atiende"><span class="eq-prox-c"></span><small>${letra[dow]}</small></div>`; }).join('')}</div>
+    </div>
+  </div>`;
+}
 // Números del mes de un profesional (ventas, comisión, ticket, recurrentes, nota).
 function datosProfesional(b){
   const hoyS=ahoraEnChile().fecha, mes=hoyS.slice(0,7), [Y,M,D]=hoyS.split('-').map(Number);
@@ -8730,7 +8807,18 @@ function datosProfesional(b){
   const ids=new Set(S.visitas.filter(v=>v.barbero_nombre===b.nombre).map(v=>v.id));
   const notas=(S.encuestas||[]).filter(e=>e.puntaje!=null&&ids.has(e.visita_id)).map(e=>Number(e.puntaje));
   const nota=notas.length?notas.reduce((a,c)=>a+c,0)/notas.length:null;
-  return {citas:vs.length,ventas,ventasAnt,com,ticket,clientes:clientes.length,recurrentes,nota,nNotas:notas.length};
+  // Clientes nuevos: su primera visita en el negocio (con quien sea) fue este
+  // mes y con este profesional.
+  const primera={}; S.visitas.forEach(v=>{ if(v.cliente_id&&v.fecha&&(!primera[v.cliente_id]||v.fecha<primera[v.cliente_id].fecha)) primera[v.cliente_id]=v; });
+  const nuevos=clientes.filter(c=>primera[c]&&primera[c].barbero_nombre===b.nombre&&primera[c].fecha.startsWith(mes)).length;
+  // Faltas: reservas del mes hasta hoy marcadas "No asistió" sobre las que
+  // debían ocurrir (sin contar canceladas).
+  const resMes=(S.reservas||[]).filter(r=>r.barbero_nombre===b.nombre&&r.fecha&&r.fecha.startsWith(mes)&&r.fecha<=hoyS&&r.estado!=='Cancelada');
+  const faltas=resMes.filter(r=>r.estado==='No asistió').length;
+  const F=_eqFechas(), ocMes=ocupacion(b,F.mes), ocProx=ocupacion(b,F.prox);
+  const porHora=ocMes.disp?Math.round(servicios/(ocMes.disp/60)):0;
+  return {citas:vs.length,ventas,ventasAnt,com,ticket,clientes:clientes.length,recurrentes,nota,nNotas:notas.length,
+    nuevos,faltas,faltasPct:resMes.length?Math.round(faltas/resMes.length*100):null,ocMes,ocProx,porHora};
 }
 function _eqDeltaPlata(cur,prev){
   if(!prev) return cur?'<span class="eq-delta">primer mes</span>':'';
@@ -8747,18 +8835,22 @@ function resumenEquipo(){
   const filas=act.map(b=>({b,d:datosProfesional(b)})).sort((x,y)=>y.d.ventas-x.d.ventas||y.d.citas-x.d.citas);
   const tot=filas.reduce((s,f)=>({citas:s.citas+f.d.citas,ventas:s.ventas+f.d.ventas}),{citas:0,ventas:0});
   const max=Math.max(...filas.map(f=>f.d.ventas),1);
+  const oc=filas.reduce((s,f)=>({disp:s.disp+f.d.ocMes.disp,ocup:s.ocup+f.d.ocMes.ocup}),{disp:0,ocup:0});
+  const libreProx=filas.reduce((s,f)=>s+f.d.ocProx.libre,0);
   const nomMes=new Date(ahoraEnChile().fecha+'T12:00:00').toLocaleDateString('es-CL',{month:'long'});
   el.hidden=false;
   el.innerHTML=`<div class="eq-res-num">
-      <div><span>Citas en ${nomMes}</span><b>${tot.citas}</b></div>
-      <div><span>Ventas del equipo</span><b>${fmt(tot.ventas)}</b></div>
-      <div><span>Ticket promedio</span><b>${tot.citas?fmt(filas.reduce((s,f)=>s+f.d.ticket*f.d.citas,0)/tot.citas):'—'}</b></div>
+      <div><span>Ventas en ${nomMes}</span><b>${fmt(tot.ventas)}</b></div>
+      <div><span>Citas del mes</span><b>${tot.citas}</b></div>
+      <div><span>Ocupación del equipo</span><b>${oc.disp?Math.round(oc.ocup/oc.disp*100)+'%':'—'}</b></div>
+      <div title="Horas sin clientes agendados en los próximos 7 días, sumando a todo el equipo"><span>Libre próximos 7 días</span><b>${_eqHoras(libreProx)}</b></div>
     </div>
-    <div class="eq-res-bars" role="list" aria-label="Ventas por profesional este mes">
+    <div class="eq-res-bars" role="list" aria-label="Ventas y ocupación por profesional este mes"><div class="eq-res-fila eq-res-cab" aria-hidden="true"><span></span><span>Ventas del mes</span><span></span><span>Ocup.</span></div>
       ${filas.map(f=>`<div class="eq-res-fila" role="listitem" title="${escHtml(f.b.nombre)}: ${fmt(f.d.ventas)} · ${f.d.citas} citas">
         <span class="eq-res-nom">${escHtml(f.b.nombre)}</span>
         <span class="eq-res-bar"><i style="width:${(f.d.ventas/max*100).toFixed(1)}%"></i></span>
-        <span class="eq-res-val">${fmt(f.d.ventas)}</span></div>`).join('')}
+        <span class="eq-res-val">${fmt(f.d.ventas)}</span>
+        <span class="eq-res-oc" title="Ocupación del mes">${f.d.ocMes.pct==null?'—':f.d.ocMes.pct+'%'}</span></div>`).join('')}
     </div>`;
 }
 
@@ -8808,13 +8900,17 @@ function renderProfesionals(){
         </div>
       </div>
       ${_eqBarritas(_eqUltimos30(b.nombre))}
+      ${_eqOcupacionHtml(d.ocMes,d.ocProx)}
       <div class="eq-tres">
         <div><span>Ticket promedio</span><b>${d.ticket?fmt(d.ticket):'—'}</b></div>
         <div title="De los clientes que atendió este mes, cuántos ya se habían atendido con él antes"><span>Recurrentes</span><b>${d.recurrentes==null?'—':d.recurrentes+'%'}</b></div>
         <div title="${d.nNotas?`Promedio de ${d.nNotas} encuesta${d.nNotas===1?'':'s'} de los últimos 60 días`:'Sin encuestas respondidas'}"><span>Nota clientes</span><b>${d.nota==null?'—':d.nota.toFixed(1).replace('.',',')+'<small> /5</small>'}</b></div>
+        <div title="Lo que generó en servicios por cada hora que tuvo disponible en su horario este mes"><span>Por hora disponible</span><b>${d.porHora?fmt(d.porHora):'—'}</b></div>
+        <div title="Clientes que vinieron por primera vez al negocio este mes y lo hicieron con él"><span>Clientes nuevos</span><b>${d.nuevos}</b></div>
+        <div title="Reservas de este mes marcadas como No asistió"><span>Faltas</span><b>${d.faltasPct==null?'—':d.faltasPct+'%'}${d.faltas?`<small> (${d.faltas})</small>`:''}</b></div>
       </div>
       ${b.activo?`<details class="eq-ritmo">
-        <summary><span class="eq-dot eq-${est[0]}"></span><span class="eq-est">${est[1]}</span><span class="eq-corto">${corto}</span><span class="eq-ver">Ver ritmo</span></summary>
+        <summary><span class="eq-dot eq-${est[0]}"></span><span class="eq-est">${est[1]}</span><span class="eq-corto">${corto}</span><span class="eq-ver">Ver ritmo<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary>
         <div class="eq-ritmo-c">${detalleRitmo(b,m)}</div>
       </details>`:''}
       ${b.activo&&!b.auth_user_id?`<button class="eq-invitar fn-mi_agenda" onclick="abrirInvitarProfesional('${b.id}')" title="Crear cuenta de Mi Agenda">Invitar a Mi Agenda</button>`:''}
