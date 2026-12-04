@@ -791,7 +791,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     </div>
     <div class="nav-item" data-page="citas" onclick="nav('citas')">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-      <span>Citas</span>
+      <span>Atenciones</span>
     </div>
     <div class="nav-item" data-page="agenda" onclick="nav('agenda')">
       <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/></svg>
@@ -877,7 +877,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <span id="suc-etiqueta" style="display:none;font-size:12px;color:var(--text2);white-space:nowrap"></span>
     <button class="btn btn-ghost btn-sm" id="btn-app-movil" onclick="abrirAppMovil()" title="Links para instalar la app en el celular">📱 App móvil</button>
     <button class="btn btn-ghost btn-sm" onclick="openM('m-reserva')">+ Reserva</button>
-    <button class="btn btn-primary btn-sm" onclick="openM('m-cita')">+ Cita</button>
+    <button class="btn btn-primary btn-sm" onclick="openM('m-cita')" title="Registrar una atención sin reserva previa">+ Atención</button>
     <button class="m-plus m-solo" onclick="mAbrir('m-sheet-nuevo')" aria-label="Nuevo">+</button>
   </div>
 </div>
@@ -3308,7 +3308,7 @@ function nav(page){
   if(ni)ni.classList.add('active');
   document.querySelectorAll('#mnav button').forEach(b=>b.classList.toggle('on',b.dataset.page===page||(b.dataset.page==='mas'&&!['inicio','agenda','reservas','clientes','caja'].includes(page))));
   if(esMovil()) window.scrollTo(0,0);
-  const titles={inicio:S.barberia?.nombre||'Inicio',reportes:'Reportes y análisis',agenda:'Agenda',dashboard:'Dashboard',clientes:'Clientes',citas:'Citas',reservas:'Reservas',vip:'Club VIP',mensajes:'Mensajes automáticos',inventario:'Inventario',caja:'Caja del día',impuestos:'Impuestos',gift:'Gift cards',promos:'Promociones',costos:'Costos e IVA',sueldos:'Sueldos',profesionals:'Equipo',config:'Configuración',boletas:'Boletas'};
+  const titles={inicio:S.barberia?.nombre||'Inicio',reportes:'Reportes y análisis',agenda:'Agenda',dashboard:'Dashboard',clientes:'Clientes',citas:'Atenciones',reservas:'Reservas',vip:'Club VIP',mensajes:'Mensajes automáticos',inventario:'Inventario',caja:'Caja del día',impuestos:'Impuestos',gift:'Gift cards',promos:'Promociones',costos:'Costos e IVA',sueldos:'Sueldos',profesionals:'Equipo',config:'Configuración',boletas:'Boletas'};
   document.getElementById('page-title').textContent=titles[page]||page;
   // costos entra por entrarCostos y no por renderCostos: resetea el período al
   // mes en curso cada vez que se abre la pantalla.
