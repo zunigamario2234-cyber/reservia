@@ -126,6 +126,75 @@ tr:hover td{background:#12142a}
 .b-purple{background:#0f0020;color:#c084f5}
 .b-orange{background:#1a0a00;color:#ff9944}
 .b-gris{background:var(--bg3);color:var(--text3)}
+.sld{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.sld-intro h2{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em;color:var(--text)}
+.sld-intro p{margin:0;font-size:15px;color:var(--text2)}
+.sld-per{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sld-per button{height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--border2);background:var(--bg2);color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.sld-per button.on{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:600}
+.sld-fechas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sld-fechas label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text2);text-transform:none;letter-spacing:0;margin:0}
+.sld-fechas input{width:100%;height:42px;box-sizing:border-box}
+.sld-total{background:var(--p1);color:#fff;border-radius:20px;padding:18px 20px}
+.sld-total .t1{font-size:14px;opacity:.85}
+.sld-total .t2{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+.sld-total .t3{font-size:13px;opacity:.85;margin-top:4px}
+.sld-card{background:var(--bg2);border:0.5px solid var(--border);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.sld-cab{display:flex;align-items:center;gap:12px}
+.sld-av{width:44px;height:44px;border-radius:22px;background:var(--bg4);color:var(--text);font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.sld-av img{width:100%;height:100%;object-fit:cover}
+.sld-nom{font-size:17px;font-weight:700;color:var(--text)}
+.sld-sub{font-size:13px;color:var(--text2)}
+.sld-est{font-size:12px;font-weight:700;padding:5px 10px;border-radius:12px;white-space:nowrap}
+.sld-est.pend{background:rgba(224,160,48,.16);color:#c07d10}
+.sld-est.ok{background:rgba(0,180,110,.14);color:#0a8a55}
+.sld-monto .l{font-size:13px;color:var(--text2)}
+.sld-monto .v{font-size:32px;font-weight:800;letter-spacing:-.02em;color:var(--text)}
+.sld-lineas{display:flex;flex-direction:column;gap:10px;font-size:15px;border-top:0.5px solid var(--border);padding-top:14px;color:var(--text)}
+.sld-lineas div{display:flex;justify-content:space-between;gap:12px}
+.sld-lineas b{font-weight:600;white-space:nowrap}
+.sld-lineas .menos{color:#c0503c}
+.sld-lineas .chico{font-size:13px;color:var(--text3)}
+.sld-acc{display:flex;gap:8px;flex-wrap:wrap}
+.sld-acc button{flex:1;min-width:140px;height:46px;border-radius:14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;border:1px solid var(--border2);background:var(--bg3);color:var(--text)}
+.sld-acc button.prim{background:var(--text);color:var(--bg);border-color:var(--text)}
+.sld-pagado{opacity:.85}
+.sld-nota{font-size:12px;color:var(--text3);text-align:center;line-height:1.5}
+.cobro2{padding-bottom:0}
+.cob2-hdr{display:flex;align-items:flex-start;gap:12px;margin-bottom:6px}
+.cob2-nombre{font-size:22px;font-weight:800;letter-spacing:-.01em;color:var(--text);line-height:1.2}
+.cob2-sub{font-size:13px;color:var(--text2);line-height:1.5}
+.cob2-card{background:var(--bg2);border-radius:16px;padding:14px;margin-bottom:14px}
+.cob2-card #cob-lineas>div,.cob2-card #cob-prods>div{background:transparent!important;padding:6px 0!important;font-size:14px!important;border-bottom:0.5px solid var(--border);border-radius:0!important;margin:0!important}
+.cob2-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.cob2-chip{height:38px;padding:0 14px;border-radius:19px;border:1px dashed var(--border2);background:transparent;color:var(--text2);font:inherit;font-size:13px;cursor:pointer}
+.cob2-chip.on{border-style:solid;color:var(--text)}
+#cob-ajustes{margin-top:12px;padding-top:4px;border-top:0.5px solid var(--border)}
+.cob2-label{font-size:13px;font-weight:700;color:var(--text2);margin:12px 2px 8px}
+.cob2-pills{display:flex;gap:8px;flex-wrap:wrap}
+.cob2-pill{min-width:58px;height:42px;padding:0 14px;border-radius:12px;border:1.5px solid var(--border2);background:var(--bg);color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.cob2-pill.on{border-color:var(--p1);background:var(--p1);color:#fff}
+.cob2-otro{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--text2)}
+.cob2-otro>span:first-child{min-width:96px}
+.cob2-otro input{max-width:150px;height:40px}
+.cob2-metodos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.cob2-met{min-height:66px;border-radius:14px;border:2px solid var(--border2);background:var(--bg2);color:var(--text);font:inherit;text-align:left;padding:10px 14px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.cob2-met b{font-size:16px}
+.cob2-met small{font-size:12px;color:var(--text3)}
+.cob2-met.on{border-color:var(--p1);background:var(--p1);color:#fff}
+.cob2-met.on small{color:rgba(255,255,255,.8)}
+.cob2-met:disabled{opacity:.45;cursor:default}
+.cob2-gift{margin:0 2px 14px;font-size:13px}
+.cob2-gift summary,.cob2-detalle summary{cursor:pointer;color:var(--text2);text-decoration:underline;list-style:none;padding:6px 0}
+.cob2-gift summary::-webkit-details-marker,.cob2-detalle summary::-webkit-details-marker{display:none}
+#cob-billetes .btn{height:42px;font-size:14px;border-radius:12px;flex:1}
+#cob-vuelto{font-size:15px!important}
+.cob2-total{padding:4px 2px 0;font-size:15px}
+.cob2-monto{font-size:26px;font-weight:800;color:var(--text)}
+.cob2-pie{position:sticky;bottom:0;background:var(--bg3);padding:12px 0 16px;margin-top:10px;display:flex;flex-direction:column;gap:6px;border-top:0.5px solid var(--border)}
+.cob2-cobrar{width:100%;height:56px;border-radius:14px;border:none;background:var(--p1);color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+.cob2-cobrar:disabled{opacity:.55;cursor:default}
+.cob2-cancelar{background:none;border:none;color:var(--text3);font:inherit;font-size:13px;padding:6px;cursor:pointer}
 .anu-l{display:flex;justify-content:space-between;gap:10px;padding:8px 0;font-size:13px;border-top:0.5px solid var(--border2)}
 .anu-l:first-child{border-top:none}
 .anu-l span:first-child{min-width:0}
@@ -608,6 +677,10 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <div class="nav-item" data-page="profesionals" onclick="nav('profesionals')">
       <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
       <span>Profesionals</span>
+    </div>
+    <div class="nav-item" data-page="sueldos" onclick="nav('sueldos')">
+      <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>
+      <span>Sueldos</span>
     </div>
     <div class="nav-item" data-page="reportes" onclick="nav('reportes')">
       <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
@@ -1457,6 +1530,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
 
 
 <!-- REPORTES -->
+<div id="p-sueldos" class="page"><div class="sld" id="sld"></div></div>
 <div id="p-reportes" class="page">
   <div class="tabs">
     <div class="tab active" onclick="switchTab(this,'rep-resumen')">📊 Resumen</div>
@@ -1814,67 +1888,54 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
 </div>
 
 <div class="overlay" id="m-cobro">
-  <div class="modal" style="max-width:520px">
-    <div class="modal-hdr"><span class="modal-title">Cobrar</span><button class="xbtn" onclick="closeM('m-cobro')">×</button></div>
+  <div class="modal cobro2" style="max-width:520px">
+    <div class="cob2-hdr">
+      <div style="flex:1;min-width:0">
+        <div id="cob-quien" class="cob2-sub"></div>
+        <div id="cob-cliente" class="cob2-nombre">Cobrar</div>
+      </div>
+      <button class="xbtn" aria-label="Cerrar" onclick="closeM('m-cobro')">×</button>
+    </div>
+    <div id="cob-resumen" class="cob2-sub" style="margin-bottom:10px"></div>
+    <div id="cob-aviso-precio" style="display:none;background:rgba(224,80,80,0.12);border:0.5px solid #e05050;color:#ff8f8f;border-radius:10px;padding:10px;font-size:12px;line-height:1.5;margin-bottom:12px"></div>
 
-    <div id="cob-resumen" style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:12px"></div>
-    <div id="cob-aviso-precio" style="display:none;background:rgba(224,80,80,0.12);border:0.5px solid #e05050;color:#ff8f8f;border-radius:8px;padding:10px;font-size:11px;line-height:1.5;margin-bottom:12px"></div>
-
-    <!-- Las líneas del cobro. Con una sola reserva se ve igual que antes (una
-         fila sin ×): el cobro individual es el caso N=1 del conjunto, no un
-         camino aparte. -->
-    <div class="fg">
-      <label>Líneas del cobro</label>
-      <div id="cob-lineas" style="margin-bottom:8px"></div>
-      <div id="cob-prods" style="margin-bottom:8px"></div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="abrirAgregarReserva()">+ Agregar otra reserva</button>
-        <button type="button" class="btn btn-ghost btn-sm fn-inventario" onclick="abrirAgregarProducto()">+ Agregar producto</button>
+    <!-- Lo que se cobra. Propina, descuento y productos quedan a mano pero
+         plegados: lo normal es cobrar el servicio tal cual. -->
+    <div class="cob2-card">
+      <div id="cob-lineas"></div>
+      <div id="cob-prods"></div>
+      <div class="cob2-chips">
+        <button type="button" class="cob2-chip fn-inventario" onclick="abrirAgregarProducto()">+ Producto</button>
+        <button type="button" class="cob2-chip" onclick="abrirAgregarReserva()">+ Otra reserva</button>
+        <button type="button" class="cob2-chip" id="cob-ajustes-btn" onclick="cobroToggleAjustes()">+ Propina o descuento</button>
+      </div>
+      <div id="cob-ajustes" hidden>
+        <div class="cob2-label">Propina</div>
+        <div id="cob-prop-btns" class="cob2-pills"></div>
+        <div class="cob2-otro"><span>Otro monto</span><input id="cob-propina" type="number" min="0" inputmode="numeric" placeholder="$0" oninput="cobroPropinaEditada()"></div>
+        <div class="cob2-label">Descuento</div>
+        <div id="cob-desc-btns" class="cob2-pills"></div>
+        <div class="cob2-otro"><span>Otro %</span><input id="cob-desc-pct" type="number" min="0" max="100" inputmode="numeric" placeholder="0" oninput="cobroDescuentoEditado()"><span id="cob-desc-monto" class="cob2-sub"></span></div>
+        <div class="cob2-otro"><span>Precio final</span><input id="cob-final" type="number" min="0" inputmode="numeric" oninput="cobroPrecioEditado()"></div>
+        <div class="cob2-otro" style="opacity:.75"><span>Precio de lista</span><input id="cob-lista" type="text" readonly></div>
       </div>
     </div>
 
-    <div class="fg"><label>Precio de lista</label><input id="cob-lista" type="text" readonly></div>
+    <div class="cob2-label">¿Cómo paga?</div>
+    <div id="cob-metodos" class="cob2-metodos"></div>
+    <select id="cob-metodo" hidden onchange="cobroVuelto(true)"></select>
 
-    <div class="fg">
-      <label>Descuento</label>
-      <div id="cob-desc-btns" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"></div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <input id="cob-desc-pct" type="number" min="0" max="100" placeholder="0" oninput="cobroDescuentoEditado()" style="max-width:90px">
-        <span style="font-size:12px;color:var(--text3)">%</span>
-        <span id="cob-desc-monto" style="font-size:12px;color:var(--text3);margin-left:auto"></span>
-      </div>
-    </div>
-
-    <!-- El precio final MANDA: el % de arriba lo escribe, pero si lo editas a
-         mano el % se descarta (no se puede guardar un % que ya no explica el
-         monto). -->
-    <div class="fg"><label>Precio final ($)</label><input id="cob-final" type="number" min="0" oninput="cobroPrecioEditado()"></div>
-
-    <div class="fg">
-      <label>Propina</label>
-      <div id="cob-prop-btns" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"></div>
-      <input id="cob-propina" type="number" min="0" placeholder="0" oninput="cobroPropinaEditada()">
-    </div>
-
-    <div style="background:var(--bg2);border-radius:10px;padding:12px;margin:14px 0">
-      <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:700"><span>Total a cobrar</span><span id="cob-total" class="gold">$0</span></div>
-      <div id="cob-abono" style="display:none;margin-top:8px;padding-top:8px;border-top:0.5px solid var(--border);font-size:12px;color:var(--p1);line-height:1.6"></div>
-      <div id="cob-desglose" style="font-size:11px;color:var(--text3);line-height:1.6;margin-top:6px"></div>
-    </div>
-
-    <div class="fg fn-gift">
-      <label>Gift card (opcional)</label>
-      <div style="display:flex;gap:8px">
+    <details class="cob2-gift fn-gift" id="cob-gift-det">
+      <summary>Paga con gift card</summary>
+      <div style="display:flex;gap:8px;margin-top:10px">
         <input id="cob-gift-codigo" type="text" placeholder="GC-XXXX-XXXX" autocomplete="off" style="text-transform:uppercase" onkeydown="if(event.key==='Enter'){event.preventDefault();cobroAplicarGift();}">
         <button type="button" class="btn btn-ghost btn-sm" id="cob-gift-btn" onclick="cobroAplicarGift()">Aplicar</button>
       </div>
-      <div id="cob-gift-msg" style="font-size:11px;line-height:1.5;margin-top:6px"></div>
-    </div>
-
-    <div class="fg"><label>Método de pago</label><select id="cob-metodo" onchange="cobroVuelto(true)"></select></div>
+      <div id="cob-gift-msg" style="font-size:12px;line-height:1.5;margin-top:6px"></div>
+    </details>
 
     <!-- Cobro con terminal Mercado Pago Point (solo si el negocio lo activó). -->
-    <div id="cob-point" style="display:none;background:var(--bg2);border-radius:10px;padding:12px;margin-bottom:14px">
+    <div id="cob-point" class="cob2-card" style="display:none">
       <div style="font-size:12px;color:var(--text2);margin-bottom:8px">Terminal Point: <strong id="cob-point-nombre"></strong></div>
       <button type="button" class="btn btn-primary" id="cob-point-btn" onclick="cobrarConPoint()">Cobrar con Point</button>
       <div id="cob-point-propina" style="display:none;font-size:12px;color:var(--text2);margin-top:8px;line-height:1.5"></div>
@@ -1885,16 +1946,22 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     </div>
 
     <!-- Solo con efectivo: el monto que te entregan y el vuelto. No se guarda, es para no calcular de cabeza en el mostrador. -->
-    <div id="cob-efectivo" style="display:none;background:var(--bg2);border-radius:10px;padding:12px;margin-bottom:14px">
-      <label style="display:block;font-size:12px;color:var(--text2);margin-bottom:6px">Efectivo recibido ($)</label>
+    <div id="cob-efectivo" class="cob2-card" style="display:none">
+      <div class="cob2-label" style="margin:0 0 8px">¿Con cuánto paga?</div>
       <div id="cob-billetes" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
       <input id="cob-recibido" type="number" min="0" inputmode="numeric" placeholder="Monto que te entregan" oninput="cobroVuelto()">
       <div id="cob-vuelto" style="margin-top:10px;font-size:13px;line-height:1.5"></div>
     </div>
 
-    <div class="modal-footer" style="display:flex;gap:8px;margin-top:8px">
-      <button class="btn btn-primary" id="cob-btn" onclick="confirmarCobro()">Registrar cobro</button>
-      <button class="btn btn-ghost" onclick="closeM('m-cobro')">Cancelar</button>
+    <div class="cob2-total">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Total</span><span id="cob-total" class="cob2-monto">$0</span></div>
+      <div id="cob-abono" style="display:none;margin-top:8px;padding-top:8px;border-top:0.5px solid var(--border);font-size:12px;color:var(--p1);line-height:1.6"></div>
+      <details class="cob2-detalle"><summary>Ver detalle e IVA</summary><div id="cob-desglose" style="font-size:12px;color:var(--text3);line-height:1.6;margin-top:6px"></div></details>
+    </div>
+
+    <div class="cob2-pie">
+      <button class="cob2-cobrar" id="cob-btn" onclick="confirmarCobro()">Cobrar</button>
+      <button class="cob2-cancelar" onclick="closeM('m-cobro')">Cancelar</button>
     </div>
   </div>
 </div>
@@ -3035,11 +3102,11 @@ function nav(page){
   if(ni)ni.classList.add('active');
   document.querySelectorAll('#mnav button').forEach(b=>b.classList.toggle('on',b.dataset.page===page||(b.dataset.page==='mas'&&!['inicio','agenda','reservas','clientes','caja'].includes(page))));
   if(esMovil()) window.scrollTo(0,0);
-  const titles={inicio:S.barberia?.nombre||'Inicio',reportes:'Reportes y análisis',agenda:'Agenda',dashboard:'Dashboard',clientes:'Clientes',citas:'Citas',reservas:'Reservas',vip:'Club VIP',mensajes:'Mensajes automáticos',inventario:'Inventario',caja:'Caja del día',impuestos:'Impuestos',gift:'Gift cards',promos:'Promociones',costos:'Costos e IVA',profesionals:'Equipo',config:'Configuración',boletas:'Boletas'};
+  const titles={inicio:S.barberia?.nombre||'Inicio',reportes:'Reportes y análisis',agenda:'Agenda',dashboard:'Dashboard',clientes:'Clientes',citas:'Citas',reservas:'Reservas',vip:'Club VIP',mensajes:'Mensajes automáticos',inventario:'Inventario',caja:'Caja del día',impuestos:'Impuestos',gift:'Gift cards',promos:'Promociones',costos:'Costos e IVA',sueldos:'Sueldos',profesionals:'Equipo',config:'Configuración',boletas:'Boletas'};
   document.getElementById('page-title').textContent=titles[page]||page;
   // costos entra por entrarCostos y no por renderCostos: resetea el período al
   // mes en curso cada vez que se abre la pantalla.
-  const renders={inicio:renderInicio,reportes:renderReporteResumen,agenda:renderAgenda,dashboard:renderDashboard,clientes:renderClientes,citas:renderVisitas,reservas:renderReservas,vip:renderVIP,mensajes:renderMensajes,inventario:renderInventario,caja:renderCaja,impuestos:renderImpuestos,gift:renderGiftCards,costos:entrarCostos,profesionals:renderProfesionals,config:renderConfig,boletas:bltEntrar,promos:renderPromos};
+  const renders={inicio:renderInicio,reportes:renderReporteResumen,agenda:renderAgenda,dashboard:renderDashboard,clientes:renderClientes,citas:renderVisitas,reservas:renderReservas,vip:renderVIP,mensajes:renderMensajes,inventario:renderInventario,caja:renderCaja,impuestos:renderImpuestos,gift:renderGiftCards,costos:entrarCostos,profesionals:renderProfesionals,config:renderConfig,boletas:bltEntrar,promos:renderPromos,sueldos:renderSueldos};
   if(renders[page])renders[page]();
 }
 function switchTab(el,tid){
@@ -5039,8 +5106,8 @@ async function eliminarReservaModal(id){
 // porque adentro de `valor` inflaría el IVA débito —IVA sobre plata que no es
 // venta— y entraría al reparto de comisión sin que nadie lo decidiera.
 // Ver migration_precio_descuento_propina.sql.
-const DESCUENTO_TRAMOS=[0,10,15,20];
-const PROPINA_TRAMOS=[0,5,10,15,20];
+const DESCUENTO_TRAMOS=[10,15,20];
+const PROPINA_TRAMOS=[5,10,15,20];
 let COBRO_CTX=null;
 
 // Misma precedencia que resolveServicioInfo(): id primero, nombre después.
@@ -5432,7 +5499,7 @@ function abrirCobro(id){
   if(r.procesado){notify('Esta reserva ya fue cobrada','warn');return;}
   COBRO_CTX={lineas:[cobroLineaDesde(r)],productos:[],descPct:null,propinaPct:null};
   const abPend=(r.abono_estado==='Pendiente'||r.abono_estado==='Por confirmar')?`<br><span style="color:#e0a030">⚠️ El abono de ${fmt(r.abono_monto||0)} aún no está confirmado.</span>`:'';
-  cobroMontarModal(`Cobro del <strong>${r.fecha}</strong>${abPend}`);
+  cobroMontarModal(abPend?abPend.replace(/^<br>/,''):'',{cliente:r.nombre_cliente||'Cliente',sub:`${fFechaLinda(r.fecha)} · ${fmtHora(r.hora)}${r.barbero_nombre?' · con '+r.barbero_nombre:''}`});
 }
 
 // Venta de productos SIN ninguna reserva: alguien entra, compra un shampoo y
@@ -5448,7 +5515,7 @@ function abrirCobro(id){
 // el profesional sigue siendo obligatorio, así que hay que pasar por ahí igual.
 function abrirVentaProducto(productoId){
   COBRO_CTX={lineas:[],productos:[],descPct:null,propinaPct:null};
-  cobroMontarModal(`Venta directa — <strong>${ahoraEnChile().fecha}</strong>`);
+  cobroMontarModal('',{cliente:'Venta de productos',sub:fFechaLinda(ahoraEnChile().fecha)});
   abrirAgregarProducto();
   if(productoId){
     const p=S.inventario.find(x=>x.id===productoId);
@@ -5461,18 +5528,22 @@ function abrirVentaProducto(productoId){
 
 // Lo común a las dos puertas de entrada. Antes vivía dentro de abrirCobro() y
 // leía COBRO_CTX.lineas[0] sin guardia: con cero líneas reventaba.
-function cobroMontarModal(resumenHtml){
+function cobroMontarModal(resumenHtml,cab){
   const lista=COBRO_CTX.lineas.reduce((s,l)=>s+l.lista,0);
   openM('m-cobro');
-  document.getElementById('cob-resumen').innerHTML=resumenHtml;
+  document.getElementById('cob-resumen').innerHTML=resumenHtml||'';
+  document.getElementById('cob-cliente').textContent=(cab&&cab.cliente)||'Cobrar';
+  document.getElementById('cob-quien').textContent=(cab&&cab.sub)||'';
+  document.getElementById('cob-ajustes').hidden=true;
+  document.getElementById('cob-gift-det').open=false;
   document.getElementById('cob-desc-pct').value='';
   document.getElementById('cob-final').value=lista||'';
   document.getElementById('cob-propina').value='';
   document.getElementById('cob-recibido').value='';
   document.getElementById('cob-desc-btns').innerHTML=DESCUENTO_TRAMOS.map(p=>
-    `<button type="button" class="btn btn-ghost btn-sm" onclick="cobroDescuento(${p})">${p===0?'Sin dcto.':p+'%'}</button>`).join('');
+    `<button type="button" class="cob2-pill" data-pct="${p}" onclick="cobroDescuento(COBRO_CTX&&COBRO_CTX.descPct===${p}?0:${p})">${p}%</button>`).join('');
   document.getElementById('cob-prop-btns').innerHTML=PROPINA_TRAMOS.map(p=>
-    `<button type="button" class="btn btn-ghost btn-sm" onclick="cobroPropina(${p})">${p===0?'Sin propina':p+'%'}</button>`).join('');
+    `<button type="button" class="cob2-pill" data-pct="${p}" onclick="cobroPropina(COBRO_CTX&&COBRO_CTX.propinaPct===${p}?0:${p})">${p}%</button>`).join('');
   sel('cob-metodo',METODOS_PAGO.map(m=>({v:m,t:m})));
   document.getElementById('cob-metodo').disabled=false;
   { const pl=(COBRO_CTX.lineas||[]).find(l=>l.promo&&l.promo.pagar&&l.promo.metodo); if(pl&&METODOS_PAGO.includes(pl.promo.metodo)) document.getElementById('cob-metodo').value=pl.promo.metodo; }
@@ -6266,14 +6337,44 @@ function cobroRecalcular(){
     html+=`<br>Propina ${fmt(propina)} — entera al profesional, sin IVA ni comisión`;
   }
   document.getElementById('cob-desglose').innerHTML=html;
+  // Botones de propina y descuento marcados según lo que quedó.
+  document.querySelectorAll('#cob-prop-btns .cob2-pill').forEach(b=>b.classList.toggle('on',COBRO_CTX.propinaPct===+b.dataset.pct));
+  document.querySelectorAll('#cob-desc-btns .cob2-pill').forEach(b=>b.classList.toggle('on',COBRO_CTX.descPct===+b.dataset.pct));
+  const aj=[]; if(propina>0) aj.push('Propina '+fmt(propina)); if(desc>0) aj.push('Descuento '+fmt(desc));
+  const ajb=document.getElementById('cob-ajustes-btn');
+  ajb.textContent=aj.length?aj.join(' · '):(document.getElementById('cob-ajustes').hidden?'+ Propina o descuento':'Ocultar propina y descuento');
+  ajb.classList.toggle('on',aj.length>0);
   cobroVuelto();
   cobroPointActualizar(rep);
+}
+function cobroToggleAjustes(){
+  const a=document.getElementById('cob-ajustes'); a.hidden=!a.hidden;
+  cobroRecalcular();
+  if(!a.hidden) setTimeout(()=>a.scrollIntoView({block:'nearest',behavior:'smooth'}),0);
+}
+// Métodos de pago como botones grandes. El <select> sigue siendo la fuente de
+// verdad (la usan el cobro, el gift card y el Point); los botones lo manejan.
+const COB_MET_SUB={'Efectivo':'Calcula el vuelto','Débito':'Con la máquina','Crédito':'Con la máquina','Transferencia':'A la cuenta','Gift card':'Ya pagada'};
+function cobroPintarMetodos(){
+  const s_=document.getElementById('cob-metodo'), box=document.getElementById('cob-metodos'); if(!s_||!box) return;
+  box.innerHTML=[...s_.options].map(o=>`<button type="button" class="cob2-met${o.value===s_.value?' on':''}" ${s_.disabled&&o.value!==s_.value?'disabled':''} onclick="cobroElegirMetodo('${escHtml(o.value)}')"><b>${escHtml(o.text)}</b><small>${COB_MET_SUB[o.value]||''}</small></button>`).join('');
+}
+function cobroElegirMetodo(m){
+  const s_=document.getElementById('cob-metodo'); if(s_.disabled) return;
+  s_.value=m; cobroVuelto(true);
+}
+function cobroPintarBoton(){
+  const b=document.getElementById('cob-btn'); if(!b||!COBRO_CTX||b.textContent==='Registrando...') return;
+  const rep=cobroProrratear();
+  const aCobrar=Math.max(rep.totalCobro-cobroAbonoTotal(rep),0);
+  b.textContent='Cobrar '+fmt(aCobrar)+' · '+document.getElementById('cob-metodo').value;
 }
 
 // Vuelto en efectivo. Parte de lo que SE VA A COBRAR AHORA (total con propina, menos el abono ya pagado por transferencia).
 const BILLETES_CLP=[1000,2000,5000,10000,20000,50000];
 function cobroPonerRecibido(v){ document.getElementById('cob-recibido').value=v; cobroVuelto(); }
 function cobroVuelto(traerAVista){
+  cobroPintarMetodos(); cobroPintarBoton();
   const box=document.getElementById('cob-efectivo'); if(!box) return;
   const esEf=document.getElementById('cob-metodo').value==='Efectivo'&&COBRO_CTX&&!COBRO_CTX.gift;
   box.style.display=esEf?'':'none';
@@ -6356,7 +6457,7 @@ async function confirmarCobro(){
     // podría usar dos veces desde dos pantallas abiertas.
     p_gift_codigo:(COBRO_CTX.gift&&COBRO_CTX.gift.codigo)||null
   });
-  btn.disabled=false;btn.textContent='Registrar cobro';
+  btn.disabled=false;btn.textContent='';cobroPintarBoton();
   if(error){notify(error.message,'err');return;}
 
   // Encuesta de satisfacción. Sin await y con catch vacío a propósito, igual
@@ -6593,7 +6694,7 @@ async function pointEsperar(run){
         // La comisión de la máquina la anota el servidor en Costos: se recarga para la Caja.
         loadCostos().then(()=>{ if(document.getElementById('p-caja')?.classList.contains('active')) renderCaja(); }).catch(()=>{});
         // Si la venta no quedó registrada (error de red, etc.) el pago sigue valiendo: se reintenta con el botón.
-        if(COBRO_CTX&&COBRO_CTX.point) pointMsg('✅ El cliente ya pagó '+fmt(run.monto)+'. Aprieta «Registrar cobro» para guardar la venta.');
+        if(COBRO_CTX&&COBRO_CTX.point) pointMsg('✅ El cliente ya pagó '+fmt(run.monto)+'. Aprieta «Cobrar» para guardar la venta.');
       } else {
         // Mercado Pago no dijo si fue débito o crédito: nunca se deja «Efectivo» por defecto
         // (descuadraría la caja en efectivo). Se pone Débito y se pide confirmar.
@@ -9050,6 +9151,118 @@ async function moverCita(tipo,id,hora,profesional){
 }
 
 
+
+// ─── SUELDOS ───
+// Lo que se le transfiere a cada profesional en un período, sin la tabla de 13
+// columnas de Reportes: comisión de servicios (menos la retención que le toca,
+// si emite boleta de honorarios), comisión de productos, propinas y anticipos.
+// Mismo cálculo que "Honorarios del período" en Reportes.
+let SLD={per:null,desde:null,hasta:null,pagos:[]};
+function sldRango(per){
+  const hoy=new Date(); hoy.setHours(0,0,0,0); const y=hoy.getFullYear(), m=hoy.getMonth();
+  if(per==='semana') return [addDias(hoy,-6),hoy];
+  if(per==='mesant') return [new Date(y,m-1,1),new Date(y,m,0)];
+  if(per==='q1') return [new Date(y,m,1),new Date(y,m,15)];
+  return [new Date(y,m,1),new Date(y,m+1,0)];
+}
+function sldNombrePer(){
+  const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const d=new Date(SLD.desde+'T12:00:00'), h=new Date(SLD.hasta+'T12:00:00');
+  const finMes=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+  if(d.getDate()===1&&h.getMonth()===d.getMonth()&&h.getDate()===finMes) return MES[d.getMonth()];
+  return fFechaLinda(SLD.desde)+' al '+fFechaLinda(SLD.hasta);
+}
+function sldPeriodo(per){
+  SLD.per=per; const [a,b]=sldRango(per); SLD.desde=fmtDateLocal(a); SLD.hasta=fmtDateLocal(b);
+  renderSueldos();
+}
+function sldFechas(){
+  const d=document.getElementById('sld-desde').value, h=document.getElementById('sld-hasta').value;
+  if(!d||!h||d>h) return; SLD.per='otro'; SLD.desde=d; SLD.hasta=h; renderSueldos();
+}
+function calcularSueldos(desde,hasta){
+  const byP=agregarComisionesPorProfesional(getRepVentasRango(desde,hasta,null));
+  const antP=anticiposPorProfesional(desde,hasta);
+  const citas=getRepCitasRango(desde,hasta,null).filter(v=>v.estado!=='Cancelada');
+  const hon=!!S.barberia?.usa_honorarios;
+  const out={};
+  const get=p=>out[p]||(out[p]={nombre:p,atenciones:0,comServ:0,ret:0,comProd:0,prop:0,ant:0});
+  Object.entries(byP).forEach(([p,d])=>{ const o=get(p); o.atenciones=d.citas; o.comServ=Math.round(d.comision); o.comProd=Math.round(d.comisionProd||0); o.prop=Math.round(d.propinas||0); o.pct=d.pct; });
+  if(hon) citas.forEach(v=>{ if(v.retencion_profesional!=null) get(v.barbero_nombre||'Sin asignar').ret+=Math.round(+v.retencion_profesional||0); });
+  Object.entries(antP).forEach(([p,m])=>{ if(m>0) get(p).ant=Math.round(m); });
+  Object.values(out).forEach(o=>{ o.transf=o.comServ-o.ret+o.comProd+o.prop-o.ant; });
+  return Object.values(out).filter(o=>o.atenciones||o.comProd||o.prop||o.ant).sort((a,b)=>b.transf-a.transf);
+}
+async function renderSueldos(){
+  const el=document.getElementById('sld'); if(!el) return;
+  if(S.perfil?.rol!=='dueno'){ el.innerHTML='<div class="empty">Solo el dueño ve los sueldos.</div>'; return; }
+  if(!SLD.desde){ sldPeriodo(new Date().getDate()<=7?'mesant':'mes'); return; }
+  try{ const {data}=await sb.from('sueldos_pagos').select('*').eq('barberia_id',S.barberia.id).eq('desde',SLD.desde).eq('hasta',SLD.hasta); SLD.pagos=data||[]; }catch(e){ SLD.pagos=[]; }
+  const filas=calcularSueldos(SLD.desde,SLD.hasta);
+  const pagoDe=n=>SLD.pagos.find(x=>x.barbero_nombre===n);
+  const total=filas.reduce((a,f)=>a+Math.max(f.transf,0),0);
+  const porPagar=filas.filter(f=>!pagoDe(f.nombre)).reduce((a,f)=>a+Math.max(f.transf,0),0);
+  const nPag=filas.filter(f=>pagoDe(f.nombre)).length;
+  const per=[['mes','Este mes'],['mesant','Mes pasado'],['q1','1ª quincena'],['semana','Últimos 7 días']];
+  const L=(t,v,cls)=>`<div${cls?` class="${cls}"`:''}><span>${t}</span><b>${v}</b></div>`;
+  const tarjeta=f=>{
+    const bar=(S.barberos||[]).find(b=>b.nombre===f.nombre)||{};
+    const pg=pagoDe(f.nombre);
+    const av=bar.foto_url?`<img src="${escHtml(bar.foto_url)}" alt="">`:escHtml((f.nombre||'?').trim()[0]||'?');
+    const sub=[f.atenciones?f.atenciones+' atencion'+(f.atenciones===1?'':'es'):'',f.pct?f.pct+'%':'',f.ret?'boleta de honorarios':''].filter(Boolean).join(' · ');
+    const lineas=[L('Comisión por servicios',fmt(f.comServ))];
+    if(f.ret) lineas.push(L('Retención de su boleta','− '+fmt(f.ret),'menos'));
+    if(f.comProd) lineas.push(L('Comisión por productos',fmt(f.comProd)));
+    if(f.prop) lineas.push(L('Propinas',fmt(f.prop)));
+    if(f.ant) lineas.push(L('Anticipos ya entregados','− '+fmt(f.ant),'menos'));
+    const k=encodeURIComponent(f.nombre);
+    return `<div class="sld-card${pg?' sld-pagado':''}">
+      <div class="sld-cab"><div class="sld-av">${av}</div>
+        <div style="flex:1;min-width:0"><div class="sld-nom">${escHtml(f.nombre)}</div><div class="sld-sub">${escHtml(sub)}</div></div>
+        <span class="sld-est ${pg?'ok':'pend'}">${pg?'Pagado '+new Date(pg.pagado_at).toLocaleDateString('es-CL',{day:'numeric',month:'short'}):'Por pagar'}</span></div>
+      <div class="sld-monto"><div class="l">${f.transf<0?'Queda a favor del negocio':'A transferir'}</div><div class="v"${f.transf<0?' style="color:#c0503c"':''}>${fmt(Math.abs(f.transf))}</div></div>
+      <div class="sld-lineas">${lineas.join('')}</div>
+      <div class="sld-acc">
+        <button type="button" onclick="sldEnviar('${k}')">Enviar detalle</button>
+        ${pg?`<button type="button" onclick="sldDeshacer('${pg.id}')">Deshacer pago</button>`:`<button type="button" class="prim" onclick="sldPagar('${k}')">Marcar pagado</button>`}
+      </div></div>`;
+  };
+  el.innerHTML=`
+    <div class="sld-intro"><p>Lo que le toca a cada uno, ya descontado</p></div>
+    <div class="sld-per">${per.map(([k,t])=>`<button type="button" class="${SLD.per===k?'on':''}" onclick="sldPeriodo('${k}')">${t}</button>`).join('')}</div>
+    <div class="sld-fechas"><label>Desde<input type="date" id="sld-desde" value="${SLD.desde}" onchange="sldFechas()"></label><label>Hasta<input type="date" id="sld-hasta" value="${SLD.hasta}" onchange="sldFechas()"></label></div>
+    <div class="sld-total"><div class="t1">Total a transferir · ${escHtml(sldNombrePer())}</div><div class="t2">${fmt(nPag&&nPag<filas.length?porPagar:total)}</div>
+      <div class="t3">${filas.length} profesional${filas.length===1?'':'es'}${nPag?' · '+nPag+' ya pagado'+(nPag===1?'':'s')+(nPag<filas.length?' (falta '+fmt(porPagar)+')':''):''}</div></div>
+    ${filas.length?filas.map(tarjeta).join(''):'<div class="sld-card"><div class="sld-sub">No hay atenciones en este período.</div></div>'}
+    <div class="sld-nota">Las propinas van enteras al profesional. Los anticipos se anotan en Reportes → Profesionales.</div>`;
+}
+function sldTexto(f){
+  const neg=S.barberia?.nombre||'';
+  const r=[`Hola ${f.nombre}, este es tu detalle de ${sldNombrePer()}${neg?' en '+neg:''}:`,'',`Atenciones: ${f.atenciones}`,`Comisión por servicios: ${fmt(f.comServ)}`];
+  if(f.ret) r.push(`Retención de tu boleta: − ${fmt(f.ret)}`);
+  if(f.comProd) r.push(`Comisión por productos: ${fmt(f.comProd)}`);
+  if(f.prop) r.push(`Propinas: ${fmt(f.prop)}`);
+  if(f.ant) r.push(`Anticipos: − ${fmt(f.ant)}`);
+  r.push('',`Total a transferir: ${fmt(f.transf)}`);
+  return r.join('\n');
+}
+function sldEnviar(k){
+  const n=decodeURIComponent(k); const f=calcularSueldos(SLD.desde,SLD.hasta).find(x=>x.nombre===n); if(!f) return;
+  const bar=(S.barberos||[]).find(b=>b.nombre===n)||{};
+  const num=waNumero(bar.whatsapp); const msg=sldTexto(f);
+  window.open(num?'https://wa.me/'+num+'?text='+encodeURIComponent(msg):waSinNumero(msg),'_blank','noopener');
+}
+async function sldPagar(k){
+  const n=decodeURIComponent(k); const f=calcularSueldos(SLD.desde,SLD.hasta).find(x=>x.nombre===n); if(!f) return;
+  const {error}=await sb.from('sueldos_pagos').upsert({barberia_id:S.barberia.id,barbero_nombre:n,desde:SLD.desde,hasta:SLD.hasta,monto:f.transf,detalle:f,pagado_at:new Date().toISOString()},{onConflict:'barberia_id,barbero_nombre,desde,hasta'});
+  if(error){ notify(error.message,'err'); return; }
+  notify(n+': pago anotado ✓'); renderSueldos();
+}
+async function sldDeshacer(id){
+  const {error}=await sb.from('sueldos_pagos').delete().eq('id',id);
+  if(error){ notify(error.message,'err'); return; }
+  renderSueldos();
+}
 
 // ─── REPORTES ───
 

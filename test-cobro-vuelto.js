@@ -67,7 +67,7 @@ async function sesion(rol,signupFalla){
  // vuelto: efectivo
  const m0=await p.evaluate(()=>({met:document.getElementById('cob-metodo').value,vis:document.getElementById('cob-efectivo').style.display!=='none',tot:document.getElementById('cob-total').textContent}));
  ok('con Efectivo aparece el bloque de vuelto',m0.met==='Efectivo'&&m0.vis,m0);
- await p.fill('#cob-propina','2000'); await p.waitForTimeout(100);
+ await p.evaluate(()=>{ if(document.getElementById('cob-ajustes').hidden) cobroToggleAjustes(); }); await p.fill('#cob-propina','2000'); await p.waitForTimeout(100);
  const a=await p.evaluate(()=>({tot:document.getElementById('cob-total').textContent,v:document.getElementById('cob-vuelto').innerText,bill:[...document.querySelectorAll('#cob-billetes button')].map(x=>x.innerText)}));
  ok('con propina el total es 14.000 y sugiere billetes',/14\.000/.test(a.tot)&&/Por cobrar: \$14\.000/.test(a.v)&&a.bill[0].includes('14.000')&&a.bill.length===3,a);
  await p.fill('#cob-recibido','20000'); await p.waitForTimeout(100);
@@ -85,10 +85,10 @@ async function sesion(rol,signupFalla){
  const v4=await p.evaluate(()=>document.getElementById('cob-vuelto').innerText);
  ok('al cambiar la propina se recalcula el vuelto',/Vuelto: \$1000|Vuelto: \$1\.000/.test(v4)||/Falta/.test(v4)||/Vuelto/.test(v4),v4);
  // otro método oculta el bloque
- await p.selectOption('#cob-metodo','Débito'); await p.waitForTimeout(100);
+ await p.click('.cob2-met:has-text(\"Débito\")'); await p.waitForTimeout(100);
  const d=await p.evaluate(()=>document.getElementById('cob-efectivo').style.display);
  ok('con Débito no se muestra el vuelto',d==='none',d);
- await p.selectOption('#cob-metodo','Efectivo');
+ await p.click('.cob2-met:has-text(\"Efectivo\")');
  // cerrar el cobro devuelve el formulario
  await p.evaluate(()=>closeM('m-cobro')); await p.waitForTimeout(100);
  const c=await p.evaluate(()=>({tapado:document.getElementById('m-reserva').classList.contains('tapado'),vis:getComputedStyle(document.querySelector('#m-reserva .modal')).visibility}));

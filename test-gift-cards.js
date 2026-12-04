@@ -82,7 +82,7 @@ const res=[]; const ok=(n,c,extra)=>{res.push((c?'OK    ':'FALLO ')+n+(c?'':'  -
 
  // ── Cobro con gift card
  async function abrir(id){ await p.evaluate(i=>abrirCobro(i),id); await p.waitForTimeout(250); }
- async function aplicar(cod){ await p.fill('#cob-gift-codigo',cod); await p.click('#cob-gift-btn'); await p.waitForTimeout(300); return (await p.textContent('#cob-gift-msg')).trim(); }
+ async function aplicar(cod){ await p.evaluate(()=>{document.getElementById('cob-gift-det').open=true;}); await p.fill('#cob-gift-codigo',cod); await p.click('#cob-gift-btn'); await p.waitForTimeout(300); return (await p.textContent('#cob-gift-msg')).trim(); }
  await abrir('r1');
  let m=await aplicar('gc-aaaa-bbbb');
  ok('código válido (en minúsculas) se acepta',/válida/.test(m),m);
@@ -100,7 +100,7 @@ const res=[]; const ok=(n,c,extra)=>{res.push((c?'OK    ':'FALLO ')+n+(c?'':'  -
  m=await aplicar('GC-BARB-BARB'); ok('de otro servicio se rechaza',/es para «Corte \+ barba»/.test(m),m);
  m=await aplicar(''); ok('vacío pide el código',/Escribe el código/.test(m),m);
  // quitar
- await p.fill('#cob-gift-codigo','GC-AAAA-BBBB'); await p.click('#cob-gift-btn'); await p.waitForTimeout(250);
+ await p.evaluate(()=>{document.getElementById('cob-gift-det').open=true;}); await p.fill('#cob-gift-codigo','GC-AAAA-BBBB'); await p.click('#cob-gift-btn'); await p.waitForTimeout(250);
  await p.click('#cob-gift-btn'); await p.waitForTimeout(150);
  ok('quitar devuelve el método de pago',await p.$eval('#cob-metodo',e=>!e.disabled&&e.value==='Efectivo'));
  const n0=rpcs.filter(r=>r.n==='registrar_cobro_conjunto').length;

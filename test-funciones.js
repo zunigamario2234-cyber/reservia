@@ -90,7 +90,7 @@ async function sesion(rol,signupFalla){
    const api=[]; await p.route(/\/api\/boletas$/, r=>{ api.push(1); r.fulfill({status:200,contentType:'application/json',body:'{"ok":true}'}); });
    const v=await p.evaluate(()=>{ const vis=s=>{ const e=document.querySelector(s); return !!e&&getComputedStyle(e).display!=='none'; };
      return {bol:vis('.sidebar .nav-item[data-page="boletas"]'),gift:vis('.sidebar .nav-item[data-page="gift"]'),promos:vis('.sidebar .nav-item[data-page="promos"]'),inv:vis('.sidebar .nav-item[data-page="inventario"]'),vip:vis('.sidebar .nav-item[data-page="vip"]'),caja:vis('.sidebar .nav-item[data-page="caja"]'),
-       giftCobro:getComputedStyle(document.getElementById('cob-gift-codigo').closest('.fg')).display, point:POINT.activo}; });
+       giftCobro:getComputedStyle(document.getElementById('cob-gift-det')).display, point:POINT.activo}; });
    ok('Panel: menús apagados ocultos y el resto visible',!v.bol&&!v.gift&&!v.promos&&!v.inv&&!v.vip&&v.caja,v);
    ok('Cobro sin gift card y Point apagado',v.giftCobro==='none'&&!v.point,v);
    await p.evaluate(()=>nav('promos')); const pg=await p.evaluate(()=>document.querySelector('.page.active').id);
