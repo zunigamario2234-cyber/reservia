@@ -108,16 +108,27 @@ input:focus{outline:none;border-color:#7c6af7;box-shadow:0 0 0 3px rgba(124,106,
         <div class="dots"><div class="dot on"></div><div class="dot on"></div><div class="dot on"></div><span style="font-size:11px;color:#555;margin-left:4px">Plan</span></div>
         <div class="plan-grid">
           <div class="plan sel" onclick="selPlan(this,'free')">
-            <div class="plan-name">Free</div>
-            <div class="plan-price">$0<span>/mes</span></div>
-            <div class="plan-feat">50 clientes · 1 profesional</div>
+            <div class="plan-name">Probar primero</div>
+            <div class="plan-price">$0<span> prueba</span></div>
+            <div class="plan-feat">1 profesional · 50 clientes</div>
           </div>
-          <div class="plan" onclick="selPlan(this,'pro')">
+          <div class="plan" onclick="selPlan(this,'Básico')">
+            <div class="plan-name">Básico</div>
+            <div class="plan-price">$49.990<span>/mes</span></div>
+            <div class="plan-feat">Agenda, reservas, cobro y caja</div>
+          </div>
+          <div class="plan" onclick="selPlan(this,'Pro')">
             <div class="plan-name">Pro ⭐</div>
-            <div class="plan-price">$20<span>USD/mes</span></div>
-            <div class="plan-feat">Ilimitado · 5 profesionales<br>Se activa por transferencia: te escribimos con los datos</div>
+            <div class="plan-price">$149.990<span>/mes</span></div>
+            <div class="plan-feat">Equipo con Mi Agenda, boletas, sueldos y Club</div>
+          </div>
+          <div class="plan" onclick="selPlan(this,'Personalizado')">
+            <div class="plan-name">Personalizado</div>
+            <div class="plan-price">$249.990<span>/mes</span></div>
+            <div class="plan-feat">Todo el Pro con la marca de tu negocio</div>
           </div>
         </div>
+        <div style="font-size:11px;color:#777;margin:-4px 0 12px;line-height:1.5">Los planes se activan por transferencia: te escribimos con los datos. Mientras tanto puedes usar Reservia.</div>
         <input type="hidden" id="r-plan" value="free">
         <button class="btn btn-p" id="btn-reg" onclick="doReg()">Crear negocio</button>
         <button class="btn btn-g" onclick="goS(2)">← Volver</button>
@@ -230,14 +241,15 @@ async function doReg(){
     // El plan Pro no se asigna desde el navegador: la cuenta nace en Free y la
     // elección queda como solicitud. El equipo de Reservia responde con los datos
     // de transferencia y activa el plan cuando llega el pago.
-    const pidioPro=document.getElementById('r-plan').value==='pro';
+    const planPedido=document.getElementById('r-plan').value;
+    const pidioPro=planPedido!=='free';
     if(pidioPro){
       try{
         await fetch('/api/solicitar-plan-pro',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({nombre:RD.nombre,negocio:RD.neg,email:RD.email,whatsapp:RD.wsp,origen:'registro',barberiaId:barb.id})});
+          body:JSON.stringify({nombre:RD.nombre,negocio:RD.neg,email:RD.email,whatsapp:RD.wsp,origen:'registro',barberiaId:barb.id,mensaje:'Plan: '+planPedido})});
       }catch(_){ /* la cuenta ya existe; la solicitud se puede repetir desde la landing */ }
     }
-    showAlert('alert-reg',pidioPro?'¡Negocio creado! Recibimos tu solicitud del plan Pro y te escribimos con los datos de transferencia. Iniciando sesión...':'¡Negocio creado! Iniciando sesión...','ok');
+    showAlert('alert-reg',pidioPro?'¡Negocio creado! Recibimos tu solicitud del plan '+planPedido+' y te escribimos con los datos de transferencia. Iniciando sesión...':'¡Negocio creado! Iniciando sesión...','ok');
     setTimeout(()=>window.location.replace('app.html'),1500);
   }catch(e){
     showAlert('alert-reg',e.message||'Error al crear la cuenta');

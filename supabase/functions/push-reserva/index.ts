@@ -111,7 +111,9 @@ Deno.serve(async (req) => {
 
     // Marca del negocio: el aviso sale con su nombre, su logo y su portada, para
     // que quien trabaja en más de un local sepa al tiro dónde lo agendaron.
-    const { data: neg } = await sb.from("barberias").select("nombre,logo_url,foto_portada").eq("id", r.barberia_id).maybeSingle();
+    const { data: neg } = await sb.from("barberias").select("nombre,logo_url,foto_portada,funciones_off").eq("id", r.barberia_id).maybeSingle();
+    // Botón maestro "Avisos al celular" apagado para este negocio.
+    if (Array.isArray(neg?.funciones_off) && neg.funciones_off.includes("push")) return new Response("avisos apagados", { status: 200 });
     const http = (u: unknown) => (typeof u === "string" && /^https:\/\//.test(u) ? u : undefined);
     const marca = { negocio: neg?.nombre || "", icon: http(neg?.logo_url), image: http(neg?.foto_portada) };
 

@@ -76,16 +76,21 @@ window.supabase={createClient:()=>({auth:{
 
   // Negocios: interruptor
   await p.click('[data-vista=negocios]'); await p.waitForTimeout(100);
-  ok('lista los negocios con su interruptor Pro', (await p.$$eval('#lista-neg [role=switch]:not(.funcs [role=switch])', e => e.map(x => x.getAttribute('aria-checked')))).join() === 'false,false,true', null);
+  ok('cada negocio muestra su plan marcado', (await p.$$eval('#lista-neg .planes-seg .seg.on', e => e.map(x => x.dataset.plan))).join() === 'free,free,pro', await p.$$eval('#lista-neg .planes-seg .seg.on', e => e.map(x => x.dataset.plan)));
+  ok('cuatro planes por negocio', (await p.$$eval('#lista-neg .card:nth-child(1) .planes-seg .seg', e => e.map(x => x.textContent))).join() === 'Prueba,Básico,Pro,Personalizado', null);
   await p.screenshot({ path: '/tmp/admin-negocios.png' });
   await p.evaluate(() => { window.__rpc = []; });
-  await p.click('#lista-neg .card:nth-child(2) [role=switch]'); await p.waitForTimeout(200);
-  ok('encender: pasa a Pro', (await rpcs(p)).includes('admin_set_plan:{"p_barberia":"b2","p_plan":"pro"}'), await rpcs(p));
+  await p.click('#lista-neg .card:nth-child(2) .seg[data-plan=pro]'); await p.waitForTimeout(100);
+  ok('cambiar de plan pide confirmar antes', (await rpcs(p)).length === 0, await rpcs(p));
+  await p.click('#lista-neg .card:nth-child(2) .seg[data-plan=pro]'); await p.waitForTimeout(200);
+  ok('confirmado: pasa a Pro', (await rpcs(p)).includes('admin_set_plan:{"p_barberia":"b2","p_plan":"pro"}'), await rpcs(p));
   await p.evaluate(() => { window.__rpc = []; });
-  await p.click('#lista-neg .card:nth-child(3) [role=switch]'); await p.waitForTimeout(100);
-  ok('apagar pide confirmar antes', (await rpcs(p)).length === 0, await rpcs(p));
-  await p.click('#lista-neg .card:nth-child(3) [role=switch]'); await p.waitForTimeout(200);
-  ok('apagar confirmado: vuelve a Free', (await rpcs(p)).includes('admin_set_plan:{"p_barberia":"b3","p_plan":"free"}'), await rpcs(p));
+  await p.click('#lista-neg .card:nth-child(3) .seg[data-plan=basico]'); await p.waitForTimeout(100);
+  await p.click('#lista-neg .card:nth-child(3) .seg[data-plan=basico]'); await p.waitForTimeout(200);
+  ok('confirmado: pasa a Básico', (await rpcs(p)).includes('admin_set_plan:{"p_barberia":"b3","p_plan":"basico"}'), await rpcs(p));
+  await p.evaluate(() => { window.__rpc = []; });
+  await p.click('#lista-neg .card:nth-child(3) .seg[data-plan=pro]'); await p.waitForTimeout(150);
+  ok('tocar el plan actual no hace nada', (await rpcs(p)).length === 0, await rpcs(p));
   await p.fill('#buscar', 'norte');
   ok('el buscador filtra negocios', await p.$$eval('#lista-neg .card', e => e.length) === 1, null);
   ok('sin errores de página', p.errs.length === 0, p.errs);

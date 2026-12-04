@@ -120,7 +120,7 @@ async function llamar(handler, { method = 'POST', body, recientes = [], emailFal
     await q.goto('http://localhost:8765/ingresar.html#registro'); await q.waitForTimeout(250);
     await q.fill('#r-neg', 'Salón Alba'); await q.fill('#r-wsp', '+56912345678'); await q.evaluate(() => s1());
     await q.fill('#r-nombre', 'Ana Soto'); await q.fill('#r-email', 'ana@alba.cl'); await q.fill('#r-pass', 'secreta1'); await q.fill('#r-pass2', 'secreta1'); await q.evaluate(() => s2());
-    if (plan === 'pro') await q.click('.plan:nth-child(2)');
+    if (plan === 'pro') await q.click('.plan:nth-child(3)');
     await q.evaluate(() => { window.location.replace = () => {}; });
     await q.click('#btn-reg'); await q.waitForTimeout(400);
     const barb = await q.evaluate(() => (window.__ins.find(x => x[0] === 'barberias') || [])[1]);
@@ -131,7 +131,7 @@ async function llamar(handler, { method = 'POST', body, recientes = [], emailFal
   ok('registro Free: cuenta Free y sin solicitud', g.barb && g.barb.plan === 'free' && g.pedido === null && g.errs2.length === 0, g);
   g = await registrar('pro');
   ok('registro Pro: la cuenta nace Free (no se autoasigna Pro)', g.barb && g.barb.plan === 'free', g.barb);
-  ok('registro Pro: se envía la solicitud con el id del negocio', g.pedido && g.pedido.origen === 'registro' && g.pedido.barberiaId === 'b1' && g.pedido.email === 'ana@alba.cl', g.pedido);
+  ok('registro Pro: se envía la solicitud con el id del negocio', g.pedido && g.pedido.origen === 'registro' && g.pedido.barberiaId === 'b1' && g.pedido.email === 'ana@alba.cl' && g.pedido.mensaje === 'Plan: Pro', g.pedido);
   await b.close();
   console.log(res.join('\n')); console.log(res.filter(x => x.startsWith('FALLO')).length + ' fallos de ' + res.length);
 })();

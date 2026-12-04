@@ -210,6 +210,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
 .ag-origen svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .gift-fila{display:flex;gap:6px;flex-basis:100%;margin-top:4px}
 .gift-fila input{flex:1;min-width:0;text-transform:uppercase}
+.fn-off-push #push-mi,.fn-off-resenas #btn-resenas{display:none!important}
 </style>
 </head>
 <body>
@@ -268,7 +269,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
           <div class="form-group" style="display:flex;align-items:flex-end"><button class="btn btn-primary" onclick="abrirNuevaReserva()">+ Reservar</button></div>
         </div>
         <button class="btn btn-ghost" style="margin-top:10px;width:100%" onclick="abrirCompartirHoras()">📲 Compartir horas disponibles</button>
-        <button class="btn btn-ghost" style="margin-top:8px;width:100%" onclick="abrirResenas()">⭐ Compartir mis reseñas</button>
+        <button class="btn btn-ghost" id="btn-resenas" style="margin-top:8px;width:100%" onclick="abrirResenas()">⭐ Compartir mis reseñas</button>
       </div>
       <div class="vista-toggle" role="tablist" aria-label="Forma de ver la agenda">
         <button type="button" id="vista-lista" class="vista-btn" role="tab" onclick="setVistaAgenda('lista')">☰ Lista</button>
@@ -608,6 +609,8 @@ async function afterLogin(){
     return;
   }
   NEGOCIO=negocio||{};
+  // Botones maestros de Reservia para este negocio.
+  { const off=NEGOCIO.funciones_off||[]; document.body.classList.toggle('fn-off-push',off.includes('push')); document.body.classList.toggle('fn-off-resenas',off.includes('resenas')); }
   marcarAppNegocio(perfil.barberia_id,negocio);
   aplicarTemaAgenda(negocio);
   NEGOCIO_NOMBRE=negocio?.nombre||'';

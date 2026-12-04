@@ -69,7 +69,7 @@ async function sesion(rol,signupFalla){
    await p.goto('http://localhost:8765/admin.html'); await p.waitForTimeout(1000);
    await p.click('[data-vista="negocios"]'); await p.waitForTimeout(300);
    const r=await p.evaluate(()=>({n:document.querySelectorAll('.funcs [role=switch]').length,promos:document.querySelector('[aria-label="Promociones de Essentials Studio"]')?.getAttribute('aria-checked'),bol:document.querySelector('[aria-label="Boletas de Essentials Studio"]')?.getAttribute('aria-checked'),txt:document.getElementById('lista-neg').textContent}));
-   ok('Admin: 8 botones maestros por negocio',r.n===8,r);
+   ok('Admin: 19 botones maestros por negocio',r.n===19,r.n);
    ok('Admin: refleja lo apagado (Promociones) y encendido (Boletas)',r.promos==='false'&&r.bol==='true',r);
    ok('Admin: muestra uso (profesionales y atenciones)',/3 profesionales/.test(r.txt)&&/42 atenciones/.test(r.txt),r.txt);
    await p.click('[aria-label="Boletas de Essentials Studio"]'); await p.waitForTimeout(200);
@@ -85,7 +85,7 @@ async function sesion(rol,signupFalla){
    if(process.env.SHOT_DIR) await p.screenshot({path:process.env.SHOT_DIR+'/admin-funciones.png',fullPage:true});
    ok('Admin sin errores',errs.length===0,errs); await b.close(); }
  // ── Panel con módulos apagados ──
- global.FOFF=['boletas','gift','promos','inventario','vip','point'];
+ global.FOFF=['boletas','gift','promos','inventario','vip','point','sueldos','costos','impuestos','mensajes','push','familia','recepcion','abonos','sucursales'];
  { const {p,b,errs}=await sesion('dueno');
    const api=[]; await p.route(/\/api\/boletas$/, r=>{ api.push(1); r.fulfill({status:200,contentType:'application/json',body:'{"ok":true}'}); });
    const v=await p.evaluate(()=>{ const vis=s=>{ const e=document.querySelector(s); return !!e&&getComputedStyle(e).display!=='none'; };
@@ -93,6 +93,12 @@ async function sesion(rol,signupFalla){
        giftCobro:getComputedStyle(document.getElementById('cob-gift-det')).display, point:POINT.activo}; });
    ok('Panel: menús apagados ocultos y el resto visible',!v.bol&&!v.gift&&!v.promos&&!v.inv&&!v.vip&&v.caja,v);
    ok('Cobro sin gift card y Point apagado',v.giftCobro==='none'&&!v.point,v);
+   const v2=await p.evaluate(()=>{ const vis=s=>{ const e=document.querySelector(s); return !!e&&getComputedStyle(e).display!=='none'; };
+     return {sueldos:vis('.sidebar .nav-item[data-page="sueldos"]'),costos:vis('.sidebar .nav-item[data-page="costos"]'),imp:vis('.sidebar .nav-item[data-page="impuestos"]'),men:vis('.sidebar .nav-item[data-page="mensajes"]'),
+       push:vis('#push-card')||getComputedStyle(document.getElementById('push-card')).display!=='none', familia:getComputedStyle(document.getElementById('r-para-nombre').closest('.fr')).display, recep:getComputedStyle(document.getElementById('recepcion-card')).display,
+       abono:getComputedStyle([...document.querySelectorAll('.tab')].find(t=>/cfg-abono/.test(t.getAttribute('onclick')))).display, suc:getComputedStyle([...document.querySelectorAll('.tab')].find(t=>/cfg-suc/.test(t.getAttribute('onclick')))).display}; });
+   ok('Panel: Sueldos, Costos, Impuestos, Mensajes, avisos, familia, recepción, abono y sucursales ocultos',!v2.sueldos&&!v2.costos&&!v2.imp&&!v2.men&&!v2.push&&v2.familia==='none'&&v2.recep==='none'&&v2.abono==='none'&&v2.suc==='none',v2);
+   await p.evaluate(()=>nav('sueldos')); ok('Entrar a Sueldos apagado lleva al inicio',await p.evaluate(()=>document.querySelector('.page.active').id)==='p-dashboard');
    await p.evaluate(()=>nav('promos')); const pg=await p.evaluate(()=>document.querySelector('.page.active').id);
    ok('Entrar a una pantalla apagada lleva al inicio',pg==='p-dashboard',pg);
    await p.evaluate(()=>{ S.barberia.boletas_proveedor='sii'; emitirBoletas({cobroId:'k1'}); }); await p.waitForTimeout(300);

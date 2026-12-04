@@ -52,6 +52,7 @@ textarea{resize:vertical;min-height:44px}
 .login{max-width:380px;margin:12vh auto 0;display:flex;flex-direction:column;gap:12px}
 .login .card{gap:10px}
 .fila-neg{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+@media(max-width:620px){.fila-neg{grid-template-columns:1fr}}
 .sw{display:flex;align-items:center;gap:8px}
 .sw button{width:46px;height:26px;border-radius:999px;border:1px solid var(--linea);background:var(--gris-fondo);position:relative;cursor:pointer;padding:0}
 .sw button::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
@@ -59,6 +60,9 @@ textarea{resize:vertical;min-height:44px}
 .sw button[aria-checked="true"]::after{transform:translateX(20px)}
 .sw button:disabled{opacity:.5}
 .buscar{margin-bottom:12px}
+.planes-seg{display:flex;gap:4px;flex-wrap:wrap;background:var(--papel,#eee);padding:4px;border-radius:12px}
+.planes-seg .seg{border:none;background:transparent;padding:8px 12px;border-radius:9px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:var(--tinta-2)}
+.planes-seg .seg.on{background:var(--tinta);color:#fff}
 .funcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 16px;border-top:1px dashed var(--linea);padding-top:12px}
 .funcs .sw{justify-content:space-between;gap:12px;font-size:14px}
 .funcs .sw button{flex:none}
@@ -235,11 +239,14 @@ textarea{resize:vertical;min-height:44px}
     if(s.estado !== 'activada'){
       boton('Contactada', '', function(){ guardar('contactada', 'Marcada en progreso'); });
       boton('Pagada', '', function(){ guardar('pagada', 'Marcada como pagada'); });
-      var act = boton('Activar Pro', 'pri', function(){
+      // El plan que pidió viene al inicio del mensaje ("Plan: Básico · …").
+      var mp = /^Plan:\s*(Básico|Pro|Personalizado)/.exec(s.mensaje || '');
+      var pedido = mp ? mp[1] : 'Pro', clave = { 'Básico': 'basico', 'Pro': 'pro', 'Personalizado': 'personalizado' }[pedido];
+      var act = boton('Activar ' + pedido, 'pri', function(){
         var id = barb(); if(!id){ aviso('Vincula primero el negocio.', true); return; }
-        rpc('admin_set_plan', { p_barberia: id, p_plan: 'pro' })
+        rpc('admin_set_plan', { p_barberia: id, p_plan: clave })
           .then(function(){ return rpc('admin_actualizar_solicitud', { p_id: s.id, p_estado: 'activada', p_notas: notas.value, p_barberia: s.barberia_id ? null : id }); })
-          .then(function(){ aviso('Plan Pro activado'); return cargar(); }).catch(function(er){ aviso(er.message, true); });
+          .then(function(){ aviso('Plan ' + pedido + ' activado'); return cargar(); }).catch(function(er){ aviso(er.message, true); });
       });
       if(sel) sel.addEventListener('change', function(){ act.title = ''; });
     } else {
@@ -269,32 +276,50 @@ textarea{resize:vertical;min-height:44px}
       t.appendChild(el('div', 'sub', (n.email || 'sin correo') + ' · creado ' + fecha(n.created_at)));
       t.appendChild(el('div', 'sub', (n.profesionales || 0) + ' profesional' + (n.profesionales == 1 ? '' : 'es') + ' · ' + (n.ventas_30d || 0) + ' atenciones en 30 días' + (n.ultima_venta ? ' · última ' + n.ultima_venta : '')));
       fila.appendChild(t);
-      var sw = el('div', 'sw'); sw.appendChild(el('span', '', 'Pro'));
-      var b = el('button'); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', 'Plan Pro de ' + n.nombre);
-      b.setAttribute('aria-checked', n.plan === 'pro' ? 'true' : 'false');
-      var key = 'n' + n.id;
-      b.addEventListener('click', function(){
-        var nuevo = n.plan === 'pro' ? 'free' : 'pro';
-        if(nuevo === 'free' && confirmando !== key){ confirmando = key; aviso('Toca de nuevo para volver ' + n.nombre + ' a Free'); setTimeout(function(){ if(confirmando === key) confirmando = null; }, 4000); return; }
-        confirmando = null; b.disabled = true;
-        rpc('admin_set_plan', { p_barberia: n.id, p_plan: nuevo }).then(function(){ aviso(n.nombre + ': plan ' + nuevo); return cargar(); })
-          .catch(function(er){ b.disabled = false; aviso(er.message, true); });
+      // Plan del negocio. Elegirlo aplica sus funciones (el Básico apaga las
+      // del Pro); después se ajustan una por una abajo.
+      var seg = el('div', 'planes-seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Plan de ' + n.nombre);
+      PLANES.forEach(function(pl){
+        var b = el('button', 'seg' + ((n.plan || 'free') === pl[0] ? ' on' : ''), pl[1]); b.type = 'button';
+        b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', (n.plan || 'free') === pl[0] ? 'true' : 'false'); b.setAttribute('data-plan', pl[0]);
+        var key = 'p' + n.id + pl[0];
+        b.addEventListener('click', function(){
+          if((n.plan || 'free') === pl[0]) return;
+          if(confirmando !== key){ confirmando = key; aviso('Toca de nuevo para pasar ' + n.nombre + ' a ' + pl[1] + ' (se aplican sus funciones)'); setTimeout(function(){ if(confirmando === key) confirmando = null; }, 4000); return; }
+          confirmando = null; seg.querySelectorAll('button').forEach(function(x){ x.disabled = true; });
+          rpc('admin_set_plan', { p_barberia: n.id, p_plan: pl[0] }).then(function(){ aviso(n.nombre + ': plan ' + pl[1]); return cargar(); })
+            .catch(function(er){ seg.querySelectorAll('button').forEach(function(x){ x.disabled = false; }); aviso(er.message, true); });
+        });
+        seg.appendChild(b);
       });
-      sw.appendChild(b); fila.appendChild(sw); c.appendChild(fila);
+      var b = seg;
+      fila.appendChild(seg); c.appendChild(fila);
       c.appendChild(funciones(n));
       cont.appendChild(c);
     });
   }
 
   // ── Botones maestros: módulos encendidos / apagados por negocio ──
+  var PLANES = [['free', 'Prueba'], ['basico', 'Básico'], ['pro', 'Pro'], ['personalizado', 'Personalizado']];
   var FUNCIONES = [
-    ['boletas', 'Boletas', 'Emisión y registro de boletas'],
+    ['mi_agenda', 'Mi Agenda', 'App del equipo con el logo del negocio'],
+    ['push', 'Avisos al celular', 'Reservas, cancelaciones y cambios'],
+    ['resenas', 'Compartir reseñas', 'Imagen con las reseñas en Mi Agenda'],
+    ['boletas', 'Boletas', 'Honorarios y boleta del local'],
+    ['sueldos', 'Sueldos', 'Lo que se le paga a cada profesional'],
+    ['vip', 'Club VIP', 'Niveles, tickets, alianzas y app del cliente'],
     ['gift', 'Gift cards', 'Venta, canje y regalo online'],
     ['promos', 'Promociones', 'Packs de varias visitas'],
     ['inventario', 'Inventario', 'Stock y venta de productos'],
-    ['vip', 'Club VIP', 'Niveles, alianzas y app del cliente'],
+    ['abonos', 'Abonos', 'Abono por transferencia para reservar'],
+    ['encuestas', 'Encuestas', 'Encuesta después de cada visita'],
+    ['familia', 'Reservas para la familia', 'Reservar para hijos, nietos o pareja'],
+    ['mensajes', 'Mensajes automáticos', 'Plantillas de WhatsApp'],
+    ['costos', 'Costos e IVA', 'Gastos del negocio'],
+    ['impuestos', 'Impuestos', 'IVA y proyección del mes'],
+    ['sucursales', 'Sucursales', 'Varios locales en un panel'],
+    ['recepcion', 'Recepción', 'Cuentas para el mostrador'],
     ['point', 'Mercado Pago Point', 'Cobro con la máquina'],
-    ['mi_agenda', 'Mi Agenda', 'App del equipo'],
     ['temporada', 'Fondos de temporada', 'Navidad y Año nuevo en la reserva']
   ];
   function funciones(n){

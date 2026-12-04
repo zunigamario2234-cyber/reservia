@@ -339,7 +339,9 @@ body.modo-recepcion .topbar button[onclick*="m-cita"]{display:none}
 .chart-wrap{position:relative;height:220px}
 .chart-wrap.chart-sm{height:200px}
 .no-vip .vip-only{display:none!important}
-.fn-off-boletas .fn-boletas,.fn-off-gift .fn-gift,.fn-off-promos .fn-promos,.fn-off-inventario .fn-inventario{display:none!important}
+.fn-off-boletas .fn-boletas,.fn-off-gift .fn-gift,.fn-off-promos .fn-promos,.fn-off-inventario .fn-inventario,
+.fn-off-sueldos .fn-sueldos,.fn-off-mensajes .fn-mensajes,.fn-off-costos .fn-costos,.fn-off-impuestos .fn-impuestos,.fn-off-abonos .fn-abonos,
+.fn-off-sucursales .fn-sucursales,.fn-off-recepcion .fn-recepcion,.fn-off-push .fn-push,.fn-off-familia .fn-familia,.fn-off-mi_agenda .fn-mi_agenda{display:none!important}
 .no-vip .g4-vip{grid-template-columns:repeat(3,1fr)}
 .no-vip .g2-vip{grid-template-columns:1fr}
 .no-vip .g3-vip{grid-template-columns:repeat(2,1fr)}
@@ -614,7 +616,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <div class="user-name" id="sb-user">—</div>
     <span class="user-role" id="sb-rol">—</span>
   </div>
-  <div id="push-card" style="display:none"></div>
+  <div id="push-card" class="fn-push" style="display:none"></div>
   <nav>
     <div class="nav-section">Principal</div>
     <div class="nav-item active" data-page="dashboard" onclick="nav('dashboard')">
@@ -650,7 +652,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
       <span>Club VIP</span>
     </div>
-    <div class="nav-item" data-page="mensajes" onclick="nav('mensajes')">
+    <div class="nav-item fn-mensajes" data-page="mensajes" onclick="nav('mensajes')">
       <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       <span>Mensajes</span>
     </div>
@@ -666,11 +668,11 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
       <span>Promociones</span>
     </div>
-    <div class="nav-item" data-page="costos" onclick="nav('costos')">
+    <div class="nav-item fn-costos" data-page="costos" onclick="nav('costos')">
       <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
       <span>Costos e IVA</span>
     </div>
-    <div class="nav-item" data-page="impuestos" onclick="nav('impuestos')">
+    <div class="nav-item fn-impuestos" data-page="impuestos" onclick="nav('impuestos')">
       <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="17" x2="12" y2="17"/></svg>
       <span>Impuestos</span>
     </div>
@@ -678,7 +680,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
       <span>Profesionals</span>
     </div>
-    <div class="nav-item" data-page="sueldos" onclick="nav('sueldos')">
+    <div class="nav-item fn-sueldos" data-page="sueldos" onclick="nav('sueldos')">
       <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>
       <span>Sueldos</span>
     </div>
@@ -1217,7 +1219,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <button class="btn btn-primary" onclick="openM('m-profesional')">+ Agregar profesional</button>
   </div>
   <div class="g3" id="cards-profesionals"></div>
-  <div class="card" id="recepcion-card" style="margin-top:18px">
+  <div class="card fn-recepcion" id="recepcion-card" style="margin-top:18px">
     <div class="card-hdr"><span class="card-title">Recepción</span>
       <button class="btn btn-primary btn-sm" onclick="abrirCrearRecepcion()">+ Crear cuenta de Recepción</button></div>
     <p style="font-size:12px;color:var(--text3);line-height:1.6;margin:0 0 12px">Para quien atiende el mostrador. Ve la agenda y las reservas, agenda, cobra y cuadra la caja del día. No ve reportes, costos, comisiones ni las ventas de otros días.</p>
@@ -1231,9 +1233,9 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <div class="tab active" onclick="switchTab(this,'cfg-neg')">Negocio</div>
     <div class="tab" onclick="switchTab(this,'cfg-srv')">Servicios</div>
     <div class="tab" onclick="switchTab(this,'cfg-blq')">Bloqueos</div>
-    <div class="tab" onclick="switchTab(this,'cfg-abono')">Abono</div>
+    <div class="tab fn-abonos" onclick="switchTab(this,'cfg-abono')">Abono</div>
     <div class="tab" id="tab-point" onclick="switchTab(this,'cfg-point')" style="display:none">Terminal Point</div>
-    <div class="tab" onclick="switchTab(this,'cfg-suc')">Sucursales</div>
+    <div class="tab fn-sucursales" onclick="switchTab(this,'cfg-suc')">Sucursales</div>
     <div class="tab vip-only" onclick="switchTab(this,'cfg-alz')">Alianzas</div>
     <div class="tab vip-only" onclick="switchTab(this,'cfg-vip')">Club VIP</div>
     <div class="tab" onclick="switchTab(this,'cfg-int')" style="display:none">Integraciones</div>
@@ -1840,7 +1842,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <div class="fr"><div class="fg"><label>Fecha *</label><input id="r-fecha" type="date"></div><div class="fg"><label>Hora *</label><input id="r-hora" type="time"></div></div>
     <div class="fr"><div class="fg"><label>Servicio</label><select id="r-servicio"><option value="">Seleccionar...</option></select></div><div class="fg"><label>Profesional</label><select id="r-profesional"><option value="">Seleccionar...</option></select></div></div>
     <div class="fg"><label>Estado</label><select id="r-estado"><option>Pendiente</option><option>Pendiente de abono</option><option>Confirmada</option><option>En curso</option><option>Atendida</option><option>No asistió</option><option>Cancelada</option></select></div>
-    <div class="fr"><div class="fg"><label>¿Es para otra persona? (opcional)</label><input id="r-para-nombre" type="text" list="r-para-lista" maxlength="60" placeholder="Ej: Tomás, si es para su hijo" onfocus="reservaParaLista()"><datalist id="r-para-lista"></datalist></div>
+    <div class="fr fn-familia"><div class="fg"><label>¿Es para otra persona? (opcional)</label><input id="r-para-nombre" type="text" list="r-para-lista" maxlength="60" placeholder="Ej: Tomás, si es para su hijo" onfocus="reservaParaLista()"><datalist id="r-para-lista"></datalist></div>
       <div class="fg"><label>Es su…</label><select id="r-para-rel"><option>Hijo</option><option>Hija</option><option>Nieto</option><option>Nieta</option><option>Pareja</option><option>Otro</option></select></div></div>
     <div class="fg"><label>Notas</label><textarea id="r-notas" rows="2"></textarea></div>
     <input type="hidden" id="r-procesado" value="0">
@@ -2479,7 +2481,7 @@ function abrirAppMovil(){
     const wa=b.whatsapp&&wspLink(b.whatsapp,msgAppEquipo(b.nombre));
     const accion=!b.auth_user_id
       ? `<button class="btn btn-ghost btn-sm" onclick="closeM('m-app-movil');abrirInvitarProfesional('${b.id}')" title="Todavía no tiene usuario para entrar">👤 Crearle cuenta</button>`
-      : `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${wa?`<a class="btn-wa" href="${wa}" target="_blank" rel="noopener">📱 Enviarle</a>`:`<a class="btn-wa" href="${waSinNumero(msgAppEquipo(b.nombre))}" target="_blank" rel="noopener">📱 Enviar</a>`}<button class="btn btn-ghost btn-sm" onclick="reenviarAcceso('${b.id}',this)" title="Se le olvidó la contraseña o cambió de celular">🔑 Reenviar acceso</button></span>`;
+      : `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${wa?`<a class="btn-wa" href="${wa}" target="_blank" rel="noopener">📱 Enviarle</a>`:`<a class="btn-wa" href="${waSinNumero(msgAppEquipo(b.nombre))}" target="_blank" rel="noopener">📱 Enviar</a>`}<button class="btn btn-ghost btn-sm fn-mi_agenda" onclick="reenviarAcceso('${b.id}',this)" title="Se le olvidó la contraseña o cambió de celular">🔑 Reenviar acceso</button></span>`;
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:0.5px solid var(--border)">
       <span style="font-size:13px;color:var(--text)">${escHtml(b.nombre)}${b.auth_user_id?'':' <span style="font-size:11px;color:var(--text3)">· sin cuenta</span>'}</span>${accion}</div>`;
   }).join('');
@@ -3090,8 +3092,9 @@ function tapaModalesDeAbajo(){
 function esRecepcion(){ return S.perfil?.rol==='recepcion'; }
 // Botones maestros de Reservia (admin.html): módulos apagados para este negocio.
 function fnOn(k){ return !((S.barberia&&S.barberia.funciones_off)||[]).includes(k); }
-const FN_PAGINA={boletas:'boletas',gift:'gift',promos:'promos',inventario:'inventario'};
-function aplicarFunciones(){ ['boletas','gift','promos','inventario','point'].forEach(k=>document.body.classList.toggle('fn-off-'+k,!fnOn(k))); }
+const FN_PAGINA={boletas:'boletas',gift:'gift',promos:'promos',inventario:'inventario',sueldos:'sueldos',mensajes:'mensajes',costos:'costos',impuestos:'impuestos'};
+const FN_TODAS=['boletas','gift','promos','inventario','point','sueldos','mensajes','costos','impuestos','abonos','sucursales','recepcion','push','familia','encuestas','resenas','mi_agenda'];
+function aplicarFunciones(){ FN_TODAS.forEach(k=>document.body.classList.toggle('fn-off-'+k,!fnOn(k))); }
 function nav(page){
   if(FN_PAGINA[page]&&!fnOn(FN_PAGINA[page])) page='dashboard';
   // Recepción solo entra a estas tres pantallas. Es comodidad: lo que de verdad
@@ -8578,7 +8581,7 @@ function renderProfesionals(){
         <label class="btn btn-ghost btn-sm" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer" title="Si lo das de baja deja de aparecer en la página de reservas y no puede entrar a Mi Agenda. Sus citas y comisiones se conservan.">
           <input type="checkbox" ${b.activo?'checked':''} onchange="toggleProfesionalActivo('${b.id}',this.checked)" style="width:auto"> Activo
         </label>
-        ${b.auth_user_id?`<span class="badge b-green" title="Ya tiene cuenta en Mi Agenda">✓ Mi Agenda</span>${b.activo?`<button class="btn btn-ghost btn-sm" onclick="reenviarAcceso('${b.id}',this)" title="Se le olvidó la contraseña, borró la app o cambió de celular">🔑 Reenviar acceso</button>`:''}`:`<button class="btn btn-ghost btn-sm" onclick="abrirInvitarProfesional('${b.id}')" title="Crear cuenta de Mi Agenda">👤 Invitar a Mi Agenda</button>`}
+        ${b.auth_user_id?`<span class="badge b-green" title="Ya tiene cuenta en Mi Agenda">✓ Mi Agenda</span>${b.activo?`<button class="btn btn-ghost btn-sm fn-mi_agenda" onclick="reenviarAcceso('${b.id}',this)" title="Se le olvidó la contraseña, borró la app o cambió de celular">🔑 Reenviar acceso</button>`:''}`:`<button class="btn btn-ghost btn-sm fn-mi_agenda" onclick="abrirInvitarProfesional('${b.id}')" title="Crear cuenta de Mi Agenda">👤 Invitar a Mi Agenda</button>`}
       </div>
     </div>`;
   }).join('')||'<div class="empty" style="grid-column:1/-1">Agrega tu primer profesional.</div>';
