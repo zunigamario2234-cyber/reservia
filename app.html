@@ -244,7 +244,8 @@ body.modo-recepcion .topbar button[onclick*="m-cita"]{display:none}
 .cal-hourlabel{position:absolute;left:0;right:0;transform:translateY(-50%);font-size:10px;color:var(--text3);text-align:right;padding-right:8px}
 .cal-col{width:180px;flex-shrink:0;position:relative;border-left:0.5px solid var(--border);cursor:pointer;transition:background-color .15s}
 .cal-col.drop-target{background-color:rgba(124,106,247,0.08)}
-.cal-block{position:absolute;left:3px;right:3px;border-radius:7px;padding:4px 7px;font-size:11px;overflow:hidden;cursor:grab;box-shadow:0 2px 8px rgba(0,0,0,0.35);border:0.5px solid;box-sizing:border-box;touch-action:none}
+.cal-block{position:absolute;left:3px;right:3px;border-radius:7px;padding:4px 7px;font-size:11px;overflow:hidden;cursor:grab;box-shadow:0 2px 8px rgba(0,0,0,0.35);border:0.5px solid;box-sizing:border-box;touch-action:pan-x pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.cal-block.levantada{transform:scale(1.04);box-shadow:0 10px 28px rgba(0,0,0,0.45);z-index:50;transition:transform .12s}
 .cal-block:hover{box-shadow:0 4px 14px rgba(0,0,0,0.5)}
 .cal-block.dragging{opacity:0.8;cursor:grabbing;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,0.6)}
 .cal-block .cb-t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2578,6 +2579,21 @@ function despertarAudio(){
   }catch(e){}
 }
 ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,despertarAudio,{passive:true}));
+// Toques fantasma: al deslizar con el dedo (por ejemplo, bajando en el cobro)
+// el navegador a veces cuenta como toque el botón donde se apoyó el dedo. Si el
+// dedo se movió o la pantalla se estaba desplazando, ese toque no vale.
+(function(){
+  let x0=0,y0=0,movido=false,ultimoScroll=0,ultimoToque=0;
+  document.addEventListener('touchstart',e=>{ const t=e.touches[0]; x0=t.clientX; y0=t.clientY; movido=false; ultimoToque=Date.now(); },{passive:true,capture:true});
+  document.addEventListener('touchmove',e=>{ const t=e.touches[0]; if(Math.hypot(t.clientX-x0,t.clientY-y0)>10) movido=true; },{passive:true,capture:true});
+  document.addEventListener('scroll',()=>{ ultimoScroll=Date.now(); },{passive:true,capture:true});
+  document.addEventListener('click',e=>{
+    if(!e.isTrusted||e.detail===0) return;            // teclado o clics del propio código
+    if(Date.now()-ultimoToque>1500) return;           // solo toques con el dedo
+    if(e.target.closest('input,textarea,select,label')) return;
+    if(movido||Date.now()-ultimoScroll<300){ e.preventDefault(); e.stopPropagation(); movido=false; }
+  },true);
+})();
 function tocarCampanilla(){
   if(!sonidoAvisoActivo()||!_audioCtx||_audioCtx.state!=='running') return;
   const t0=_audioCtx.currentTime;
@@ -8937,18 +8953,55 @@ function initAgendaDrag(){
     el.addEventListener('pointerdown',onBlockPointerDown);
   });
 }
+// Mover citas arrastrando. Con mouse se arrastra al tiro; con el dedo hay que
+// MANTENER PRESIONADA la cita (~0,45 s) para levantarla. Así, al deslizar la
+// agenda para mirar otras horas, una cita que queda bajo el dedo no se mueve.
+const AG_MANTENER_MS=450;
 function onBlockPointerDown(e){
-  if(e.button!==0)return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
   const el=e.currentTarget;
-  AG_DRAG={el,tipo:el.dataset.tipo,id:el.dataset.id,startX:e.clientX,startY:e.clientY,origTop:parseFloat(el.style.top),moved:false,hoverCol:el.closest('.cal-col')};
-  el.setPointerCapture(e.pointerId);
+  const tactil=e.pointerType!=='mouse';
+  AG_DRAG={el,tipo:el.dataset.tipo,id:el.dataset.id,startX:e.clientX,startY:e.clientY,origTop:parseFloat(el.style.top),moved:false,hoverCol:el.closest('.cal-col'),pid:e.pointerId,tactil,activo:!tactil,timer:null};
   el.addEventListener('pointermove',onBlockPointerMove);
   el.addEventListener('pointerup',onBlockPointerUp);
+  el.addEventListener('pointercancel',onBlockPointerCancel);
+  if(tactil){
+    AG_DRAG.timer=setTimeout(()=>{
+      if(!AG_DRAG||AG_DRAG.el!==el)return;
+      AG_DRAG.activo=true;
+      try{el.setPointerCapture(AG_DRAG.pid);}catch(_){}
+      el.classList.add('levantada');
+      try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}
+    },AG_MANTENER_MS);
+  } else {
+    el.setPointerCapture(e.pointerId);
+  }
   e.stopPropagation();
+}
+// Mientras la cita está levantada, el dedo no desplaza la página.
+document.addEventListener('touchmove',e=>{ if(AG_DRAG&&AG_DRAG.activo&&AG_DRAG.tactil) e.preventDefault(); },{passive:false});
+function agSoltarListeners(d){
+  clearTimeout(d.timer);
+  try{d.el.releasePointerCapture(d.pid);}catch(_){}
+  d.el.removeEventListener('pointermove',onBlockPointerMove);
+  d.el.removeEventListener('pointerup',onBlockPointerUp);
+  d.el.removeEventListener('pointercancel',onBlockPointerCancel);
+  document.querySelectorAll('.cal-col.drop-target').forEach(c=>c.classList.remove('drop-target'));
+  d.el.classList.remove('dragging','levantada');
+}
+function onBlockPointerCancel(){
+  if(!AG_DRAG)return;
+  const d=AG_DRAG; AG_DRAG=null; agSoltarListeners(d);
+  if(d.moved) renderAgenda();
 }
 function onBlockPointerMove(e){
   if(!AG_DRAG)return;
   const dx=e.clientX-AG_DRAG.startX, dy=e.clientY-AG_DRAG.startY;
+  if(!AG_DRAG.activo){
+    // Dedo que se desliza antes de levantar la cita: es un desplazamiento, no un arrastre.
+    if(Math.hypot(dx,dy)>8){ const d=AG_DRAG; AG_DRAG=null; agSoltarListeners(d); d.cancelado=true; }
+    return;
+  }
   if(!AG_DRAG.moved&&Math.hypot(dx,dy)<6)return;
   AG_DRAG.moved=true;
   AG_DRAG.el.classList.add('dragging');
@@ -8966,11 +9019,7 @@ function onBlockPointerMove(e){
 async function onBlockPointerUp(e){
   if(!AG_DRAG)return;
   const d=AG_DRAG; AG_DRAG=null;
-  d.el.releasePointerCapture(e.pointerId);
-  d.el.removeEventListener('pointermove',onBlockPointerMove);
-  d.el.removeEventListener('pointerup',onBlockPointerUp);
-  document.querySelectorAll('.cal-col.drop-target').forEach(c=>c.classList.remove('drop-target'));
-  d.el.classList.remove('dragging');
+  agSoltarListeners(d);
   if(!d.moved){
     if(d.tipo==='reserva')abrirEditarReserva(d.id); else abrirEditarCita(d.id);
     return;

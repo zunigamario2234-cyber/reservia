@@ -1656,6 +1656,20 @@ async function mensajeWhatsAppCita(c){
 // ─── Vista de la agenda: Lista o Calendario por horas ─────────────────────
 // Cada profesional elige la suya; queda guardada en este dispositivo.
 let VISTA_AGENDA='lista';
+// Toques fantasma: al deslizar con el dedo, el botón donde se apoyó el dedo no
+// cuenta como tocado (mismo arreglo que el panel).
+(function(){
+  let x0=0,y0=0,movido=false,ultimoScroll=0,ultimoToque=0;
+  document.addEventListener('touchstart',e=>{ const t=e.touches[0]; x0=t.clientX; y0=t.clientY; movido=false; ultimoToque=Date.now(); },{passive:true,capture:true});
+  document.addEventListener('touchmove',e=>{ const t=e.touches[0]; if(Math.hypot(t.clientX-x0,t.clientY-y0)>10) movido=true; },{passive:true,capture:true});
+  document.addEventListener('scroll',()=>{ ultimoScroll=Date.now(); },{passive:true,capture:true});
+  document.addEventListener('click',e=>{
+    if(!e.isTrusted||e.detail===0) return;
+    if(Date.now()-ultimoToque>1500) return;
+    if(e.target.closest('input,textarea,select,label')) return;
+    if(movido||Date.now()-ultimoScroll<300){ e.preventDefault(); e.stopPropagation(); movido=false; }
+  },true);
+})();
 let NEGOCIO={};
 let HORARIO_NEGOCIO=[];
 let BLOQUEOS=[];
