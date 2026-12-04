@@ -73,7 +73,7 @@ async function sesion(rol,signupFalla){
  });
  await p.waitForTimeout(300);
  const r1=await p.evaluate(()=>({tit:document.getElementById('page-title').textContent,lista:document.getElementById('promo-lista').textContent,cuentas:document.getElementById('cuentas-lista').textContent}));
- ok('Pestaña Promociones con la promo y las cuentas',r1.tit==='Promociones'&&/2 cortes por \$24\.990/.test(r1.lista)&&/12\.495 cada una/.test(r1.lista)&&/BCI Essentials/.test(r1.cuentas),r1);
+ ok('Pestaña Promociones con la promo y las cuentas',r1.tit==='Promociones'&&/2 cortes por \$24\.990/.test(r1.lista)&&/12\.495 por visita/.test(r1.lista)&&/BCI Essentials/.test(r1.cuentas),r1);
  // Vender: cliente existente con su reserva como 1ª visita
  await p.evaluate(()=>abrirVentaPromo('p1')); await p.fill('#pvv-q','dieg'); await p.waitForTimeout(100);
  await p.evaluate(()=>pvElegirCliente('c1'));
@@ -107,6 +107,29 @@ async function sesion(rol,signupFalla){
  await p.setViewportSize({width:390,height:844}); await p.waitForTimeout(300);
  const w=await p.evaluate(()=>({sw:document.documentElement.scrollWidth,vw:innerWidth}));
  ok('Celular sin desborde',w.sw<=w.vw+1,w);
+ // ── Promoción grupal: 2 amigos, paga uno, cada uno con su ficha ──
+ await p.setViewportSize({width:1360,height:900});
+ await p.evaluate(()=>{ closeM('m-promo-venta'); abrirPromo(); });
+ await p.click('input[name="mp-modo"][value="grupo"]');
+ ok('Tipo grupal cambia a "N° de personas"',await p.evaluate(()=>document.getElementById('mp-visitas-lbl').textContent==='N° de personas'));
+ await p.fill('#mp-nombre','2 amigos por $22.000'); await p.fill('#mp-precio','22000');
+ ins.length=0; await p.evaluate(()=>guardarPromo()); await p.waitForTimeout(300);
+ const pg=ins.find(x=>x.tabla==='promociones');
+ ok('Guarda la promo como grupal',pg&&pg.body.modo==='grupo'&&pg.body.precio===22000,pg);
+ await p.evaluate(()=>{ S.promos.push({id:'p2',nombre:'2 amigos por $22.000',servicio:'Corte Essentials',visitas:2,precio:22000,metodos:['Efectivo'],activa:true,modo:'grupo'}); renderPromos(); });
+ ok('Tarjeta: "Para 2 personas · paga una"',await p.evaluate(()=>/Para 2 personas/.test(document.getElementById('promo-lista').textContent)&&/11\.000 por persona/.test(document.getElementById('promo-lista').textContent)));
+ await p.evaluate(()=>{ S.clientes.push({id:'c2',nombre:'Tomás',apellido:'Rojas',whatsapp:'+56933334444'}); abrirVentaPromo('p2'); pvElegirCliente('c1'); });
+ await p.waitForTimeout(150);
+ const pvh=await p.evaluate(()=>({t:document.getElementById('pvv-visitas').textContent,nota:document.getElementById('pvv-nota').textContent}));
+ ok('Venta grupal: pide la persona 2 y explica quién paga',/Persona 1 \(paga la promoción\)/.test(pvh.t)&&/Persona 2/.test(pvh.t)&&/cada una queda con su propia ficha/.test(pvh.nota),pvh);
+ await p.fill('#pvv-pn2','Tomás Rojas · +56933334444'); await p.evaluate(()=>pvAutocompletar(2));
+ ok('Elegir un cliente de la lista separa nombre y WhatsApp',await p.evaluate(()=>document.getElementById('pvv-pn2').value==='Tomás Rojas'&&document.getElementById('pvv-pw2').value==='+56933334444'));
+ await p.evaluate(()=>{ const hoy=ahoraEnChile().fecha; document.getElementById('pvv-f2').value=hoy; document.getElementById('pvv-h2').value='18:00'; document.getElementById('pvv-b2').value='FELIPE'; if(!document.getElementById('pvv-r1')||!document.getElementById('pvv-r1').value){ document.getElementById('pvv-f1').value=hoy; document.getElementById('pvv-h1').value='18:00'; document.getElementById('pvv-b1').value='MARIO'; } });
+ ins.length=0; await p.evaluate(()=>{ window.__n=[]; const o=notify; notify=(m,t)=>{__n.push(m); o(m,t);}; guardarVentaPromo(); }); await p.waitForTimeout(400);
+ let rg=ins.filter(x=>x.tabla==='reservas'&&x.m==='POST'), vg=ins.find(x=>x.tabla==='promocion_visitas'), vv=ins.find(x=>x.tabla==='promocion_ventas');
+ ok('La reserva del amigo queda a su nombre y WhatsApp',(rg=rg.filter(x=>x.body.nombre_cliente!=='Diego Soto')).length===1&&rg[0].body.nombre_cliente==='Tomás Rojas'&&rg[0].body.whatsapp_cliente==='+56933334444'&&/invitado de Diego Soto · ya pagada/.test(rg[0].body.notas),rg);
+ ok('Paga Diego: la venta es a su nombre',vv&&vv.body.cliente_nombre==='Diego Soto'&&vv.body.precio===22000,vv);
+ ok('Cada visita guarda su persona',vg&&vg.body[0].cliente_nombre==='Diego Soto'&&vg.body[1].cliente_nombre==='Tomás Rojas'&&vg.body[1].cliente_id==='c2',vg&&vg.body);
  ok('sin errores de página',errs.length===0,errs);
  console.log(res.join('\n')); console.log(res.filter(x=>x.startsWith('FALLO')).length+' fallos de '+res.length); await b.close();
 })();

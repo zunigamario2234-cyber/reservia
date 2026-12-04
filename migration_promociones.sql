@@ -121,3 +121,15 @@ grant execute on function public.promo_tras_cobro(uuid, uuid[]) to authenticated
 -- cobra por el total de la promo y las demás en $0 (método "Promoción"), y
 -- marca la venta Pagada/Completada igual que promo_tras_cobro. No acepta gift
 -- card en una visita de promo.
+
+-- ── Promoción grupal (migración promo_grupal) ────────────────────────────────
+-- modo 'visitas': una persona, varias visitas (lo de siempre).
+-- modo 'grupo'  : varias personas, una visita cada una (ej. "2 amigos por
+--                 $22.000"). Paga uno (la visita 1) y cada visita queda a
+--                 nombre de su persona: al cobrarla, cae en su propia ficha.
+alter table public.promociones add column if not exists modo text not null default 'visitas';
+alter table public.promociones drop constraint if exists promociones_modo_chk;
+alter table public.promociones add constraint promociones_modo_chk check (modo in ('visitas','grupo'));
+alter table public.promocion_visitas add column if not exists cliente_id uuid references public.clientes(id) on delete set null;
+alter table public.promocion_visitas add column if not exists cliente_nombre text;
+alter table public.promocion_visitas add column if not exists cliente_whatsapp text;

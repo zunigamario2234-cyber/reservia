@@ -160,6 +160,14 @@ tr:hover td{background:#12142a}
 .sld-acc button.prim{background:var(--text);color:var(--bg);border-color:var(--text)}
 .sld-pagado{opacity:.85}
 .sld-nota{font-size:12px;color:var(--text3);text-align:center;line-height:1.5}
+.mp-tipos{display:grid;gap:8px}
+.mp-tipo{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1.5px solid var(--border2);border-radius:12px;cursor:pointer;text-transform:none;letter-spacing:0;margin:0}
+.mp-tipo:has(input:checked){border-color:var(--p1)}
+.mp-tipo input{width:auto;margin-top:3px}
+.mp-tipo b{display:block;font-size:14px;color:var(--text)}
+.mp-tipo small{display:block;font-size:12px;color:var(--text2);margin-top:2px;line-height:1.4}
+.pv-persona{border:0.5px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:10px}
+.pv-persona .t{font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px}
 .cobro2{padding-bottom:0}
 .cob2-hdr{display:flex;align-items:flex-start;gap:12px;margin-bottom:6px}
 .cob2-nombre{font-size:22px;font-weight:800;letter-spacing:-.01em;color:var(--text);line-height:1.2}
@@ -1046,8 +1054,13 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <input type="hidden" id="mp-id">
     <div class="fg"><label>Nombre</label><input id="mp-nombre" type="text" maxlength="60" placeholder="2 cortes por $24.990"></div>
     <div class="fg"><label>En qué consiste</label><textarea id="mp-desc" rows="2" maxlength="300" placeholder="Pagas el primero y el segundo queda agendado al mismo precio"></textarea></div>
+    <div class="fg"><label>Tipo de promoción</label>
+      <div class="mp-tipos">
+        <label class="mp-tipo"><input type="radio" name="mp-modo" value="visitas" checked onchange="mpModo()"><span><b>Una persona, varias visitas</b><small>Ej.: 2 cortes por $24.990 para el mismo cliente</small></span></label>
+        <label class="mp-tipo"><input type="radio" name="mp-modo" value="grupo" onchange="mpModo()"><span><b>Varias personas, paga una</b><small>Ej.: vienen 2 amigos y pagan $22.000 entre los dos. Cada uno queda con su ficha</small></span></label>
+      </div></div>
     <div class="fr"><div class="fg"><label>Servicio de cada visita</label><select id="mp-servicio"></select></div>
-    <div class="fg"><label>N° de visitas</label><select id="mp-visitas"><option>2</option><option>3</option><option>4</option><option>5</option></select></div></div>
+    <div class="fg"><label id="mp-visitas-lbl">N° de visitas</label><select id="mp-visitas"><option>2</option><option>3</option><option>4</option><option>5</option></select></div></div>
     <div class="fg"><label>Precio total de la promoción (con IVA)</label><input id="mp-precio" type="number" min="1" step="10" placeholder="24990"></div>
     <div class="fg"><label>Métodos de pago</label><div id="mp-metodos" style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px"></div></div>
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0 12px"><input type="checkbox" id="mp-activa" style="width:auto" checked> Activa</label>
@@ -1066,7 +1079,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <div id="pvv-visitas"></div>
     <div class="fr"><div class="fg"><label>Se paga con</label><select id="pvv-metodo" onchange="pvPintarCuenta()"></select></div>
     <div class="fg" id="pvv-cuenta-wrap"><label>Llega a la cuenta</label><select id="pvv-cuenta"></select></div></div>
-    <div style="font-size:12px;color:var(--text2);margin:-2px 0 12px;line-height:1.5">El total se cobra en la primera visita, con el cobro de siempre (sale su boleta). Las siguientes visitas se cobran en $0.</div>
+    <div id="pvv-nota" style="font-size:12px;color:var(--text2);margin:-2px 0 12px;line-height:1.5">El total se cobra en la primera visita, con el cobro de siempre (sale su boleta). Las siguientes visitas se cobran en $0.</div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ghost" onclick="closeM('m-promo-venta')">Cancelar</button><button class="btn btn-primary" id="pvv-btn" onclick="guardarVentaPromo()">Guardar y agendar</button></div>
   </div>
 </div>
@@ -5860,7 +5873,7 @@ function renderPromos(){
   lista.innerHTML=(S.promos||[]).map(p=>`<div class="promo-card${p.activa?'':' off'}">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><strong style="font-size:15px">${pEsc(p.nombre)}</strong><span class="badge ${p.activa?'b-green':''}" style="${p.activa?'':'background:var(--bg3);color:var(--text3)'}">${p.activa?'Activa':'Inactiva'}</span></div>
     <div style="font-size:22px;font-weight:800">${fmt(p.precio)}</div>
-    <div style="font-size:12px;color:var(--text2)">${p.visitas} visitas de ${pEsc(p.servicio)} · ${fmt(Math.round(p.precio/p.visitas))} cada una</div>
+    <div style="font-size:12px;color:var(--text2)">${p.modo==='grupo'?`Para ${p.visitas} personas · ${pEsc(p.servicio)} cada una · paga una`:`${p.visitas} visitas de ${pEsc(p.servicio)}`} · ${fmt(Math.round(p.precio/p.visitas))} por ${p.modo==='grupo'?'persona':'visita'}</div>
     ${p.descripcion?`<div style="font-size:12px;color:var(--text2);line-height:1.5">${pEsc(p.descripcion)}</div>`:''}
     <div style="font-size:11px;color:var(--text3)">Pago: ${(p.metodos||[]).map(pEsc).join(', ')||'—'} · ${ventasDe(p.id)} vendidas</div>
     <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
@@ -5878,10 +5891,10 @@ function renderPromos(){
     const vis=(S.promoVisitas||[]).filter(x=>x.venta_id===v.id).sort((a,b)=>a.numero-b.numero);
     const visHtml=vis.map(x=>{ const r=resv(x.reserva_id);
       const est=x.estado==='Atendida'?'✓':x.estado==='Cancelada'?'✕':'';
-      return `<span>${x.numero}ª: ${r?pEsc(fechaCorta(r.fecha,r.hora)):'—'}${r?.barbero_nombre?' · '+pEsc(r.barbero_nombre):''} ${est}</span>`; }).join('');
+      return `<span>${x.cliente_nombre?pEsc(x.cliente_nombre)+': ':x.numero+'ª: '}${r?pEsc(fechaCorta(r.fecha,r.hora)):'—'}${r?.barbero_nombre?' · '+pEsc(r.barbero_nombre):''} ${est}</span>`; }).join('');
     const pend=vis.find(x=>x.estado==='Agendada');
     const badge={'Por pagar':'b-orange','Pagada':'b-blue','Completada':'b-green','Anulada':'b-red'}[v.estado]||'';
-    const accion=v.estado==='Anulada'||v.estado==='Completada'?'':pend&&pend.reserva_id?`<button class="btn btn-primary btn-sm" onclick="abrirCobro('${pend.reserva_id}')">${pend.numero===1?'Cobrar '+fmt(v.precio):'Atender visita '+pend.numero}</button>`:'';
+    const accion=v.estado==='Anulada'||v.estado==='Completada'?'':pend&&pend.reserva_id?`<button class="btn btn-primary btn-sm" onclick="abrirCobro('${pend.reserva_id}')">${pend.numero===1?'Cobrar '+fmt(v.precio):(pend.cliente_nombre?'Atender a '+pEsc(pend.cliente_nombre.split(' ')[0]):'Atender visita '+pend.numero)}</button>`:'';
     return `<tr><td data-label="Cliente"><div><strong>${pEsc(v.cliente_nombre)}</strong><div style="font-size:11px;color:var(--text3)">${pEsc(v.cliente_whatsapp||'')}</div></div></td>
       <td data-label="Promoción"><div>${pEsc(v.promo_nombre)}<div style="font-size:11px;color:var(--text3)">${fmt(v.precio)}</div></div></td>
       <td data-label="Visitas"><div class="pv-vis">${visHtml}</div></td>
@@ -5912,17 +5925,26 @@ function abrirPromo(id){
   sel('mp-servicio',(S.servicios||[]).filter(x=>x.activo!==false).map(x=>({v:x.nombre,t:`${x.nombre} (${fmt(x.precio)})`})));
   if(p) document.getElementById('mp-servicio').value=p.servicio;
   document.getElementById('mp-visitas').value=String(p?.visitas||2);
+  document.querySelectorAll('input[name="mp-modo"]').forEach(r=>{ r.checked=r.value===(p?.modo||'visitas'); });
+  mpModo();
   document.getElementById('mp-precio').value=p?.precio||'';
   const ms=p?.metodos||METODOS_PAGO;
   document.getElementById('mp-metodos').innerHTML=METODOS_PAGO.map(m=>`<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" value="${m}" style="width:auto" ${ms.includes(m)?'checked':''}> ${m}</label>`).join('');
   document.getElementById('mp-activa').checked=p?p.activa:true;
   openM('m-promo');
 }
+function mpModo(){
+  const g=(document.querySelector('input[name="mp-modo"]:checked')||{}).value==='grupo';
+  document.getElementById('mp-visitas-lbl').textContent=g?'N° de personas':'N° de visitas';
+  document.getElementById('mp-nombre').placeholder=g?'2 amigos por $22.000':'2 cortes por $24.990';
+  document.getElementById('mp-desc').placeholder=g?'Vienen juntos, paga uno y cada uno queda con su ficha':'Pagas el primero y el segundo queda agendado al mismo precio';
+}
 async function guardarPromo(){
   const g=id=>document.getElementById(id);
   const o={barberia_id:S.barberia.id,nombre:g('mp-nombre').value.trim(),descripcion:g('mp-desc').value.trim()||null,servicio:g('mp-servicio').value,
     visitas:parseInt(g('mp-visitas').value)||2,precio:Math.round(Number(g('mp-precio').value)||0),
-    metodos:[...g('mp-metodos').querySelectorAll('input:checked')].map(x=>x.value),activa:g('mp-activa').checked};
+    metodos:[...g('mp-metodos').querySelectorAll('input:checked')].map(x=>x.value),activa:g('mp-activa').checked,
+    modo:(document.querySelector('input[name="mp-modo"]:checked')||{}).value==='grupo'?'grupo':'visitas'};
   if(!o.nombre||!o.servicio||o.precio<=0){ notify('Completa nombre, servicio y precio','warn'); return; }
   if(!o.metodos.length){ notify('Elige al menos un método de pago','warn'); return; }
   const id=g('mp-id').value;
@@ -5981,16 +6003,30 @@ function pvPintarVisitas(){
   const profs=(S.barberos||[]).filter(b=>b.activo!==false);
   const opProf=profs.map(b=>`<option value="${pEsc(b.nombre)}">${pEsc(b.nombre)}</option>`).join('');
   let h='';
+  const grupo=p.modo==='grupo';
   for(let i=1;i<=p.visitas;i++){
+    if(grupo&&i>1){
+      h+=`<div class="pv-persona"><div class="t">Persona ${i}</div>
+        <div class="fr" style="gap:6px"><input id="pvv-pn${i}" type="text" list="pvv-dl" placeholder="Nombre (o busca un cliente)" oninput="pvAutocompletar(${i})"><input id="pvv-pw${i}" type="tel" placeholder="WhatsApp +56 9 ..."></div>
+        <div class="fr" style="gap:6px;margin-top:6px"><input type="date" id="pvv-f${i}" min="${hoy}"><input type="time" id="pvv-h${i}" step="900"><select id="pvv-b${i}">${opProf}</select></div></div>`;
+      continue;
+    }
     const ex=i===1&&suyas.length?`<select id="pvv-r1" onchange="document.getElementById('pvv-n1').style.display=this.value?'none':''" style="margin-bottom:6px"><option value="">Agendar una nueva</option>${suyas.map(r=>`<option value="${r.id}">Su reserva: ${pEsc(new Date(r.fecha+'T12:00:00').toLocaleDateString('es-CL',{weekday:'short',day:'numeric',month:'short'}))} ${String(r.hora).slice(0,5)} · ${pEsc(r.barbero_nombre||'')} · ${pEsc(r.servicio||'')}</option>`).join('')}</select>`:'';
-    h+=`<div class="fg"><label>${i}ª visita${i===1?' (se paga acá)':''}</label>${ex}
+    h+=`<div class="fg"><label>${grupo?'Persona 1 (paga la promoción)':i+'ª visita'+(i===1?' (se paga acá)':'')}</label>${ex}
       <div id="pvv-n${i}" class="fr" style="gap:6px"><input type="date" id="pvv-f${i}" min="${hoy}"><input type="time" id="pvv-h${i}" step="900"><select id="pvv-b${i}">${opProf}</select></div></div>`;
   }
+  if(grupo) h+=`<datalist id="pvv-dl">${(S.clientes||[]).filter(c=>c.whatsapp).slice(0,400).map(c=>`<option value="${pEsc(((c.nombre||'')+' '+(c.apellido||'')).trim()+' · '+c.whatsapp)}"></option>`).join('')}</datalist>`;
   document.getElementById('pvv-visitas').innerHTML=h;
+  document.getElementById('pvv-nota').textContent=grupo?'Paga la persona 1: el total se cobra en su visita, con el cobro de siempre (sale su boleta). Las demás personas se atienden en $0 y cada una queda con su propia ficha.':'El total se cobra en la primera visita, con el cobro de siempre (sale su boleta). Las siguientes visitas se cobran en $0.';
   if(suyas.length){ document.getElementById('pvv-r1').value=suyas[0].id; document.getElementById('pvv-n1').style.display='none'; }
   sel('pvv-metodo',(p.metodos||METODOS_PAGO).map(m=>({v:m,t:m})));
   sel('pvv-cuenta',[{v:'',t:'—'}].concat(cuentasPago().map(c=>({v:c,t:c}))));
   pvPintarCuenta();
+}
+// Persona elegida desde la lista ("Nombre · +569…"): separa nombre y WhatsApp.
+function pvAutocompletar(i){
+  const n=document.getElementById('pvv-pn'+i), w=document.getElementById('pvv-pw'+i);
+  const m=String(n.value).split(' · '); if(m.length===2&&/\d{6,}/.test(m[1])){ n.value=m[0]; w.value=m[1]; }
 }
 function pvPintarCuenta(){
   const m=document.getElementById('pvv-metodo').value;
@@ -6006,20 +6042,34 @@ async function guardarVentaPromo(){
   const visitas=[];
   for(let i=1;i<=p.visitas;i++){
     const ex=i===1&&g('pvv-r1')?g('pvv-r1').value:'';
-    if(ex){ visitas.push({numero:i,reservaId:ex}); continue; }
+    let per=null;
+    if(p.modo==='grupo'){
+      if(i===1) per={nombre:cli.nombre,whatsapp:cli.whatsapp,email:cli.email||null,id:cli.id||null};
+      else{
+        const nom=g('pvv-pn'+i).value.trim(), wsp=g('pvv-pw'+i).value.trim();
+        if(!nom){ notify(`Escribe el nombre de la persona ${i}`,'warn'); return; }
+        if(wsp&&wsp.replace(/\D/g,'').length<8){ notify(`El WhatsApp de ${nom} está incompleto`,'warn'); return; }
+        const ex2=wsp?(S.clientes||[]).find(c=>c.whatsapp&&String(c.whatsapp).replace(/\D/g,'').slice(-8)===wsp.replace(/\D/g,'').slice(-8)):null;
+        per={nombre:nom,whatsapp:wsp,email:null,id:ex2?ex2.id:null};
+      }
+    }
+    if(ex){ visitas.push({numero:i,reservaId:ex,per}); continue; }
     const f=g('pvv-f'+i).value, h=g('pvv-h'+i).value, b=g('pvv-b'+i).value;
-    if(!f||!h||!b){ notify(`Elige día, hora y profesional de la ${i}ª visita`,'warn'); return; }
-    visitas.push({numero:i,fecha:f,hora:h,barbero:b});
+    if(!f||!h||!b){ notify(`Elige día, hora y profesional de ${p.modo==='grupo'?'la persona '+i:'la '+i+'ª visita'}`,'warn'); return; }
+    visitas.push({numero:i,fecha:f,hora:h,barbero:b,per});
   }
   const metodo=g('pvv-metodo').value, cuenta=metodo==='Efectivo'?null:(g('pvv-cuenta').value||null);
   const btn=g('pvv-btn'); btn.disabled=true; btn.textContent='Guardando…';
   try{
     // 1. Reservas nuevas de la promo (normales en la agenda, con nota).
     for(const v of visitas){
-      if(v.reservaId){ await sb.from('reservas').update({notas:`Promo ${p.nombre} · visita ${v.numero} de ${p.visitas}`}).eq('id',v.reservaId); continue; }
-      const {data,error}=await sb.from('reservas').insert({barberia_id:S.barberia.id,nombre_cliente:cli.nombre,whatsapp_cliente:cli.whatsapp,email_cliente:cli.email||null,
-        fecha:v.fecha,hora:v.hora,servicio:p.servicio,barbero_nombre:v.barbero,estado:'Confirmada',fuente:'Manual',
-        notas:`Promo ${p.nombre} · visita ${v.numero} de ${p.visitas}${v.numero>1?' · ya pagada':''}`}).select('id').single();
+      const nota=p.modo==='grupo'
+        ?`Promo ${p.nombre} · ${v.numero===1?'paga la promoción':'invitado de '+cli.nombre+' · ya pagada'}`
+        :`Promo ${p.nombre} · visita ${v.numero} de ${p.visitas}${v.numero>1?' · ya pagada':''}`;
+      if(v.reservaId){ await sb.from('reservas').update({notas:nota}).eq('id',v.reservaId); continue; }
+      const quien=v.per||cli;
+      const {data,error}=await sb.from('reservas').insert({barberia_id:S.barberia.id,nombre_cliente:quien.nombre,whatsapp_cliente:quien.whatsapp||null,email_cliente:quien.email||null,
+        fecha:v.fecha,hora:v.hora,servicio:p.servicio,barbero_nombre:v.barbero,estado:'Confirmada',fuente:'Manual',notas:nota}).select('id').single();
       if(error) throw error;
       v.reservaId=data.id;
     }
@@ -6027,7 +6077,8 @@ async function guardarVentaPromo(){
     const {data:venta,error:e2}=await sb.from('promocion_ventas').insert({barberia_id:S.barberia.id,promocion_id:p.id,promo_nombre:p.nombre,precio:p.precio,visitas:p.visitas,
       cliente_id:cli.id||null,cliente_nombre:cli.nombre,cliente_whatsapp:cli.whatsapp||null,metodo_pago:metodo,cuenta}).select('id').single();
     if(e2) throw e2;
-    const {error:e3}=await sb.from('promocion_visitas').insert(visitas.map(v=>({barberia_id:S.barberia.id,venta_id:venta.id,numero:v.numero,reserva_id:v.reservaId})));
+    const {error:e3}=await sb.from('promocion_visitas').insert(visitas.map(v=>({barberia_id:S.barberia.id,venta_id:venta.id,numero:v.numero,reserva_id:v.reservaId,
+      cliente_id:v.per?v.per.id:null,cliente_nombre:v.per?v.per.nombre:null,cliente_whatsapp:v.per?(v.per.whatsapp||null):null})));
     if(e3) throw e3;
     await loadReservas(); await loadPromos(); closeM('m-promo-venta'); renderPromos();
     notify(`Promoción vendida ✓ Cobra ${fmt(p.precio)} en la primera visita`);
