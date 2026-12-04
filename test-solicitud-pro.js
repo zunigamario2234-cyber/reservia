@@ -83,8 +83,11 @@ async function llamar(handler, { method = 'POST', body, recientes = [], emailFal
     else await r.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false,"error":"No pudimos enviar la solicitud. Inténtalo de nuevo."}' });
   });
   await p.goto('http://localhost:8765/index.html'); await p.waitForTimeout(300);
-  await p.click('#abrir-pro'); await p.waitForTimeout(150);
-  ok('«Solicitar plan Pro» abre el formulario', await p.evaluate(() => document.getElementById('dlg-pro').open), null);
+  const planes = await p.evaluate(() => [...document.querySelectorAll('#planes .plan')].map(x => x.querySelector('h3').textContent + ' ' + x.querySelector('.precio').textContent.replace(/\s+/g, ' ').trim()));
+  ok('tres planes con sus precios', planes.join('|') === 'Básico $49.990 /mes|Pro $149.990 /mes|Personalizado $249.990 /mes', planes);
+  await p.click('[data-plan="Personalizado"]'); await p.waitForTimeout(150);
+  const cab = await p.evaluate(() => document.getElementById('dlg-titulo').textContent + ' · ' + document.getElementById('dlg-precio').textContent);
+  ok('«Solicitar Personalizado» abre el formulario con su plan y precio', await p.evaluate(() => document.getElementById('dlg-pro').open) && cab === 'Solicitar plan Personalizado · $249.990 al mes', cab);
   await p.click('#p-enviar');
   const e0 = await p.evaluate(() => document.getElementById('p-err').textContent);
   ok('no envía si faltan datos y lo explica', envio === null && /nombre/i.test(e0), e0);
@@ -96,7 +99,7 @@ async function llamar(handler, { method = 'POST', body, recientes = [], emailFal
   modo = 'ok'; await p.click('#p-enviar'); await p.waitForTimeout(250);
   const okv = await p.evaluate(() => ({ ok: getComputedStyle(document.getElementById('p-ok')).display, form: document.getElementById('form-pro').style.display }));
   ok('envío correcto → pantalla de confirmación', okv.ok === 'block' && okv.form === 'none', okv);
-  ok('manda los datos del formulario y el origen', envio && envio.nombre === 'Ana Soto' && envio.negocio === 'Salón Alba' && envio.email === 'ana@alba.cl' && envio.origen === 'landing' && envio.web === '', envio);
+  ok('manda los datos del formulario y el origen', envio && envio.nombre === 'Ana Soto' && envio.negocio === 'Salón Alba' && envio.email === 'ana@alba.cl' && envio.origen === 'landing' && envio.web === '' && /^Plan: Personalizado/.test(envio.mensaje), envio);
   await p.click('#p-listo'); await p.waitForTimeout(100);
   ok('«Listo» cierra el diálogo', await p.evaluate(() => !document.getElementById('dlg-pro').open), null);
   // marca

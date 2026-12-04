@@ -156,6 +156,24 @@ section{padding:84px 0;border-top:1px solid var(--linea)}
 .plan.pro .btn{background:#F4F4F1;color:var(--tinta);border-color:#F4F4F1}
 .plan.pro .btn:hover{background:#fff}
 .plan .peq{font-size:13px;opacity:.72;margin-top:12px}
+/* Planes: banda verde noche; Pro en verde menta claro para que salte */
+#planes{--pl-fondo:#13221C;--pl-carta:#1B2E26;--pl-borde:#2C4239;--pl-txt:#EEF3EE;--pl-suave:#A9BCB1;--pl-menta:#D5EEE1;--pl-verde:#1F4A3A;background:var(--pl-fondo);color:var(--pl-txt);border-top:none}
+#planes .cab h2{color:var(--pl-txt)}
+#planes .cab p{color:var(--pl-suave)}
+.planes.p3{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1080px;align-items:stretch}
+#planes .plan{background:var(--pl-carta);border-color:var(--pl-borde);color:var(--pl-txt)}
+#planes .plan li{border-top-color:rgba(238,243,238,.14)}
+#planes .plan .quien{opacity:1;color:var(--pl-suave)}
+#planes .plan .btn{border-color:var(--pl-txt);color:var(--pl-txt);background:transparent}
+#planes .plan .btn:hover{background:var(--pl-txt);color:var(--pl-fondo)}
+#planes .plan.pro{background:var(--pl-menta);border-color:var(--pl-menta);color:#10201A;transform:translateY(-10px);box-shadow:0 24px 50px -24px rgba(0,0,0,.6)}
+#planes .plan.pro li{border-top-color:rgba(16,32,26,.16)}
+#planes .plan.pro .quien{color:#3B5A4C}
+#planes .plan.pro .btn{background:var(--pl-verde);border-color:var(--pl-verde);color:#fff}
+#planes .plan.pro .btn:hover{background:#163A2D}
+.plan .etiqueta{align-self:flex-start;font-size:12px;font-weight:700;padding:5px 10px;border-radius:12px;background:var(--pl-verde,#1A1B1D);color:#fff;margin-bottom:14px}
+.peq-planes{font-size:14px;color:var(--pl-suave,#55595F);margin-top:22px}
+@media(max-width:900px){.planes.p3{grid-template-columns:1fr;max-width:520px}#planes .plan.pro{transform:none}}
 .final{background:var(--tinta);color:#F4F4F1;border-top:none;padding:76px 0;text-align:left}
 .final .wrap{display:flex;gap:32px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .final h2{font:700 clamp(30px,4.4vw,48px)/1.02 var(--display);letter-spacing:-.03em;max-width:14em}
@@ -166,15 +184,21 @@ footer .wrap{display:flex;gap:18px;flex-wrap:wrap}
 footer a{text-decoration:none}footer a:hover{color:var(--tinta)}
 
 /* Solicitud del plan Pro */
-dialog{border:none;border-radius:16px;padding:0;max-width:480px;width:calc(100% - 32px);background:var(--hoja);color:var(--tinta);box-shadow:0 24px 70px rgba(26,27,29,.35)}
-dialog::backdrop{background:rgba(26,27,29,.55)}
+dialog{margin:auto;border:none;border-radius:18px;padding:0;max-width:480px;width:calc(100% - 32px);background:#F7FAF7;color:#13221C;box-shadow:0 24px 70px rgba(19,34,28,.45);overflow:hidden}
+dialog::backdrop{background:rgba(19,34,28,.62)}
+.dlg-cab{background:#13221C;color:#EEF3EE;padding:22px 26px 20px;margin:-28px -26px 18px}
+.dlg-cab .dlg-precio{font:700 15px/1 var(--texto);color:#A9BCB1;margin-top:6px}
+.dlg .dlg-cab h3{color:#EEF3EE;margin-bottom:0}
 .dlg{padding:28px 26px 24px}
 .dlg h3{font:700 26px/1.1 var(--display);letter-spacing:-.02em;margin-bottom:8px;padding-right:30px}
 .dlg .lead{color:var(--tinta-2);font-size:15px;margin-bottom:18px}
 .dlg .x{position:absolute;right:14px;top:12px;width:36px;height:36px;border:none;background:none;font-size:24px;cursor:pointer;color:var(--tinta-2);border-radius:50%}
 .dlg label{display:block;font-size:13.5px;font-weight:600;margin:12px 0 5px}
-.dlg input,.dlg select,.dlg textarea{width:100%;font:16px var(--texto);padding:11px 12px;border:1.5px solid var(--linea);border-radius:10px;background:#fff;color:var(--tinta)}
-.dlg input:focus,.dlg select:focus,.dlg textarea:focus{outline:none;border-color:var(--tinta)}
+.dlg input,.dlg select,.dlg textarea{width:100%;font:16px var(--texto);padding:11px 12px;border:1.5px solid #CFDDD4;border-radius:10px;background:#fff;color:#13221C}
+.dlg input:focus,.dlg select:focus,.dlg textarea:focus{outline:none;border-color:#1F4A3A;box-shadow:0 0 0 3px rgba(31,74,58,.15)}
+.dlg .btn-k{background:#1F4A3A;border-color:#1F4A3A;color:#fff}
+.dlg .btn-k:hover{background:#163A2D}
+.dlg .x{color:#A9BCB1!important;z-index:2}
 .dlg .dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .dlg .acciones{display:flex;gap:12px;align-items:center;margin-top:20px;flex-wrap:wrap}
 .dlg .err{color:var(--ahora);font-size:14px;margin-top:12px;display:none}
@@ -241,7 +265,7 @@ dialog::backdrop{background:rgba(26,27,29,.55)}
         <a class="btn btn-k" href="ingresar.html#registro">Probar gratis</a>
         <a class="enlace" href="#dia">Ver un día en el local</a>
       </div>
-      <small>Sin tarjeta. El plan gratis incluye 1 profesional.</small>
+      <small>Sin tarjeta. Crea tu cuenta y pruébalo antes de elegir plan.</small>
       <p class="para">Para barberías, peluquerías, salones, manicuristas, estética y spas en Chile.</p>
     </div>
 
@@ -355,8 +379,12 @@ dialog::backdrop{background:rgba(26,27,29,.55)}
       <div><dt>Comisiones por profesional</dt><dd>Un porcentaje para cada uno, también por producto vendido. Reservia calcula cuánto le corresponde en cada venta.</dd></div>
       <div><dt>Varias sucursales</dt><dd>Cada local con sus horarios, su inventario, sus gastos y sus servicios. Tú ves todo junto o filtras por sucursal.</dd></div>
       <div><dt>Inventario y productos</dt><dd>Vende productos en el mismo cobro que el servicio y descuenta el stock.</dd></div>
-      <div><dt>Gift cards y abonos</dt><dd>Tarjetas de regalo con código, y abono por transferencia para asegurar las horas importantes.</dd></div>
-      <div><dt>Encuestas de satisfacción</dt><dd>Después de la visita el cliente responde. Si la nota es baja, te avisamos por correo para que la resuelvas antes de que llegue a Google.</dd></div>
+      <div><dt>Mi Agenda con tu logo</dt><dd>Cada profesional instala su agenda en el celular con el logo del negocio. Le llega un aviso cuando le reservan, cancelan o cambian una hora.</dd></div>
+      <div><dt>Gift cards online</dt><dd>Tus clientes compran una gift card desde tu página, pagan por transferencia y la regalan en un sobre animado por WhatsApp o correo.</dd></div>
+      <div><dt>Promociones de varias visitas</dt><dd>Packs como «2 cortes por $24.990»: se pagan en la primera visita y las siguientes quedan agendadas y cubiertas.</dd></div>
+      <div><dt>Reservas para la familia</dt><dd>Un papá reserva para sus hijos con su mismo WhatsApp. Cada uno lleva su historial y sus puntos del Club.</dd></div>
+      <div><dt>Abonos por transferencia</dt><dd>Pide un abono para asegurar las horas importantes. La hora queda retenida hasta que llega el comprobante.</dd></div>
+      <div><dt>Encuestas y reseñas</dt><dd>Después de la visita el cliente responde. Si la nota es baja te avisamos, y cada profesional comparte sus mejores reseñas como imagen.</dd></div>
       <div><dt>Recepción con permisos acotados</dt><dd>Quien atiende el mostrador agenda y cobra, pero no ve las cuentas ni las comisiones del negocio.</dd></div>
       <div><dt>Gastos e impuestos</dt><dd>Registra gastos y mira el IVA y la proyección del mes para saber cuánto apartar.</dd></div>
     </dl>
@@ -404,10 +432,9 @@ dialog::backdrop{background:rgba(26,27,29,.55)}
         <ul><li>Al crear una, copias los servicios de la principal</li><li>Los clientes y el Club VIP son de todo el negocio</li><li>Recepción y profesionales ven solo su sucursal</li></ul>
       </div>
       <div>
-        <span class="pronto">En camino</span>
-        <h3>Boletas y reparto</h3>
-        <p>Pensado para locales con profesionales independientes.</p>
-        <ul><li>Reparto de cada venta entre negocio y profesional</li><li>Arriendo de sillón, IVA y liquidaciones</li><li>Registro de boletas con su folio</li></ul>
+        <h3>Boletas y sueldos</h3>
+        <p>Pensado para locales con profesionales que boletean.</p>
+        <ul><li>Cada cobro separa la boleta del local y la de honorarios</li><li>Sueldos del mes con comisiones, propinas, anticipos y retención</li><li>Anular un cobro deshace todo y te dice qué anular en el SII</li></ul>
       </div>
     </div>
   </div>
@@ -416,26 +443,34 @@ dialog::backdrop{background:rgba(26,27,29,.55)}
 <section id="planes">
   <div class="wrap">
     <div class="cab">
-      <h2>Empieza gratis, pasa a Pro cuando lo necesites</h2>
-      <p>El plan Pro se activa por transferencia. Dejas tus datos y te escribimos con las instrucciones.</p>
+      <h2>Elige el plan de tu negocio</h2>
+      <p>Valores mensuales en pesos chilenos. Se activa por transferencia: dejas tus datos y te escribimos con las instrucciones.</p>
     </div>
-    <div class="planes">
+    <div class="planes p3">
       <div class="plan">
-        <h3>Gratis</h3>
-        <div class="quien">Para probar con tu equipo</div>
-        <div class="precio">$0<small> /mes</small></div>
-        <ul><li>Hasta 50 clientes</li><li>1 profesional</li><li>Agenda y reservas online</li><li>Cobro con propina y vuelto</li></ul>
-        <a class="btn" href="ingresar.html#registro">Crear cuenta gratis</a>
+        <h3>Básico</h3>
+        <div class="quien">Para ordenar la agenda y la caja</div>
+        <div class="precio">$49.990<small> /mes</small></div>
+        <ul><li>Agenda y reservas online las 24 horas</li><li>Recordatorios y confirmación por WhatsApp</li><li>Cobro con propina, descuento y vuelto</li><li>Caja del día y reportes de ventas</li><li>Clientes con su historial de visitas</li></ul>
+        <button class="btn" type="button" data-plan="Básico">Solicitar Básico</button>
       </div>
       <div class="plan pro">
+        <div class="etiqueta">El más elegido</div>
         <h3>Pro</h3>
         <div class="quien">Para un local con equipo</div>
-        <div class="precio">US$20<small> /mes</small></div>
-        <ul><li>Clientes sin límite</li><li>Hasta 5 profesionales</li><li>Club VIP, gift cards y encuestas</li><li>Comisiones y reportes completos</li></ul>
-        <button class="btn" type="button" id="abrir-pro">Solicitar plan Pro</button>
-        <div class="peq">Te enviamos los datos de transferencia por correo.</div>
+        <div class="precio">$149.990<small> /mes</small></div>
+        <ul><li>Todo lo del Básico</li><li>Equipo completo, cada uno con su Mi Agenda</li><li>Avisos al celular de cada profesional</li><li>Boletas de honorarios y del local</li><li>Comisiones, anticipos y sueldos</li><li>Club VIP, gift cards online y promociones</li></ul>
+        <button class="btn" type="button" data-plan="Pro">Solicitar Pro</button>
+      </div>
+      <div class="plan">
+        <h3>Personalizado</h3>
+        <div class="quien">Tu marca en todo</div>
+        <div class="precio">$249.990<small> /mes</small></div>
+        <ul><li>Todo lo del Pro</li><li>App del equipo con el logo de tu negocio</li><li>Avisos, correos y página de reservas con tu marca</li><li>Configuración inicial hecha por nosotros</li><li>Ajustes a la medida de tu forma de trabajar</li></ul>
+        <button class="btn" type="button" data-plan="Personalizado">Solicitar Personalizado</button>
       </div>
     </div>
+    <div class="peq-planes">Te enviamos los datos de transferencia por correo. Puedes crear tu cuenta y probar antes de pagar.</div>
   </div>
 </section>
 
@@ -457,7 +492,7 @@ dialog::backdrop{background:rgba(26,27,29,.55)}
   <div class="dlg">
     <button class="x" type="button" id="cerrar-pro" aria-label="Cerrar">×</button>
     <form id="form-pro" novalidate>
-      <h3 id="dlg-titulo">Solicitar plan Pro</h3>
+      <div class="dlg-cab"><h3 id="dlg-titulo">Solicitar plan <span id="dlg-plan">Pro</span></h3><div class="dlg-precio" id="dlg-precio">$149.990 al mes</div></div>
       <p class="lead">Déjanos tus datos. Te escribimos con los datos de transferencia y, cuando se confirme el pago, activamos tu plan.</p>
       <div class="trampa" aria-hidden="true"><label>No completar<input type="text" name="web" tabindex="-1" autocomplete="off"></label></div>
       <label for="p-nombre">Tu nombre</label>
@@ -480,7 +515,7 @@ dialog::backdrop{background:rgba(26,27,29,.55)}
     </form>
     <div class="ok" id="p-ok">
       <h3>Recibimos tu solicitud</h3>
-      <p class="lead" style="margin-bottom:0">Te escribiremos con los datos de transferencia. Mientras tanto puedes seguir usando Reservia con el plan gratis.</p>
+      <p class="lead" style="margin-bottom:0">Te escribiremos con los datos de transferencia. Mientras tanto puedes seguir probando Reservia.</p>
       <button class="btn btn-k" type="button" id="p-listo">Listo</button>
     </div>
   </div>
@@ -515,13 +550,16 @@ dialog::backdrop{background:rgba(26,27,29,.55)}
 (function(){
   var dlg=document.getElementById('dlg-pro'); if(!dlg) return;
   var form=document.getElementById('form-pro'), err=document.getElementById('p-err'), ok=document.getElementById('p-ok');
-  function abrir(){ form.style.display=''; ok.style.display='none'; err.style.display='none';
+  var PLAN='Pro';
+  var PRECIOS={'Básico':'$49.990 al mes','Pro':'$149.990 al mes','Personalizado':'$249.990 al mes'};
+  function abrir(plan){ if(typeof plan==='string') PLAN=plan; document.getElementById('dlg-plan').textContent=PLAN; document.getElementById('dlg-precio').textContent=PRECIOS[PLAN]||'';
+    form.style.display=''; ok.style.display='none'; err.style.display='none';
     if(typeof dlg.showModal==='function') dlg.showModal(); else dlg.setAttribute('open',''); }
   function cerrar(){ if(typeof dlg.close==='function') dlg.close(); else dlg.removeAttribute('open'); }
-  document.getElementById('abrir-pro').addEventListener('click',abrir);
+  document.querySelectorAll('[data-plan]').forEach(function(b){ b.addEventListener('click',function(){ abrir(b.getAttribute('data-plan')); }); });
   ['cerrar-pro','p-cancelar','p-listo'].forEach(function(id){ document.getElementById(id).addEventListener('click',cerrar); });
   dlg.addEventListener('click',function(e){ if(e.target===dlg) cerrar(); });
-  if(location.hash==='#pro') abrir();
+  if(location.hash==='#pro') abrir('Pro');
 
   function mostrarError(t){ err.textContent=t; err.style.display='block'; }
   form.addEventListener('submit',async function(e){
@@ -534,6 +572,7 @@ dialog::backdrop{background:rgba(26,27,29,.55)}
     var btn=document.getElementById('p-enviar'); btn.disabled=true; btn.textContent='Enviando…';
     try{
       d.origen='landing';
+      d.mensaje=('Plan: '+PLAN+(d.mensaje?' · '+d.mensaje:'')).slice(0,500);
       var r=await fetch('/api/solicitar-plan-pro',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
       var j=await r.json().catch(function(){ return {}; });
       if(!r.ok||!j.ok) throw new Error(j.error||'No pudimos enviar la solicitud.');
