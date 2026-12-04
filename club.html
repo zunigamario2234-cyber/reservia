@@ -595,7 +595,8 @@ async function initReservar(){
 
 function rRenderServicios(){
   const D=window.Destacados;
-  document.getElementById('r-lista-servicios').innerHTML = RB.servicios.map(s=>`
+  const lista=D?D.ordenar(RB.servicios,RB.masPedido):RB.servicios;
+  document.getElementById('r-lista-servicios').innerHTML = lista.map(s=>`
     <div class="servicio-card${D?D.clase(s,RB.masPedido):''}${RSEL.servicio&&RSEL.servicio.id===s.id?' selected':''}" onclick="rSelServicio('${s.id}')" id="r-sv-${s.id}">
       ${D?D.tags(s,RB.masPedido):''}
       <div class="servicio-nombre">${s.nombre}</div>

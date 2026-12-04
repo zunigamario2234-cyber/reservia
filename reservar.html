@@ -756,7 +756,8 @@ function renderServicios(){
     return;
   }
   const D=window.Destacados, profD=destProf();
-  document.getElementById('lista-servicios').innerHTML = serviciosVisibles().map(s=>`
+  const lista=D?D.ordenar(serviciosVisibles(),B.masPedido):serviciosVisibles();
+  document.getElementById('lista-servicios').innerHTML = lista.map(s=>`
     <div class="servicio-card${D?D.clase(s,B.masPedido,profD):''}${SEL.servicio&&SEL.servicio.id===s.id?' selected':''}" onclick="selServicio('${s.id}')" id="sv-${s.id}">
       ${D?D.tags(s,B.masPedido,profD):''}
       <div class="servicio-nombre">${s.nombre}</div>

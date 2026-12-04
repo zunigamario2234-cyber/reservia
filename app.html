@@ -3030,6 +3030,7 @@ async function loadAll(){
   // Después de las dos fuentes, nunca antes: S.ventas es derivado.
   construirVentas();
   pintarSucursalSwitch();
+  bolIniciarVigia(); setTimeout(bolVigilar,20000);
 }
 
 async function loadClientes(){ const {data}=await sb.from('clientes').select('*').eq('barberia_id',S.barberia.id).order('created_at',{ascending:false}); S.clientes=data||[]; }
@@ -10558,10 +10559,13 @@ async function bolApi(accion,datos){
 // queda pendiente en el servidor y se reintenta; el cobro no se entera.
 function emitirBoletas(origen){
   if(!S.barberia||!S.barberia.boletas_proveedor||S.barberia.boletas_proveedor==='ninguno'||!fnOn('boletas')) return;
+  bolIniciarVigia();
   bolApi('emitir',origen).then(j=>{
     const pend=(j&&j.boletas||[]).filter(b=>b.estado==='por_emitir');
     if(pend.length) bolMostrarPendientes(pend);
-  }).catch(()=>{});
+    // Si alguna quedó por reintentar, se vuelve a probar a los 90 segundos.
+    if((j&&j.boletas||[]).some(b=>BOL_REINTENTABLES.includes(b.estado))) setTimeout(bolVigilar,90000);
+  }).catch(()=>{ setTimeout(bolVigilar,90000); });
 }
 const BOL_MEDIO_TXT={EFECTIVO:'Efectivo',PAGO_ELECTRONICO:'Pago Electrónico',TRANSFERENCIA:'Transferencia Electrónica',CHEQUE:'Cheque',OTRO:'Otro'};
 const bolTipoTxt=t=>t===0?'Boleta de honorarios (sin IVA)':t===41?'Boleta exenta':'Boleta con IVA';
@@ -10669,6 +10673,34 @@ async function bolReintentar(){
   btn.disabled=false; bolCargarLista();
 }
 let BOL_REINTENTO_AUTO=0;
+// Mientras el panel esté abierto, si el SII u otro proveedor falló (página
+// lenta, caída corta), las boletas pendientes se reintentan solas cada 2,5
+// minutos sin esperar al próximo cobro. El servidor respeta su propia espera
+// entre intentos (1, 5, 15… minutos), así que no se insiste de más.
+const BOL_REINTENTABLES=['pendiente','error','desconocido','en_proceso'];
+let BOL_VIGIA=null, BOL_VIGIA_CORRIENDO=false;
+async function bolVigilar(){
+  if(BOL_VIGIA_CORRIENDO||document.hidden) return;
+  if(!S.barberia||!S.barberia.boletas_proveedor||S.barberia.boletas_proveedor==='ninguno'||!fnOn('boletas')) return;
+  if(!['dueno','recepcion'].includes(S.perfil?.rol)) return;
+  BOL_VIGIA_CORRIENDO=true;
+  try{
+    const {count}=await sb.from('boletas').select('id',{count:'exact',head:true}).eq('barberia_id',S.barberia.id).in('estado',BOL_REINTENTABLES);
+    if(count>0){
+      const j=await bolApi('reintentar');
+      if(j&&j.procesadas){
+        if(document.getElementById('p-boletas')?.classList.contains('active')) bltCargar();
+        if(document.getElementById('p-impuestos')?.classList.contains('active')) bolCargarLista();
+      }
+    }
+  }catch(e){}
+  BOL_VIGIA_CORRIENDO=false;
+}
+function bolIniciarVigia(){
+  if(BOL_VIGIA) return;
+  BOL_VIGIA=setInterval(bolVigilar,150000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) bolVigilar(); });
+}
 // ─── Pantalla Boletas: las de un día, agrupadas por cobro ───
 let BLT_DIA=null, BLT_DATOS=[], BLT_SUG={};
 function bltHoy(){ return new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}); }

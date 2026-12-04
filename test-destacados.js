@@ -30,7 +30,9 @@ async function pub(url,mp){
    const tags=await p.evaluate(()=>[...document.querySelectorAll('#lista-servicios .servicio-card')].map(c=>[c.querySelector('.servicio-nombre').textContent,[...c.querySelectorAll('.sv-tag')].map(t=>t.textContent).join('|')]));
    ok('Corte Essentials con "Más pedido"',tags.find(t=>t[0]==='Corte Essentials')[1]==='Más pedido',tags);
    ok('Black con la etiqueta del dueño',tags.find(t=>t[0]==='Essential Black')[1]==='El más top',tags);
-   ok('los demás sin etiqueta',tags.find(t=>t[0]==='Essential Kids')[1]==='',tags);
+   const orden=tags.map(t=>t[0]);
+   ok('los destacados van primero: Más pedido, después los con etiqueta',orden[0]==='Corte Essentials'&&orden[1]==='Essential Black'&&orden[2]==='Essentials Plus'&&orden[3]==='Essential Kids',orden);
+ ok('los demás sin etiqueta',tags.find(t=>t[0]==='Essential Kids')[1]==='',tags);
    ok('franja visible con el destacado',await p.isVisible('#sv-dest')&&/Más pedido/.test(await p.innerText('#sv-dest')));
    await p.screenshot({path:SHOT+'/dest-general.png'});
    await p.waitForTimeout(3700);
@@ -44,6 +46,7 @@ async function pub(url,mp){
    ok('link de Felipe: pide su más pedido',c&&c.b.p_barbero_nombre==='FELIPE',c);
    const t=await p.evaluate(()=>document.querySelector('#sv-s2 .sv-tag')?.textContent);
    ok('dice "Más pedido con Felipe"',t==='Más pedido con Felipe',t);
+   ok('en el link del profesional su más pedido va primero',await p.evaluate(()=>document.querySelector('#lista-servicios .servicio-card').id==='sv-s2'));
    await p.screenshot({path:SHOT+'/dest-felipe.png'});
    ok('link profesional sin errores',errs.length===0,errs); await b.close(); }
  // Sin más pedido (apagado o pocas reservas): solo la etiqueta del dueño

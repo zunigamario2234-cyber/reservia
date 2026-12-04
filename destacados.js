@@ -46,6 +46,12 @@
       if (s && s.etiqueta && String(s.etiqueta).trim()) t.push(['dueno', String(s.etiqueta).trim()]);
       return t;
     },
+    // Los destacados primero (el más pedido, después los con etiqueta); el
+    // resto queda en el orden que eligió el negocio.
+    ordenar(lista, masPedido){
+      const peso = s => (masPedido && s.id === masPedido) ? 0 : (s.etiqueta && String(s.etiqueta).trim() ? 1 : 2);
+      return (lista || []).map((s, i) => [s, i]).sort((a, b) => peso(a[0]) - peso(b[0]) || a[1] - b[1]).map(x => x[0]);
+    },
     clase(s, masPedido, profNombre){ return this.etiquetas(s, masPedido, profNombre).length ? ' sv-destacado' : ''; },
     tags(s, masPedido, profNombre){
       const t = this.etiquetas(s, masPedido, profNombre);
