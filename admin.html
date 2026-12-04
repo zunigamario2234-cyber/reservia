@@ -48,6 +48,7 @@ textarea{resize:vertical;min-height:44px}
 .vinc label{font-size:13px;color:var(--tinta-2)}
 .vacio{text-align:center;color:var(--tinta-2);padding:36px 0}
 .err{color:var(--alerta);font-size:14px}
+[hidden]{display:none!important}
 .login{max-width:380px;margin:12vh auto 0;display:flex;flex-direction:column;gap:12px}
 .login .card{gap:10px}
 .fila-neg{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
@@ -77,6 +78,17 @@ textarea{resize:vertical;min-height:44px}
       <input type="password" id="l-pass" placeholder="Contraseña" autocomplete="current-password" required>
       <button class="btn pri" type="submit" id="l-ok">Entrar</button>
       <p class="err" id="l-err" role="alert"></p>
+      <button class="link" type="button" id="l-olvide" style="align-self:center">¿Olvidaste tu contraseña?</button>
+      <p class="sub" id="l-msg" role="status" style="text-align:center"></p>
+    </div>
+  </form>
+  <form class="login" id="f-nueva" hidden>
+    <h1>Elige tu contraseña</h1>
+    <div class="card">
+      <input type="password" id="n-pass" placeholder="Contraseña nueva (mínimo 8)" autocomplete="new-password" minlength="8" required>
+      <input type="password" id="n-pass2" placeholder="Repítela" autocomplete="new-password" minlength="8" required>
+      <button class="btn pri" type="submit" id="n-ok">Guardar y entrar</button>
+      <p class="err" id="n-err" role="alert"></p>
     </div>
   </form>
 </div>
@@ -307,7 +319,40 @@ textarea{resize:vertical;min-height:44px}
     return box;
   }
 
-  iniciar();
+  // ¿Olvidaste tu contraseña? → correo con enlace de un solo uso (?acceso=...).
+  $('l-olvide').addEventListener('click', function(){
+    var email = $('l-email').value.trim();
+    $('l-err').textContent = ''; $('l-msg').textContent = '';
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ $('l-err').textContent = 'Escribe tu correo arriba y vuelve a tocar aquí.'; $('l-email').focus(); return; }
+    $('l-olvide').disabled = true;
+    fetch('/api/acceso-profesional', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin: true, email: email }) })
+      .catch(function(){}).then(function(){
+        $('l-olvide').disabled = false;
+        $('l-msg').textContent = 'Si ese correo es de administrador, te llegó un enlace para elegir tu contraseña. Revisa también en spam.';
+      });
+  });
+  $('f-nueva').addEventListener('submit', function(ev){
+    ev.preventDefault(); $('n-err').textContent = '';
+    var a = $('n-pass').value, b = $('n-pass2').value;
+    if(a.length < 8){ $('n-err').textContent = 'Usa al menos 8 caracteres.'; return; }
+    if(a !== b){ $('n-err').textContent = 'Las dos contraseñas no coinciden.'; return; }
+    $('n-ok').disabled = true;
+    sb.auth.updateUser({ password: a }).then(function(r){
+      $('n-ok').disabled = false;
+      if(r.error){ $('n-err').textContent = 'No pudimos guardarla: ' + r.error.message; return; }
+      $('f-nueva').hidden = true; $('f-login').hidden = false; iniciar();
+    });
+  });
+  (function(){
+    var acceso = new URLSearchParams(location.search).get('acceso');
+    if(!acceso){ iniciar(); return; }
+    history.replaceState(null, '', location.pathname);
+    sb.auth.verifyOtp({ token_hash: acceso, type: 'recovery' }).then(function(r){
+      $('v-panel').hidden = true; $('v-login').hidden = false;
+      if(r.error){ $('f-nueva').hidden = true; $('f-login').hidden = false; $('l-err').textContent = 'El enlace ya se usó o venció. Pide uno nuevo con «¿Olvidaste tu contraseña?».'; return; }
+      $('f-login').hidden = true; $('f-nueva').hidden = false; $('n-pass').focus();
+    });
+  })();
 })();
 </script>
 </body>

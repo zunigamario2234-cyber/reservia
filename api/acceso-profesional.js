@@ -36,10 +36,46 @@ function base(req) {
   return `${proto}://${host}`;
 }
 
+// Administración (admin.html): "¿Olvidaste tu contraseña?". Sin sesión: solo
+// recibe el correo. Si es de un superadmin, le manda un enlace de un solo uso a
+// admin.html?acceso=...; si no, no hace nada. La respuesta es siempre la misma,
+// así nadie puede averiguar qué correos son de administrador.
+async function accesoAdmin(req, res, body) {
+  const email = String(body.email || '').trim().toLowerCase();
+  const respuesta = () => res.status(200).json({ ok: true });
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 200) return respuesta();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) return respuesta();
+  try {
+    const rg = await fetch(`${SUPABASE_URL}/auth/v1/admin/generate_link`, {
+      method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'recovery', email }) });
+    const gen = await rg.json().catch(() => ({}));
+    const hash = gen.hashed_token || (gen.properties && gen.properties.hashed_token);
+    const uid = gen.id || (gen.user && gen.user.id);
+    if (!rg.ok || !hash || !UUID.test(String(uid || ''))) return respuesta();
+    const esAdmin = (await supabaseGet(`superadmins?user_id=eq.${uid}&select=user_id`)).length > 0;
+    if (!esAdmin) return respuesta();
+    const link = `${base(req)}/admin.html?acceso=${encodeURIComponent(hash)}`;
+    await enviarEmail({
+      to: email,
+      subject: 'Tu acceso a la administración de Reservia',
+      html: emailShell({ nombreNegocio: 'Reservia', contenidoHtml: `
+        <p style="margin:0 0 8px;font-size:18px;font-weight:700;color:#111">Elige tu contraseña</p>
+        <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#444">Pediste entrar a la administración de Reservia. Toca el botón, elige una contraseña nueva y entras directo.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#1d211c;border-radius:8px">
+          <a href="${link}" style="display:inline-block;padding:13px 28px;color:#fff;text-decoration:none;font-size:15px;font-weight:700">Elegir contraseña</a></td></tr></table>
+        <p style="margin:16px 0 0;font-size:12px;color:#888;line-height:1.6">El botón sirve una sola vez y vence en unas horas. Si no lo pediste, ignora este correo.</p>` })
+    });
+  } catch (e) { console.error('acceso-admin', e.message); }
+  return respuesta();
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'Método no permitido' }); return; }
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    if (body.admin === true) { await accesoAdmin(req, res, body); return; }
     const u = await dueno(req);
     if (!UUID.test(String(body.barberoId || ''))) throw new Falla(400, 'Datos inválidos.');
     const b = (await supabaseGet(`barberos?id=eq.${body.barberoId}&barberia_id=eq.${u.barberia_id}&select=nombre,email,auth_user_id,activo`))[0];
