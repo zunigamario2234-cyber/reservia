@@ -71,7 +71,7 @@ async function sesion(rol,signupFalla){
  await p.evaluate(()=>nav('boletas')); await p.waitForTimeout(800);
  const r1=await p.evaluate(()=>({titulo:document.getElementById('page-title').textContent,cards:document.getElementById('blt-cards').textContent,lista:document.getElementById('blt-lista').textContent,n:document.querySelectorAll('#blt-lista > .card').length,pdf:document.querySelectorAll('#blt-lista a[href*="loa.sii.cl"]').length,sug:document.getElementById('blt-f-x2')?.value}));
  ok('Título Boletas y dos cobros agrupados',r1.titulo==='Boletas'&&r1.n===2,r1);
- ok('Resumen: 3 emitidas, 1 por anotar, 1 correo',/Boletas emitidas3/.test(r1.cards)&&/Por anotar1/.test(r1.cards)&&/Correos al cliente1/.test(r1.cards),r1.cards);
+ ok('Resumen: 3 emitidas, 1 por anotar, 1 correo',/Boletas emitidas3/.test(r1.cards)&&/Pendientes1/.test(r1.cards)&&/Correos al cliente1/.test(r1.cards),r1.cards);
  ok('Honorarios con Ver PDF (2) y la del local "en E-Boleta"',r1.pdf===2&&/en E-Boleta/.test(r1.lista),r1);
  ok('Correo enviado / pendiente por cobro',/Correo enviado/.test(r1.lista)&&/Correo pendiente/.test(r1.lista),r1.lista);
  ok('Folio sugerido 5005 en la pendiente',r1.sug==='5005',r1);

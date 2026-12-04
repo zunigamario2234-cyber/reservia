@@ -281,6 +281,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acento)}
 
     <div id="tab-comisiones" style="display:none">
       <div class="card" id="bol-mi" hidden>
+        <div id="bol-mi-anular" hidden style="margin-bottom:12px"></div>
         <div id="bol-mi-local" hidden style="margin-bottom:12px"></div>
         <div id="bol-mi-hon">
         <div style="font-weight:700;margin-bottom:4px">Tus boletas de honorarios</div>
@@ -1944,9 +1945,13 @@ async function cargarBoletasMi(){
     let locales=[];
     if(asistido){ try{ locales=(await bolMiApi('locales_mias')).boletas||[]; }catch(e){} }
     bolPintarLocales(locales);
+    // Boletas de honorarios de cobros que el dueño anuló: hay que anularlas en el SII.
+    let porAnular=[];
+    try{ const {data:pa}=await sb.from('boletas').select('id,fecha,monto_total,folio,cliente_nombre').eq('barbero_id',BARBERO.id).eq('emisor','profesional').eq('estado','por_anular').order('created_at',{ascending:true}).limit(20); porAnular=pa||[]; }catch(e){}
+    bolPintarPorAnular(porAnular);
     if(!emite){
       document.getElementById('bol-mi-hon').hidden=true;
-      caja.hidden=!locales.length; bolAviso(0,locales.length); return;
+      caja.hidden=!locales.length&&!porAnular.length; bolAviso(0,locales.length); return;
     }
     document.getElementById('bol-mi-hon').hidden=false;
     const {data:pend}=await sb.from('boletas').select('id,fecha,monto_total,detalle,cliente_nombre,estado,error').eq('barbero_id',BARBERO.id).in('estado',['por_emitir','error','desconocido','rechazada']).order('created_at',{ascending:true}).limit(50);
@@ -1971,6 +1976,21 @@ async function cargarBoletasMi(){
     }
     caja.hidden=false;
   }catch(e){ caja.hidden=true; aviso.hidden=true; }
+}
+function bolPintarPorAnular(lista){
+  const el=document.getElementById('bol-mi-anular'); if(!el) return;
+  el.hidden=!lista.length; if(!lista.length){ el.innerHTML=''; return; }
+  el.innerHTML=`<div style="font-weight:700;margin-bottom:4px">Boletas por anular en el SII</div>
+    <div style="font-size:12px;color:var(--texto-suave);line-height:1.55;margin-bottom:6px">El negocio anuló estos cobros. Entra a sii.cl → Servicios online → Boletas de honorarios electrónicas → Emisor de boleta de honorarios → <em>Anular boleta</em>, escribe el número, elige el motivo y confirma. Después toca "Ya la anulé".</div>`+
+    lista.map(b=>`<div id="bola-${b.id}" style="padding:10px 0;border-top:1px solid var(--borde);display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+      <div style="min-width:0"><div style="font-weight:600">N° ${escapeHtml(b.folio||'—')} · $${Number(b.monto_total).toLocaleString('es-CL')}</div><div style="font-size:12px;color:var(--texto-suave)">${escapeHtml(b.fecha||'')} · ${escapeHtml(b.cliente_nombre||'Cliente')}</div></div>
+      <button class="btn btn-ghost" style="width:auto;flex:none;padding-left:16px;padding-right:16px" onclick="bolMiMarcarAnulada('${b.id}')">Ya la anulé</button></div>`).join('');
+}
+async function bolMiMarcarAnulada(id){
+  const {error}=await sb.rpc('boleta_marcar_anulada',{p_boleta_id:id});
+  if(error){ alert(error.message||'No se pudo guardar'); return; }
+  document.getElementById('bola-'+id)?.remove();
+  const el=document.getElementById('bol-mi-anular'); if(el&&!el.querySelector('[id^="bola-"]')){ el.hidden=true; el.innerHTML=''; }
 }
 function bolAviso(hon,loc){
   const aviso=document.getElementById('bol-aviso'), n=hon+loc;

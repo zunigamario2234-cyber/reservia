@@ -125,6 +125,10 @@ tr:hover td{background:#12142a}
 .b-blue{background:#000f1a;color:#5b8def}
 .b-purple{background:#0f0020;color:#c084f5}
 .b-orange{background:#1a0a00;color:#ff9944}
+.b-gris{background:var(--bg3);color:var(--text3)}
+.anu-l{display:flex;justify-content:space-between;gap:10px;padding:8px 0;font-size:13px;border-top:0.5px solid var(--border2)}
+.anu-l:first-child{border-top:none}
+.anu-l span:first-child{min-width:0}
 /* Forms */
 .fg{margin-bottom:11px}
 label{font-size:11px;color:var(--text3);display:block;margin-bottom:4px}
@@ -935,7 +939,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
   <div class="card">
     <div class="card-hdr"><span class="card-title">Movimientos de hoy</span></div>
     <div id="e-caja" style="display:none;padding:14px;color:var(--text3);font-size:13px">Todavía no hay ventas hoy.</div>
-    <div class="tbl-wrap tbl-cards"><table><thead><tr><th>Hora</th><th>Detalle</th><th>Profesional</th><th>Pago</th><th>Valor</th><th>Propina</th></tr></thead>
+    <div class="tbl-wrap tbl-cards"><table><thead><tr><th>Hora</th><th>Detalle</th><th>Profesional</th><th>Pago</th><th>Valor</th><th>Propina</th><th></th></tr></thead>
     <tbody id="t-caja"></tbody></table></div>
   </div>
 </div>
@@ -1065,6 +1069,13 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
   <div class="modal" style="max-width:560px">
     <div class="modal-hdr"><span class="modal-title" id="invd-titulo">Producto</span><button class="xbtn" onclick="closeM('m-inv-detalle')">×</button></div>
     <div id="invd-cuerpo"></div>
+  </div>
+</div>
+
+<div class="overlay" id="m-anular">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-hdr"><span class="modal-title" id="anu-titulo">Anular cobro</span><button class="xbtn" onclick="closeM('m-anular')">×</button></div>
+    <div id="anu-cuerpo"></div>
   </div>
 </div>
 
@@ -5471,13 +5482,13 @@ function calcularCaja(visitas,productos,hoy,nombreCliente){
     const ab=Math.min(Math.round(+v.abono_previo||0),valor);
     sumar(v.metodo_pago,valor-ab,propina); vendido+=valor; propinas+=propina; abonos+=ab;
     mov.push({hora:(v.hora||'').slice(0,5),detalle:(nombreCliente?nombreCliente(v.cliente_id):'')||'Cliente',concepto:v.servicio||'Servicio',
-              profesional:v.barbero_nombre||'',metodo:metodoDe(v.metodo_pago),valor,propina,abono:ab,orden:v.hora||'99'});
+              profesional:v.barbero_nombre||'',metodo:metodoDe(v.metodo_pago),valor,propina,abono:ab,orden:v.hora||'99',cobro:v.cobro_id||null,visita:v.id});
   });
   (productos||[]).filter(p=>p.fecha===hoy&&(+p.valor||0)>0).forEach(p=>{
     const valor=Math.round(+p.valor||0);
     sumar(p.metodo_pago,valor,0); vendido+=valor;
     mov.push({hora:(p.created_at?new Date(p.created_at).toLocaleTimeString('es-CL',{timeZone:'America/Santiago',hour:'2-digit',minute:'2-digit',hour12:false}):''),
-              detalle:'Producto ×'+(p.cantidad||1),concepto:'Venta de producto',profesional:p.barbero_nombre||'',metodo:metodoDe(p.metodo_pago),valor,propina:0,orden:p.created_at||'99'});
+              detalle:'Producto ×'+(p.cantidad||1),concepto:'Venta de producto',profesional:p.barbero_nombre||'',metodo:metodoDe(p.metodo_pago),valor,propina:0,orden:p.created_at||'99',cobro:p.cobro_id||null,visita:null});
   });
   mov.sort((a,b)=>String(a.orden).localeCompare(String(b.orden)));
   const efectivoVentas=por['Efectivo'].valor, efectivoPropinas=por['Efectivo'].propina;
@@ -5514,7 +5525,8 @@ function renderCaja(){
     <td data-label="Profesional">${esc(m.profesional)||'—'}</td>
     <td data-label="Pago"><span class="badge b-gold">${esc(m.metodo)}</span></td>
     <td data-label="Valor">${fmt(m.valor)}</td>
-    <td data-label="Propina">${m.propina?fmt(m.propina):'—'}</td></tr>`).join('');
+    <td data-label="Propina">${m.propina?fmt(m.propina):'—'}</td>
+    <td data-label="">${S.perfil?.rol==='dueno'&&(m.cobro||m.visita)?`<button class="btn btn-ghost btn-sm" onclick="abrirAnular(${m.cobro?`'${m.cobro}'`:'null'},${m.cobro?'null':`'${m.visita}'`})">Anular</button>`:''}</td></tr>`).join('');
   const loc=cajaLeerLocal();
   document.getElementById('caja-fondo').value=loc.fondo!=null?loc.fondo:'';
   document.getElementById('caja-contado').value=loc.contado!=null?loc.contado:'';
@@ -7434,7 +7446,7 @@ function renderVisitas(){
       <td>${v.servicio||'—'}</td><td>${v.barbero_nombre||'—'}</td>
       <td>${fmt((v.valor||0)-iv)}</td><td class="gold">${fmt(iv)}</td><td>${fmt(v.valor)}</td>
       <td><span class="badge b-green">${v.metodo_pago||'—'}</span></td>
-      <td><button class="btn btn-danger btn-sm" onclick="eliminar('citas','${v.id}',loadVisitas,renderVisitas)">×</button></td>
+      <td>${S.perfil?.rol==='dueno'?`<button class="btn btn-ghost btn-sm" onclick="abrirAnular(${v.cobro_id?`'${v.cobro_id}'`:'null'},${v.cobro_id?'null':`'${v.id}'`})">Anular</button>`:''}</td>
     </tr>`;
   }).join('');
 }
@@ -9793,7 +9805,7 @@ function renderImpuestos(sinCampos){
 // ── Boletas electrónicas ─────────────────────────────────────────────────────
 // La emisión la hace /api/boletas (servidor). Acá solo se configura el
 // proveedor y se muestran las boletas: el navegador nunca escribe en `boletas`.
-const BOL_ESTADOS={por_emitir:['Por emitir','b-orange'],emitida:['Emitida','b-green'],en_proceso:['En proceso','b-blue'],enviando:['Enviando','b-blue'],pendiente:['Pendiente','b-orange'],error:['Reintentando','b-orange'],desconocido:['Verificando','b-orange'],rechazada:['Rechazada','b-red']};
+const BOL_ESTADOS={por_emitir:['Por emitir','b-orange'],emitida:['Emitida','b-green'],en_proceso:['En proceso','b-blue'],enviando:['Enviando','b-blue'],pendiente:['Pendiente','b-orange'],error:['Reintentando','b-orange'],desconocido:['Verificando','b-orange'],rechazada:['Rechazada','b-red'],por_anular:['Por anular en el SII','b-red'],anulada:['Anulada','b-gris']};
 async function bolApi(accion,datos){
   const {data:ses}=await sb.auth.getSession();
   const r=await fetch('/api/boletas',{method:'POST',keepalive:true,
@@ -9946,27 +9958,30 @@ function bltPintar(){
   const todas=BLT_DATOS, filtro=document.getElementById('blt-filtro').value;
   const grupos=new Map();
   for(const b of todas){ const k=b.cobro_id||b.visita_id||b.id; if(!grupos.has(k)) grupos.set(k,[]); grupos.get(k).push(b); }
-  const porAnotar=todas.filter(b=>BLT_ANOTABLES.includes(b.estado)).length;
+  const porAnotar=todas.filter(b=>BLT_ANOTABLES.includes(b.estado)||b.estado==='por_anular').length;
   const emitidas=todas.filter(b=>b.estado==='emitida');
   const correos=[...grupos.values()].filter(g=>g.some(b=>b.correo_enviado_at)).length;
   const sinCorreo=[...grupos.values()].filter(g=>!g.some(b=>b.cliente_correo)).length;
   document.getElementById('blt-cards').innerHTML=
     `<div class="mc"><div class="mc-label">Cobros con boleta</div><div class="mc-val">${grupos.size}</div></div>
      <div class="mc"><div class="mc-label">Boletas emitidas</div><div class="mc-val">${emitidas.length}</div><div class="mc-sub">${fmt(emitidas.reduce((a,b)=>a+(Number(b.monto_total)||0),0))}</div></div>
-     <div class="mc"><div class="mc-label">Por anotar</div><div class="mc-val${porAnotar?' gold':''}">${porAnotar}</div><div class="mc-sub">${porAnotar?'falta el folio':'todo al día'}</div></div>
+     <div class="mc"><div class="mc-label">Pendientes</div><div class="mc-val${porAnotar?' gold':''}">${porAnotar}</div><div class="mc-sub">${porAnotar?'falta el folio o anular':'todo al día'}</div></div>
      <div class="mc"><div class="mc-label">Correos al cliente</div><div class="mc-val">${correos}</div><div class="mc-sub">${sinCorreo?sinCorreo+' sin correo registrado':'enviados'}</div></div>`;
   const nom=id=>((S.barberos||[]).find(x=>x.id===id)||{}).nombre||'Profesional';
-  const html=[...grupos.values()].filter(g=>filtro==='todas'||(filtro==='pend'?g.some(b=>BLT_ANOTABLES.includes(b.estado)):g.every(b=>b.estado==='emitida'))).map(g=>{
+  const html=[...grupos.values()].filter(g=>filtro==='todas'||(filtro==='pend'?g.some(b=>BLT_ANOTABLES.includes(b.estado)||b.estado==='por_anular'):g.every(b=>b.estado==='emitida'))).map(g=>{
     g.sort((a,b)=>(a.emisor==='local')-(b.emisor==='local'));
     const c=g[0], hora=new Date(c.created_at).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',timeZone:'America/Santiago'});
     const total=g.reduce((a,b)=>a+(Number(b.monto_total)||0),0);
+    const anulado=g.every(b=>['anulada','por_anular'].includes(b.estado));
     const medio=BOL_MEDIO_TXT[c.medio_pago]||'';
     const correo=g.some(b=>b.correo_enviado_at)?'<span class="badge b-green">Correo enviado</span>':g.some(b=>b.cliente_correo)?'<span class="badge b-orange" title="Sale cuando todas las boletas tengan folio">Correo pendiente</span>':'<span class="badge" style="background:var(--bg3);color:var(--text3)">Sin correo</span>';
     const filas=g.map(b=>{
       const [txt,cls]=BOL_ESTADOS[b.estado]||[b.estado,'b-orange'];
       const quien=b.emisor==='local'?S.barberia.nombre:nom(b.barbero_id);
       const anotable=BLT_ANOTABLES.includes(b.estado);
-      const der=anotable?`<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><input id="blt-f-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio" value="${BLT_SUG[b.id]||''}" title="${BLT_SUG[b.id]?'Sugerido: el siguiente al último. Confírmalo con E-Boleta.':''}" style="width:96px"><button class="btn btn-primary btn-sm" onclick="bolAnotar('${b.id}','blt-f-${b.id}')">Anotar</button></div>`
+      const der=b.estado==='por_anular'?`<div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap"><span style="font-size:13px">N° <strong>${escHtml(b.folio||'—')}</strong></span><button class="btn btn-ghost btn-sm" onclick="bltMarcarAnulada('${b.id}')">${b.emisor==='local'?'Ya hice la nota de crédito':'Ya la anulé'}</button></div>`
+        :b.estado==='anulada'?`<span style="font-size:13px;color:var(--text3)">${b.folio?'N° '+escHtml(b.folio):''}</span>`
+        :anotable?`<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><input id="blt-f-${b.id}" type="text" inputmode="numeric" maxlength="12" placeholder="Folio" value="${BLT_SUG[b.id]||''}" title="${BLT_SUG[b.id]?'Sugerido: el siguiente al último. Confírmalo con E-Boleta.':''}" style="width:96px"><button class="btn btn-primary btn-sm" onclick="bolAnotar('${b.id}','blt-f-${b.id}')">Anotar</button></div>`
         :`<div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap"><span style="font-size:13px">N° <strong>${escHtml(b.folio||'—')}</strong></span>${b.pdf_url&&/^https?:\/\//i.test(b.pdf_url)?`<a class="btn btn-ghost btn-sm" href="${escHtml(b.pdf_url)}" target="_blank" rel="noopener">Ver PDF</a>`:b.estado==='emitida'?'<span style="font-size:11px;color:var(--text3)">en E-Boleta</span>':''}</div>`;
       return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-top:0.5px solid var(--border2)">
         <div style="min-width:0"><div style="font-weight:600">${escHtml(quien)}</div><div style="font-size:12px;color:var(--text2)">${bolTipoTxt(b.tipo_dte)} · <span class="badge ${cls}" style="font-size:11px">${txt}</span></div>${b.error&&b.estado!=='emitida'&&!/no activada/.test(b.error)?`<div style="font-size:11px;color:var(--text3);margin-top:3px">${escHtml(b.error)}</div>`:''}</div>
@@ -9974,9 +9989,86 @@ function bltPintar(){
     }).join('');
     return `<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline;margin-bottom:4px">
       <div style="min-width:0"><strong>${escHtml(c.cliente_nombre||'Cliente')}</strong> <span style="font-size:12px;color:var(--text2)">${hora}${medio?' · '+medio:''} · ${escHtml(c.detalle||'')}</span></div>
-      <div style="display:flex;gap:8px;align-items:center">${correo}<strong>${fmt(total)}</strong></div></div>${filas}</div>`;
+      <div style="display:flex;gap:8px;align-items:center">${anulado?'<span class="badge b-red">Cobro anulado</span>':correo}<strong${anulado?' style="text-decoration:line-through;color:var(--text3)"':''}>${fmt(total)}</strong></div></div>${filas}</div>`;
   }).join('');
   lista.innerHTML=html||`<div class="card empty">${todas.length?'No hay boletas con este filtro.':'No hay boletas este día.'}</div>`;
+}
+
+// ─── Anular cobro ───
+// Deshace un cobro hecho por error (RPC anular_cobro, solo el dueño): borra las
+// visitas y productos, devuelve stock y gift card, deja las reservas sin cobrar
+// y marca las boletas. Las que ya salieron al SII quedan "por anular" hasta que
+// se anulen allá (la de honorarios) o se haga la nota de crédito (la del local).
+let ANU_CTX=null;
+const ANU_MOTIVOS={error:'Me equivoqué al cobrar',no_pago:'El cliente no pagó',otro:'Otro'};
+function anuInstruccion(b,motivo){
+  if(b.emisor==='local') return `Boleta del local N° ${escHtml(b.folio||'—')} (${fmt(b.monto_total||b.monto)}): una boleta emitida no se borra; se corrige con una <strong>nota de crédito electrónica</strong> que haga referencia a ese número. Pídesela a tu contador o hazla en el SII.`;
+  const causa=motivo==='no_pago'?'No se efectuó el pago':'Error en la digitación';
+  return `Boleta de honorarios N° ${escHtml(b.folio||'—')} de ${escHtml(b.profesional||((S.barberos||[]).find(x=>x.id===b.barbero_id)||{}).nombre||'el profesional')} (${fmt(b.monto_total||b.monto)}): se anula en sii.cl con la clave del profesional → Boletas de honorarios electrónicas → Emisor → <em>Anular boleta</em> → motivo <em>${causa}</em>. Al profesional le aparece el aviso en Mi Agenda.`;
+}
+async function abrirAnular(cobroId,visitaId){
+  if(S.perfil?.rol!=='dueno'){ notify('Solo el dueño puede anular cobros','err'); return; }
+  const vis=(S.visitas||[]).filter(v=>cobroId?v.cobro_id===cobroId:v.id===visitaId);
+  const prods=cobroId?(S.cobroProductos||[]).filter(p=>p.cobro_id===cobroId):[];
+  let bols=[];
+  try{
+    let q=sb.from('boletas').select('id,emisor,estado,folio,monto_total,barbero_id').eq('barberia_id',S.barberia.id);
+    q=cobroId?q.eq('cobro_id',cobroId):q.eq('visita_id',visitaId);
+    const {data}=await q; bols=(data||[]).filter(b=>b.estado!=='anulada');
+  }catch(e){}
+  ANU_CTX={cobroId,visitaId,vis,prods,bols};
+  const cl=vis[0]&&S.clientes.find(c=>c.id===vis[0].cliente_id);
+  const total=vis.reduce((a,v)=>a+(+v.valor||0)+(+v.propina||0),0)+prods.reduce((a,p)=>a+(+p.valor||0),0);
+  const fecha=(vis[0]||prods[0]||{}).fecha||'';
+  const prodNom=id=>((S.inventario||[]).find(x=>x.id===id)||{}).nombre||'Producto';
+  const lineas=vis.map(v=>`<div class="anu-l"><span>${escHtml(v.servicio||'Servicio')} · ${escHtml(v.barbero_nombre||'')}</span><span>${fmt((+v.valor||0)+(+v.propina||0))}</span></div>`)
+    .concat(prods.map(p=>`<div class="anu-l"><span>${escHtml(prodNom(p.producto_id))} ×${p.cantidad} · ${escHtml(p.barbero_nombre||'')}</span><span>${fmt(p.valor)}</span></div>`)).join('');
+  const efectos=[];
+  if(vis.length) efectos.push(vis.length===1?'La reserva vuelve a la agenda como pendiente de cobro.':'Las reservas vuelven a la agenda como pendientes de cobro.');
+  if(prods.length) efectos.push('Los productos vuelven al stock.');
+  if(vis.some(v=>v.metodo_pago==='Gift card')) efectos.push('La gift card usada vuelve a quedar activa.');
+  const salieron=bols.filter(b=>['emitida','enviando','en_proceso'].includes(b.estado)||(b.estado==='desconocido'&&b.folio));
+  const noSalieron=bols.length-salieron.length;
+  if(noSalieron) efectos.push(noSalieron===1?'La boleta que aún no salía se descarta.':`Las ${noSalieron} boletas que aún no salían se descartan.`);
+  document.getElementById('anu-titulo').textContent='Anular cobro';
+  document.getElementById('anu-cuerpo').innerHTML=`
+    <div style="font-size:13px;color:var(--text2);margin-bottom:10px"><strong style="color:var(--text)">${escHtml(cl?(cl.nombre+' '+(cl.apellido||'')).trim():'Cliente')}</strong>${fecha?' · '+escHtml(fFechaLinda(fecha)):''}${vis[0]?.metodo_pago?' · '+escHtml(vis[0].metodo_pago):''}</div>
+    <div style="border:0.5px solid var(--border2);border-radius:10px;padding:4px 12px;margin-bottom:12px">${lineas}<div class="anu-l" style="font-weight:700"><span>Total</span><span>${fmt(total)}</span></div></div>
+    ${efectos.length?`<ul style="margin:0 0 12px 18px;padding:0;font-size:13px;color:var(--text2);line-height:1.6">${efectos.map(e=>'<li>'+e+'</li>').join('')}</ul>`:''}
+    ${salieron.length?`<div style="background:var(--alerta-fondo,#1a0000);color:var(--alerta-texto,#ff8080);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.55;margin-bottom:12px"><strong>${salieron.length===1?'Esta boleta ya salió al SII':'Estas boletas ya salieron al SII'}</strong> ${salieron.length===1?'y queda marcada':'y quedan marcadas'} "por anular" hasta que lo hagas allá:<br>${salieron.map(b=>'· '+(b.emisor==='local'?'Del local':'De honorarios, '+escHtml(((S.barberos||[]).find(x=>x.id===b.barbero_id)||{}).nombre||'profesional'))+' N° '+escHtml(b.folio||'—')+' ('+fmt(b.monto_total)+')').join('<br>')}</div>`:''}
+    <div class="fg"><label>Motivo</label>
+      <div style="display:grid;gap:6px">${Object.entries(ANU_MOTIVOS).map(([k,t],i)=>`<label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text);text-transform:none;letter-spacing:0;font-weight:500"><input type="radio" name="anu-motivo" value="${k}"${i===0?' checked':''} onchange="document.getElementById('anu-otro').hidden=this.value!=='otro'" style="width:auto">${t}</label>`).join('')}</div>
+      <input id="anu-otro" type="text" maxlength="200" placeholder="Cuéntanos qué pasó" hidden style="margin-top:8px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="closeM('m-anular')">Volver</button>
+      <button class="btn btn-danger" id="anu-btn" onclick="confirmarAnular()">Anular cobro de ${fmt(total)}</button></div>`;
+  openM('m-anular');
+}
+async function confirmarAnular(){
+  if(!ANU_CTX) return;
+  const k=(document.querySelector('input[name="anu-motivo"]:checked')||{}).value||'error';
+  let motivo=ANU_MOTIVOS[k];
+  if(k==='otro'){ const t=(document.getElementById('anu-otro').value||'').trim(); if(!t){ notify('Escribe el motivo','err'); return; } motivo=t; }
+  const btn=document.getElementById('anu-btn'); btn.disabled=true; btn.textContent='Anulando…';
+  const {data,error}=await sb.rpc('anular_cobro',{p_cobro_id:ANU_CTX.cobroId,p_visita_id:ANU_CTX.cobroId?null:ANU_CTX.visitaId,p_motivo:motivo});
+  if(error){ btn.disabled=false; btn.textContent='Anular cobro'; notify(error.message,'err'); return; }
+  const pa=(data&&data.por_anular)||[];
+  document.getElementById('anu-titulo').textContent='Cobro anulado';
+  document.getElementById('anu-cuerpo').innerHTML=`
+    <div style="font-size:14px;margin-bottom:10px">Listo. ${data.reservas?(data.reservas===1?'La reserva quedó otra vez en la agenda para cobrarla bien.':'Las reservas quedaron otra vez en la agenda.'):'El cobro ya no aparece en la caja.'}${data.gift_card?' La gift card '+escHtml(data.gift_card)+' volvió a quedar activa.':''}</div>
+    ${pa.length?`<div style="font-weight:600;margin-bottom:6px">Falta en el SII</div><div style="display:grid;gap:8px;font-size:12.5px;color:var(--text2);line-height:1.55">${pa.map(b=>'<div style="border:0.5px solid var(--border2);border-radius:10px;padding:10px 12px">'+anuInstruccion(b,k)+'</div>').join('')}</div>
+      <div style="font-size:12px;color:var(--text3);margin-top:8px">Cuando esté hecho, márcala en Boletas con "Ya la anulé".</div>`:''}
+    <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-primary" onclick="closeM('m-anular')">Entendido</button></div>`;
+  ANU_CTX=null;
+  await Promise.all([loadReservas(),loadVisitas(),loadCobroProductos(),loadInventario(),loadGiftCards(),loadPromos()]).catch(()=>{});
+  renderReservas(); renderDashboard();
+  const pg=document.querySelector('.page.active')?.id;
+  if(pg==='p-caja') renderCaja(); else if(pg==='p-citas') renderVisitas(); else if(pg==='p-agenda') renderAgenda(); else if(pg==='p-boletas') bltCargar();
+}
+async function bltMarcarAnulada(id){
+  const {error}=await sb.rpc('boleta_marcar_anulada',{p_boleta_id:id});
+  if(error){ notify(error.message,'err'); return; }
+  notify('Boleta anulada ✓'); bltCargar();
 }
 
 async function bolCargarLista(){
