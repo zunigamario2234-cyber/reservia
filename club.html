@@ -55,6 +55,26 @@ body{font-family:system-ui,-apple-system,sans-serif;background:var(--fondo);colo
 .progreso-label{font-size:11px;color:var(--texto-debil);margin-bottom:6px;text-align:center}
 .progreso-bar{height:8px;background:var(--superficie-2);border-radius:4px;overflow:hidden}
 .progreso-fill{height:100%;background:linear-gradient(90deg,var(--acento),var(--acento-2));border-radius:4px;transition:width 0.4s}
+.tk-card{display:flex;flex-direction:column;gap:14px;padding:18px}
+.tk-cab{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.tk-tit{font-size:15px;font-weight:700;color:var(--texto-fuerte)}
+.tk-cuenta{font-size:13px;color:var(--texto-suave)}
+.tk-grid{display:grid;gap:8px}
+.tk{border:1.5px dashed var(--borde-2);border-radius:14px;padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;min-width:0}
+.tk.ok{border-style:solid;border-color:var(--acento)}
+.tk-sello{width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:var(--texto-suave);border:1.5px dashed var(--borde-2)}
+.tk.ok .tk-sello{background:var(--acento);color:var(--acento-texto,#fff);border:none;transform:rotate(-8deg)}
+.tk-t{font-size:12px;font-weight:700;color:var(--texto)}
+.tk-f{font-size:11px;color:var(--texto-suave);min-height:14px}
+.tk-falta{background:var(--chip-fondo);color:var(--texto);border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.4}
+.tk-mini{display:grid;gap:6px}
+.tk-mini div{height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;border:1.5px dashed var(--borde-2);color:var(--texto-suave)}
+.tk-mini div.ok{background:var(--acento);border:none;color:var(--acento-texto,#fff)}
+.tk-premio{border:1.5px dashed var(--acento);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.45;color:var(--texto)}
+.tk-fila{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:0.5px solid var(--borde-suave)}
+.tk-num{width:40px;height:40px;border-radius:20px;background:var(--superficie-2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:var(--texto-suave);flex:none}
+.tk-fn{font-size:15px;font-weight:700;color:var(--texto)}
+.tk-fb{font-size:13px;color:var(--texto-suave)}
 .card-title{font-size:13px;font-weight:600;color:var(--texto);margin-bottom:14px}
 .alianza-item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:0.5px solid var(--borde-suave)}
 .alianza-item:last-child{border-bottom:none}
@@ -964,11 +984,15 @@ async function init(){
   if(eCli || !cliente){ mostrarError('No encontramos tu perfil de cliente VIP. Consulta con el negocio.'); return; }
   CLIENTE_NOMBRE = cliente.nombre;
 
-  const [{data:historial},{data:alianzas},{data:niveles}] = await Promise.all([
+  const [{data:historial},{data:alianzas},{data:niveles},fechasR] = await Promise.all([
     sb.rpc('get_club_vip_historial_publico',{p_barberia_id:BARBERIA_ID,p_cliente_id:CLIENTE_ID}),
     sb.from('alianzas').select('*').eq('barberia_id',BARBERIA_ID).eq('activo',true),
-    sb.from('niveles_vip').select('*').eq('barberia_id',BARBERIA_ID).order('orden')
+    // Por visitas mínimas: el orden en que se sube de nivel (el campo "orden"
+    // puede quedar desordenado si un nivel se agregó después).
+    sb.from('niveles_vip').select('*').eq('barberia_id',BARBERIA_ID).order('visitas_minimas').order('orden'),
+    sb.rpc('get_club_visitas_fechas',{p_barberia_id:BARBERIA_ID,p_cliente_id:CLIENTE_ID}).then(r=>r,()=>({data:[]}))
   ]);
+  VISITAS_FECHAS = (fechasR&&fechasR.data)||[];
 
   await render(cliente, historial||[], alianzas||[], niveles||[]);
   document.getElementById('tabs-top').style.display = 'flex';
@@ -996,10 +1020,13 @@ function copiarCodigoAlianza(codigo, el){
   setTimeout(()=>{ label.innerHTML = orig; }, 1500);
 }
 
+let VISITAS_FECHAS = [];
+function escT(t){ return String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 async function render(cliente, historial, alianzas, niveles){
-  const nivel = cliente.nivel || 'Sin nivel';
   const totalV = cliente.total_visitas||0;
-  const idx = niveles.findIndex(nv=>nv.nombre===nivel);
+  // El nivel se calcula acá con los niveles ordenados por visitas mínimas.
+  let idx = -1; niveles.forEach((nv,i)=>{ if(totalV>=nv.visitas_minimas) idx=i; });
+  const nivel = idx>=0 ? niveles[idx].nombre : (cliente.nivel || 'Sin nivel');
   const nivelActual = idx>=0?niveles[idx]:null;
   const proximoNivel = niveles.find(nv=>nv.visitas_minimas>totalV);
   // Cliente recién llegado (0 visitas — ej. justo reservó por primera vez
@@ -1011,19 +1038,49 @@ async function render(cliente, historial, alianzas, niveles){
     ? '¡Bienvenido/a a nuestro Club VIP! Sumá visitas para desbloquear beneficios.'
     : (nivelActual?.beneficio || 'Sigue viniendo para desbloquear beneficios');
 
-  let progresoHtml = '';
+  // Tickets hasta el próximo nivel: un casillero por corte, timbrado con la
+  // fecha de la visita. Después, el nivel siguiente con su premio y lo que viene.
+  const premioDe = nv => nv.beneficio ? `ganas <strong>${escT(nv.beneficio)}</strong>` : `subes a <strong>${escT(nv.nombre)}</strong>`;
+  let progresoHtml = '', ticketsHtml = '';
   if(proximoNivel){
     const previo = nivelActual?.visitas_minimas||0;
     const meta = proximoNivel.visitas_minimas;
-    const pct = Math.min(100, Math.round(((totalV-previo)/(meta-previo))*100));
     const faltan = Math.max(0, meta-totalV);
-    const label = esNuevo
-      ? `Llevás 0 de ${meta} visitas para tu primer nivel (${proximoNivel.nombre})`
-      : (faltan>0?`Te faltan ${faltan} visita${faltan===1?'':'s'} para ${proximoNivel.nombre}`:'¡Ya alcanzaste este nivel!');
-    progresoHtml = `<div class="progreso-wrap">
-      <div class="progreso-label">${label}</div>
-      <div class="progreso-bar"><div class="progreso-fill" style="width:${pct}%"></div></div>
+    // Si caben, se muestran todos los cortes desde el primero (se ve lo que ya
+    // lleva timbrado); si son muchos, solo los que faltan desde su nivel actual.
+    const desde = meta<=12 ? 0 : previo;
+    const cupos = meta-desde, hechos = Math.max(0, totalV-desde);
+    let casillas;
+    if(cupos<=12){
+      casillas = `<div class="tk-grid" style="grid-template-columns:repeat(${Math.min(cupos,cupos>6?6:cupos)},minmax(0,1fr))">`+
+        Array.from({length:cupos},(_,i)=>{
+          const ok = i<hechos, f = VISITAS_FECHAS[desde+i];
+          return `<div class="tk${ok?' ok':''}"><div class="tk-sello">${ok?'✓':desde+i+1}</div><div class="tk-t">Corte ${desde+i+1}</div><div class="tk-f">${ok?(f?fmtFechaCorta(f.fecha):''):(i===hechos?'tu próxima':'')}</div></div>`;
+        }).join('')+`</div>`;
+    } else {
+      casillas = `<div class="progreso-bar"><div class="progreso-fill" style="width:${Math.round(hechos/cupos*100)}%"></div></div>`;
+    }
+    ticketsHtml = `<div class="card tk-card">
+      <div class="tk-cab"><span class="tk-tit">Rumbo a ${escT(proximoNivel.nombre)}</span><span class="tk-cuenta">${hechos} de ${cupos} corte${cupos===1?'':'s'}</span></div>
+      ${casillas}
+      <div class="tk-falta">Te falta${faltan===1?'':'n'} <strong>${faltan} corte${faltan===1?'':'s'}</strong> y ${premioDe(proximoNivel)}.</div>
     </div>`;
+    const siguientes = niveles.filter(nv=>nv.visitas_minimas>meta);
+    const n2 = siguientes[0];
+    if(n2){
+      const f2 = n2.visitas_minimas-totalV;
+      const mini = n2.visitas_minimas<=12
+        ? `<div class="tk-mini" style="grid-template-columns:repeat(${Math.min(n2.visitas_minimas,6)},minmax(0,1fr))">${Array.from({length:n2.visitas_minimas},(_,i)=>`<div class="${i<totalV?'ok':''}">${i<totalV?'✓':i+1}</div>`).join('')}</div>`
+        : `<div class="progreso-bar"><div class="progreso-fill" style="width:${Math.round(totalV/n2.visitas_minimas*100)}%"></div></div>`;
+      ticketsHtml += `<div class="card tk-card">
+        <div class="tk-cab"><span class="tk-tit">Después: ${escT(n2.nombre)}</span><span class="tk-cuenta">${totalV} de ${n2.visitas_minimas} cortes</span></div>
+        ${mini}
+        <div class="tk-premio">Te faltan <strong>${f2} cortes</strong> y ${premioDe(n2)}.</div>
+      </div>`;
+      const resto = siguientes.slice(1);
+      if(resto.length) ticketsHtml += `<div class="card tk-card"><div class="tk-tit" style="margin-bottom:4px">Lo que viene</div>`+
+        resto.map(nv=>`<div class="tk-fila"><div class="tk-num">${nv.visitas_minimas}</div><div style="flex:1;min-width:0"><div class="tk-fn">${escT(nv.nombre)}</div><div class="tk-fb">${escT(nv.beneficio||'Nuevo nivel')}</div></div><div class="tk-fb">faltan ${nv.visitas_minimas-totalV}</div></div>`).join('')+`</div>`;
+    }
   } else if(niveles.length){
     progresoHtml = `<div class="progreso-wrap"><div class="progreso-label">Alcanzaste el nivel máximo 🎉</div></div>`;
   }
@@ -1081,6 +1138,7 @@ async function render(cliente, historial, alianzas, niveles){
       <div class="hero-beneficio">${beneficio}</div>
       ${progresoHtml}
     </div>
+    ${ticketsHtml}
     <div class="card">
       <div class="card-title">🤝 Alianzas disponibles para vos</div>
       ${alianzasHtml}

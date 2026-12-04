@@ -2950,7 +2950,7 @@ async function loadAlianzaCanjes(){
   const {data}=await sb.from('alianza_canjes').select('fecha, alianza_codigos(alianza_id, tipo, clientes(nombre))').eq('barberia_id',S.barberia.id).order('fecha',{ascending:false});
   S.alianzaCanjes=data||[];
 }
-async function loadNivelesVip(){ const {data}=await sb.from('niveles_vip').select('*').eq('barberia_id',S.barberia.id).order('orden'); S.nivelesVip=data||[]; }
+async function loadNivelesVip(){ const {data}=await sb.from('niveles_vip').select('*').eq('barberia_id',S.barberia.id).order('visitas_minimas').order('orden'); S.nivelesVip=data||[]; }
 // Sucursal por defecto para formularios: la que el dueño tiene filtrada, la de
 // la recepción, o la primera activa.
 function sucDefecto(){ return S.sucFiltro||S.perfil?.sucursal_id||(sucActivas()[0]||{}).id||null; }
