@@ -87,6 +87,11 @@ async function sesion(rol,signupFalla){
    ok('VICENTE (1 por día) queda en alerta con acciones',out.mV.estado==='alerta'&&/Qué hacer/.test(cV)&&/por día/.test(cV),out.mV.estado);
    ok('compara con el mes anterior al mismo día',out.mV.mesAnt===Math.min(D,28)*3,out.mV.mesAnt);
  }
+ const etq=await p.evaluate(()=>{ openM('m-servicio'); const r={};
+   svEtqPintar('El más top'); r.lista=document.getElementById('sv-etq').value==='El más top'&&document.getElementById('sv-etq-otra').style.display==='none'&&svEtqValor()==='El más top';
+   svEtqPintar('Edición limitada'); r.otra=document.getElementById('sv-etq').value==='__otra'&&document.getElementById('sv-etq-otra').style.display===''&&svEtqValor()==='Edición limitada';
+   svEtqPintar(''); r.nada=svEtqValor()===null; closeM('m-servicio'); return r; });
+ ok('servicio: etiqueta de la lista, otra y ninguna',etq.lista&&etq.otra&&etq.nada,etq);
  ok('sin errores de página',errs.length===0,errs);
  await p.setViewportSize({width:1360,height:1500});
  await p.locator('#cards-profesionals').screenshot({path:'/tmp/claude-0/-home-claude/4d67f6db-2749-5f27-9259-d200e700f3a0/scratchpad/ritmo.png'});

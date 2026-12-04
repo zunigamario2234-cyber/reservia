@@ -1527,7 +1527,8 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
   </div>
   <div id="cfg-srv" style="display:none">
     <p style="font-size:12px;color:var(--text3);margin-bottom:14px">Con las flechas ↑↓ decides en qué orden ven tus clientes los servicios al reservar. El de más arriba aparece primero.</p>
-    <div style="margin-bottom:14px"><button class="btn btn-primary" onclick="openM('m-servicio')">+ Servicio</button></div>
+    <div style="margin-bottom:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap"><button class="btn btn-primary" onclick="openM('m-servicio')">+ Servicio</button>
+      <label style="display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--text2);cursor:pointer" title="Marca con «Más pedido» el servicio con más reservas de los últimos 90 días. En el link de cada profesional, el más pedido con él."><input type="checkbox" id="cfg-mas-pedido" onchange="toggleMasPedido(this.checked)" style="width:auto"> Mostrar «Más pedido» al reservar</label></div>
     <div class="card"><div class="tbl-wrap tbl-cards"><table><thead><tr><th></th><th>Nombre</th><th>Precio</th><th>Duración</th><th>Comisión %</th><th>Activo</th><th>Orden</th><th></th></tr></thead>
     <tbody id="t-servicios"></tbody></table></div></div>
   </div>
@@ -2381,6 +2382,10 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <div class="fr"><div class="fg"><label>Abono para reservar</label><select id="sv-abono-tipo" onchange="svAbonoCambio()"><option value="">Usar el abono general</option><option value="ninguno">Sin abono</option><option value="porcentaje">Porcentaje del precio</option><option value="monto">Monto fijo ($)</option></select></div><div class="fg" id="sv-abono-valor-fg" style="display:none"><label id="sv-abono-valor-lbl">Valor</label><input id="sv-abono-valor" type="number" min="0"></div></div>
     <div style="font-size:10px;color:var(--text3);margin:-6px 0 10px">Solo se aplica si activas el abono en Configuración → Abono.</div>
     <div class="fg"><label>Descripción</label><textarea id="sv-desc" rows="2" placeholder="Detalle del servicio para que el cliente sepa en qué consiste (opcional)"></textarea></div>
+    <div class="fg"><label>Etiqueta al reservar</label>
+      <select id="sv-etq" onchange="svEtqCambio()"><option value="">Sin etiqueta</option><option>Imperdible</option><option>El más top</option><option>Favorito de la casa</option><option>Recomendado</option><option>Nuevo</option><option value="__otra">Otra…</option></select>
+      <input id="sv-etq-otra" type="text" maxlength="24" placeholder="Ej: Edición limitada" style="display:none;margin-top:6px">
+      <div style="font-size:10px;color:var(--text3);margin-top:4px">Aparece sobre el servicio en tu página de reservas y en el Club. «Más pedido» se pone solo según tus reservas.</div></div>
     <div class="modal-footer" style="display:flex;gap:8px;margin-top:6px">
       <button class="btn btn-primary" onclick="guardarServicio()">Guardar</button>
       <button class="btn btn-ghost" onclick="closeM('m-servicio')">Cancelar</button>
@@ -3671,7 +3676,7 @@ function initModal(id){
   if(id==='m-barbero'){document.getElementById('ba-id').value='';document.getElementById('m-ba-title').textContent='Agregar profesional';['ba-nombre','ba-wsp','ba-email'].forEach(i=>document.getElementById(i).value='');document.getElementById('ba-com').value=50;document.getElementById('ba-meta').value=80;document.getElementById('ba-foto-preview').innerHTML='👤';document.getElementById('ba-foto').value='';}
   if(id==='m-costo') pintarSelectSucursal('co-suc',sucDefecto(),'co-suc-fg');
   if(id==='m-entrada') sel('en-prod',S.inventario.map(p=>({v:p.id,t:p.nombre+((sucActivas().length>1&&!S.sucFiltro&&p.sucursal_id)?' · '+sucNombre(p.sucursal_id):'')})));
-  if(id==='m-servicio'){document.getElementById('sv-id').value='';document.getElementById('m-srv-title').textContent='Agregar servicio';document.getElementById('sv-nombre').value='';document.getElementById('sv-precio').value=0;document.getElementById('sv-dur').value=30;document.getElementById('sv-com').value=50;document.getElementById('sv-desc').value='';document.getElementById('sv-abono-tipo').value='';document.getElementById('sv-abono-valor').value='';svAbonoCambio();document.getElementById('sv-foto-preview').innerHTML='✂️';const fi=document.getElementById('sv-foto');if(fi)fi.value='';FOTO_SRV_CROPPED_BLOB=null;pintarSelectSucursal('sv-suc',sucDefecto(),'sv-suc-fg');}
+  if(id==='m-servicio'){document.getElementById('sv-id').value='';document.getElementById('m-srv-title').textContent='Agregar servicio';document.getElementById('sv-nombre').value='';document.getElementById('sv-precio').value=0;document.getElementById('sv-dur').value=30;document.getElementById('sv-com').value=50;document.getElementById('sv-desc').value='';svEtqPintar('');document.getElementById('sv-abono-tipo').value='';document.getElementById('sv-abono-valor').value='';svAbonoCambio();document.getElementById('sv-foto-preview').innerHTML='✂️';const fi=document.getElementById('sv-foto');if(fi)fi.value='';FOTO_SRV_CROPPED_BLOB=null;pintarSelectSucursal('sv-suc',sucDefecto(),'sv-suc-fg');}
   if(id==='m-alianza'){document.getElementById('alz-id').value='';document.getElementById('m-alz-title').textContent='Agregar alianza';document.getElementById('alz-nombre').value='';sel('alz-nivel',[{v:'',t:'Todos'},...nivelesOrdenados().map(nv=>({v:nv.id,t:nv.nombre}))]);document.getElementById('alz-beneficio').value='';document.getElementById('alz-desc').value='';document.getElementById('alz-beneficio-reciproco').value='';document.getElementById('alz-link').value='';document.getElementById('alz-foto-preview').innerHTML='🤝';const fi=document.getElementById('alz-foto');if(fi)fi.value='';FOTO_ALZ_CROPPED_BLOB=null;}
   if(id==='m-bloqueo'){
     sel('blq-profesional',S.barberos.map(b=>({v:b.id,t:b.nombre})));
@@ -4333,6 +4338,7 @@ function editarServicio(id){
   document.getElementById('sv-dur').value=s.duracion_min||30;
   document.getElementById('sv-com').value=s.comision_pct||50;
   document.getElementById('sv-desc').value=s.descripcion||'';
+  svEtqPintar(s.etiqueta||'');
   document.getElementById('sv-abono-tipo').value=s.abono_tipo||'';
   document.getElementById('sv-abono-valor').value=s.abono_valor!=null?s.abono_valor:'';
   svAbonoCambio();
@@ -4598,6 +4604,24 @@ function compartirInvitacionWA(){
   abrirWA(INV_DATOS.whatsapp,msg);
 }
 
+// Etiqueta del servicio en la página pública (destacados.js).
+const SV_ETQ=['Imperdible','El más top','Favorito de la casa','Recomendado','Nuevo'];
+function svEtqPintar(v){
+  const sel=document.getElementById('sv-etq'), otra=document.getElementById('sv-etq-otra');
+  const enLista=!v||SV_ETQ.includes(v);
+  sel.value=enLista?v:'__otra'; otra.value=enLista?'':v; svEtqCambio();
+}
+function svEtqCambio(){ document.getElementById('sv-etq-otra').style.display=document.getElementById('sv-etq').value==='__otra'?'':'none'; }
+function svEtqValor(){
+  const v=document.getElementById('sv-etq').value;
+  if(v==='__otra') return document.getElementById('sv-etq-otra').value.trim().slice(0,24)||null;
+  return v||null;
+}
+async function toggleMasPedido(on){
+  const {error}=await sb.from('barberias').update({mostrar_mas_pedido:on}).eq('id',S.barberia.id);
+  if(error){ notify(error.message,'err'); document.getElementById('cfg-mas-pedido').checked=!on; return; }
+  S.barberia.mostrar_mas_pedido=on; notify(on?'Se mostrará el más pedido ✓':'Ya no se muestra el más pedido');
+}
 async function guardarServicio(){
   const n=document.getElementById('sv-nombre').value.trim();
   if(!n){notify('El nombre es obligatorio','warn');return;}
@@ -4629,6 +4653,7 @@ async function guardarServicio(){
     duracion_min:parseInt(document.getElementById('sv-dur').value)||30,
     comision_pct:parseFloat(document.getElementById('sv-com').value)||50,
     descripcion:document.getElementById('sv-desc').value.trim()||null,
+    etiqueta:svEtqValor(),
     abono_tipo:abSvTipo||null,
     abono_valor:(abSvTipo==='monto'||abSvTipo==='porcentaje')?abSvValor:null,
     ...(foto_url&&{foto_url})
@@ -8976,12 +9001,13 @@ function renderConfig(){
   // El índice ES la posición que se ve: S.servicios ya viene ordenado por
   // "orden" desde loadServicios(). Con eso se decide qué flecha va apagada en
   // los extremos.
+  { const mp=document.getElementById('cfg-mas-pedido'); if(mp&&S.barberia) mp.checked=S.barberia.mostrar_mas_pedido!==false; }
   document.getElementById('t-servicios').innerHTML=S.servicios.map((s,i)=>{
     const avatar=s.foto_url
       ?`<img src="${s.foto_url}" style="width:32px;height:32px;border-radius:7px;object-fit:cover;border:1px solid var(--p1)">`
       :`<div style="width:32px;height:32px;border-radius:7px;background:linear-gradient(135deg,var(--p1),var(--p2));display:flex;align-items:center;justify-content:center;font-size:14px">✂️</div>`;
     return `<tr>
-    <td class="td-avatar">${avatar}</td><td data-label="Nombre">${s.nombre}${etiquetaSuc(s.sucursal_id)}</td><td data-label="Precio">${fmt(s.precio)}</td><td data-label="Duración">${s.duracion_min} min</td>
+    <td class="td-avatar">${avatar}</td><td data-label="Nombre">${s.nombre}${etiquetaSuc(s.sucursal_id)}${s.etiqueta?` <span class="badge b-gold" title="Etiqueta en la página de reservas">${escHtml(s.etiqueta)}</span>`:''}</td><td data-label="Precio">${fmt(s.precio)}</td><td data-label="Duración">${s.duracion_min} min</td>
     <td data-label="Comisión %">${s.comision_pct}%</td><td data-label="Activo">${s.activo?'<span class="badge b-green">Sí</span>':'<span class="badge b-red">No</span>'}</td>
     <td data-label="Orden" style="white-space:nowrap">
       <button class="btn btn-ghost btn-sm" onclick="moverServicio('${s.id}',-1)" title="Subir" ${i===0?'disabled':''}>↑</button>

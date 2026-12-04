@@ -243,6 +243,7 @@ label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
     <div class="step-content active" id="r-sc-1">
       <div class="card">
         <div class="card-title">¿Qué servicio necesitas?</div>
+        <button type="button" class="sv-dest" id="r-sv-dest" hidden></button>
         <div class="servicio-grid" id="r-lista-servicios"></div>
       </div>
       <!-- Sin "Continuar →", igual que reservar.html: tocar el servicio avanza. -->
@@ -320,6 +321,7 @@ label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
 
 <!-- Compartido con reservar.html: construye el modal de ubicación y horario y
      agrega su markup al body. -->
+<script src="destacados.js"></script>
 <script src="ubicacion-modal.js"></script>
 <script src="tema.js"></script>
 <script src="temporada.js"></script>
@@ -589,16 +591,20 @@ async function initReservar(){
     montarAccesoUbicacion({negocio:BARBERIA, horario:RB.horario, contenedor:document.getElementById('header-meta')});
   }
   rRenderServicios(); rRenderProfesionales(); rRenderCalendario();
+  if(window.Destacados){ Destacados.cargar(sb,BARBERIA_ID).then(id=>{ RB.masPedido=id; if(id) rRenderServicios(); }); }
 }
 
 function rRenderServicios(){
+  const D=window.Destacados;
   document.getElementById('r-lista-servicios').innerHTML = RB.servicios.map(s=>`
-    <div class="servicio-card" onclick="rSelServicio('${s.id}')" id="r-sv-${s.id}">
+    <div class="servicio-card${D?D.clase(s,RB.masPedido):''}${RSEL.servicio&&RSEL.servicio.id===s.id?' selected':''}" onclick="rSelServicio('${s.id}')" id="r-sv-${s.id}">
+      ${D?D.tags(s,RB.masPedido):''}
       <div class="servicio-nombre">${s.nombre}</div>
       <div class="servicio-precio">$${s.precio.toLocaleString('es-CL')}</div>
       <div class="servicio-dur">${s.duracion_min} min</div>
       ${s.descripcion?`<div class="servicio-desc">${s.descripcion}</div>`:''}
     </div>`).join('') || '<p style="color:var(--texto-debil);font-size:13px">No hay servicios disponibles.</p>';
+  if(D) D.franja(document.getElementById('r-sv-dest'),RB.servicios,RB.masPedido,null,id=>rSelServicio(id));
 }
 
 // Gemela de renderServicioElegido() en reservar.html.
