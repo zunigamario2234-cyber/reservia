@@ -319,6 +319,14 @@ input[readonly]{background:#111;color:#666;cursor:default}
 .imp-cfg[open]>summary{margin-bottom:14px}
 .imp-bol-cfg>summary .imp-cfg-res{margin-left:6px}
 @media(max-width:600px){.imp-hero b{font-size:28px}.imp-tres{grid-template-columns:1fr;gap:10px}.imp-tres>div{border-left:0;padding:0;flex-direction:row;justify-content:space-between}}
+.cobserv-lista{display:flex;flex-direction:column;max-height:46vh;overflow-y:auto;margin-top:4px}
+.cobserv-item{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 4px;border-top:1px solid var(--border);cursor:pointer;font-size:13.5px;color:var(--text)}
+.cobserv-item:first-child{border-top:0}
+.cobserv-item:hover span{color:var(--p1)}
+.cobserv-item:focus-visible{outline:2px solid var(--p1);border-radius:8px}
+.cobserv-item span{display:flex;flex-direction:column}
+.cobserv-item small{font-size:11.5px;color:var(--text3)}
+.cobserv-item b{font-weight:600;white-space:nowrap}
 .ab-faltas{border-top:0.5px solid var(--border);border-bottom:0.5px solid var(--border);padding:14px 0;margin:4px 0 14px}
 .eq-top{display:flex;justify-content:flex-end;margin-bottom:14px}
 .eq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:20px}
@@ -2086,6 +2094,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <div id="cob-prods"></div>
       <div class="cob2-chips">
         <button type="button" class="cob2-chip fn-inventario" onclick="abrirAgregarProducto()">+ Producto</button>
+        <button type="button" class="cob2-chip" id="cob-add-serv-btn" onclick="abrirAgregarServicio()">+ Otro servicio</button>
         <button type="button" class="cob2-chip" onclick="abrirAgregarReserva()">+ Otra reserva</button>
         <button type="button" class="cob2-chip" id="cob-ajustes-btn" onclick="cobroToggleAjustes()">+ Propina o descuento</button>
       </div>
@@ -2150,6 +2159,17 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
      m-cobro (openM ya lo resuelve, ver test-modales-apilados.html) en vez de
      embebido: m-cobro ya carga precio, descuento, propina y método, y una
      lista adentro lo desbordaba en celular. -->
+<div class="overlay" id="m-cobro-serv">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-hdr"><span class="modal-title">Agregar otro servicio</span><button class="xbtn" onclick="closeM('m-cobro-serv')">×</button></div>
+    <div id="cobserv-sub" style="font-size:12px;color:var(--text3);margin-bottom:12px"></div>
+    <div class="fg"><label>Lo hizo</label><select id="cobserv-prof"></select></div>
+    <div id="cobserv-lista" class="cobserv-lista"></div>
+    <div class="modal-footer" style="display:flex;gap:8px;margin-top:8px">
+      <button class="btn btn-ghost" onclick="closeM('m-cobro-serv')">Cerrar</button>
+    </div>
+  </div>
+</div>
 <div class="overlay" id="m-cobro-add">
   <div class="modal" style="max-width:460px">
     <div class="modal-hdr"><span class="modal-title">Agregar reserva al cobro</span><button class="xbtn" onclick="closeM('m-cobro-add')">×</button></div>
@@ -5438,10 +5458,11 @@ function cobroRenderLineas(){
   // la función se actualizó para permitirlo y este render siguió pidiendo 2+
   // líneas, así que la × no aparecía nunca en ese caso.
   const puedeQuitar = L.length>1 || (COBRO_CTX.productos||[]).length>0;
+  { const bs=document.getElementById('cob-add-serv-btn'); if(bs) bs.hidden=!cobroLineaBase(); }
   document.getElementById('cob-lineas').innerHTML=L.map((l,i)=>`
     <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg2);border-radius:8px;margin-bottom:6px;font-size:12px">
       <div style="flex:1;min-width:0">
-        <strong style="color:var(--text)">${escHtml(l.nombre)}</strong> · ${escHtml(l.servicio)}<br>
+        <strong style="color:var(--text)">${escHtml(l.nombre)}</strong> · ${escHtml(l.servicio)}${l.extra?' <span class="badge b-green" style="margin-left:2px">agregado</span>':''}<br>
         <span style="color:var(--text3);font-size:11px">${fmtHora(l.hora)} · ${escHtml(l.profesional||'—')}</span>
       </div>
       <span style="white-space:nowrap">${l.lista>0?fmt(l.lista):'<span style="color:#e0a030">sin precio</span>'}</span>
@@ -5638,6 +5659,47 @@ function cobroCambiarCantidad(i,delta){
   cobroTrasCambiarProductos();
 }
 
+// ─── Otro servicio para el mismo cliente (migration_cobro_servicio_extra.sql) ───
+// Ej.: reservó un corte y además se hizo la barba. La línea vive solo en
+// pantalla hasta confirmar: ahí se crea la reserva gemela en la base y entra al
+// mismo cobro, con su visita, su comisión y su boleta como cualquier otra.
+function cobroLineaBase(){ return (COBRO_CTX?.lineas||[]).find(l=>!l.extra&&!l.promo)||(COBRO_CTX?.lineas||[]).find(l=>!l.extra); }
+function abrirAgregarServicio(){
+  if(!COBRO_CTX)return;
+  const base=cobroLineaBase();
+  if(!base){ notify('Primero agrega la reserva del cliente','warn'); return; }
+  openM('m-cobro-serv');
+  document.getElementById('cobserv-sub').textContent='Para '+base.nombre+' · '+fmtHora(base.hora);
+  const sel=document.getElementById('cobserv-prof');
+  const profs=(S.barberos||[]).filter(b=>b.activo!==false);
+  sel.innerHTML=profs.map(b=>`<option value="${escHtml(b.nombre)}"${b.nombre===base.profesional?' selected':''}>${escHtml(b.nombre)}</option>`).join('');
+  const servs=(S.servicios||[]).filter(x=>x.activo!==false).slice().sort((a,b)=>(a.orden??999)-(b.orden??999));
+  document.getElementById('cobserv-lista').innerHTML=servs.map(x=>`<button type="button" class="cobserv-item" onclick="cobroAgregarServicio('${x.id}')">
+      <span>${escHtml(x.nombre)}${x.duracion_min?`<small>${x.duracion_min} min</small>`:''}</span><b>${fmt(x.precio||0)}</b></button>`).join('')||'<div class="empty">No hay servicios activos.</div>';
+}
+function cobroAgregarServicio(id){
+  if(!COBRO_CTX)return;
+  const base=cobroLineaBase(), sv=(S.servicios||[]).find(x=>x.id===id);
+  if(!base||!sv)return;
+  const prof=document.getElementById('cobserv-prof').value||base.profesional;
+  COBRO_CTX.lineas.push({reservaId:'extra-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),extra:true,baseId:base.reservaId,
+    nombre:base.nombre,servicio:sv.nombre,servicioRaw:sv.nombre,profesional:prof,fecha:base.fecha,hora:base.hora,
+    lista:sv.precio||0,sinPrecio:!(sv.precio>0),matchNormalizado:false,matchNombre:sv.nombre});
+  cobroSincronizarPrecio();
+  closeM('m-cobro-serv');
+  notify(sv.nombre+' agregado al cobro ✓');
+}
+// Crea en la base las reservas gemelas de las líneas agregadas. Devuelve los
+// ids creados (para borrarlos si el cobro no se completa) o lanza error.
+async function cobroCrearExtras(){
+  const creados=[];
+  for(const l of COBRO_CTX.lineas.filter(x=>x.extra&&String(x.reservaId).startsWith('extra-'))){
+    const {data,error}=await sb.rpc('cobro_agregar_servicio',{p_reserva_base:l.baseId,p_servicio:l.servicioRaw,p_barbero_nombre:l.profesional});
+    if(error||!data){ if(creados.length) await sb.rpc('cobro_quitar_servicio_extra',{p_ids:creados}); throw new Error(error?.message||'No se pudo agregar '+l.servicio); }
+    creados.push(data); l.reservaId=data;
+  }
+  return creados;
+}
 function abrirAgregarReserva(){
   if(!COBRO_CTX)return;
   const libres=cobroReservasDisponibles();
@@ -6659,6 +6721,11 @@ async function confirmarCobro(){
   const soloPromoPagada=COBRO_CTX.lineas.length>0&&COBRO_CTX.lineas.every(l=>l.promo&&!l.promo.pagar)&&!(COBRO_CTX.productos||[]).length;
   if(rep.totalCobro<=0&&!soloPromoPagada&&!confirm('El total a cobrar es $0. ¿Registrar el cobro igual?'))return;
 
+  // Servicios agregados en el cobro: recién ahora se crean en la base.
+  let extrasCreados=[];
+  try{ extrasCreados=await cobroCrearExtras(); }
+  catch(e){ notify(e.message,'err'); return; }
+
   const lineas=COBRO_CTX.lineas.map((l,i)=>({
     tipo: 'reserva',
     reserva_id: l.reservaId,
@@ -6706,7 +6773,15 @@ async function confirmarCobro(){
     p_gift_codigo:(COBRO_CTX.gift&&COBRO_CTX.gift.codigo)||null
   });
   btn.disabled=false;btn.textContent='';cobroPintarBoton();
-  if(error){notify(error.message,'err');return;}
+  if(error){
+    // El cobro no entró: las reservas gemelas recién creadas se deshacen y las
+    // líneas vuelven a quedar solo en pantalla, listas para reintentar.
+    if(extrasCreados.length){
+      await sb.rpc('cobro_quitar_servicio_extra',{p_ids:extrasCreados});
+      COBRO_CTX.lineas.forEach(l=>{ if(l.extra&&extrasCreados.includes(l.reservaId)) l.reservaId='extra-'+l.reservaId; });
+    }
+    notify(error.message,'err');return;
+  }
 
   // Encuesta de satisfacción. Sin await y con catch vacío a propósito, igual
   // que el correo de confirmación: el cobro YA está registrado y es lo único
