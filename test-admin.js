@@ -76,7 +76,7 @@ window.supabase={createClient:()=>({auth:{
 
   // Negocios: interruptor
   await p.click('[data-vista=negocios]'); await p.waitForTimeout(100);
-  ok('lista los negocios con su interruptor Pro', (await p.$$eval('#lista-neg [role=switch]', e => e.map(x => x.getAttribute('aria-checked')))).join() === 'false,false,true', null);
+  ok('lista los negocios con su interruptor Pro', (await p.$$eval('#lista-neg [role=switch]:not(.funcs [role=switch])', e => e.map(x => x.getAttribute('aria-checked')))).join() === 'false,false,true', null);
   await p.screenshot({ path: '/tmp/admin-negocios.png' });
   await p.evaluate(() => { window.__rpc = []; });
   await p.click('#lista-neg .card:nth-child(2) [role=switch]'); await p.waitForTimeout(200);

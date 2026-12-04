@@ -11,7 +11,7 @@ const res=[]; const ok=(n,c,x)=>res.push((c?'OK    ':'FALLO ')+n+(c?'':'  -> '+J
    if(/rpc\/boletas_credenciales_estado/.test(u)) return json(HMODO==='autorizado'?[{titular:'local',barbero_id:null,rut_visible:'•••824-4',rut_autorizado:'20425824-4'}]:[]);
    if(/\/barberias\?/.test(u)&&/boletas_proveedor/.test(u)) return json(/pgrst\.object/.test(acc)?{boletas_proveedor:PROV,boletas_hon_modo:HMODO}:[{boletas_proveedor:PROV,boletas_hon_modo:HMODO}]);
    if(/\/barberos\?/.test(u)&&/boletas_tipo_dte/.test(u)){ const t=/id=eq\.p2/.test(u)?null:0; return json(/pgrst\.object/.test(acc)?{boletas_tipo_dte:t,boletas_emisor_ref:'x'}:[{boletas_tipo_dte:t,boletas_emisor_ref:'x'}]); }
-   if(/\/boletas\?/.test(u)) return json(PEND);
+   if(/\/boletas\?/.test(u)) return json(/estado=eq.por_anular/.test(u)?[]:PEND);
    json([]);});
  await p.route(/\/api\/boletas$/, async r=>{ const body=JSON.parse(r.request().postData()||'{}'); api.push(body);
    if(body.accion==='anotar_folio'){ PEND=PEND.filter(x=>x.id!==body.boletaId); return r.fulfill({status:200,contentType:'application/json',body:'{"ok":true}'}); }

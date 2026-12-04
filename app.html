@@ -1840,6 +1840,8 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <div class="fr"><div class="fg"><label>Fecha *</label><input id="r-fecha" type="date"></div><div class="fg"><label>Hora *</label><input id="r-hora" type="time"></div></div>
     <div class="fr"><div class="fg"><label>Servicio</label><select id="r-servicio"><option value="">Seleccionar...</option></select></div><div class="fg"><label>Profesional</label><select id="r-profesional"><option value="">Seleccionar...</option></select></div></div>
     <div class="fg"><label>Estado</label><select id="r-estado"><option>Pendiente</option><option>Pendiente de abono</option><option>Confirmada</option><option>En curso</option><option>Atendida</option><option>No asistió</option><option>Cancelada</option></select></div>
+    <div class="fr"><div class="fg"><label>¿Es para otra persona? (opcional)</label><input id="r-para-nombre" type="text" list="r-para-lista" maxlength="60" placeholder="Ej: Tomás, si es para su hijo" onfocus="reservaParaLista()"><datalist id="r-para-lista"></datalist></div>
+      <div class="fg"><label>Es su…</label><select id="r-para-rel"><option>Hijo</option><option>Hija</option><option>Nieto</option><option>Nieta</option><option>Pareja</option><option>Otro</option></select></div></div>
     <div class="fg"><label>Notas</label><textarea id="r-notas" rows="2"></textarea></div>
     <input type="hidden" id="r-procesado" value="0">
     <div id="r-fotos" style="display:none;margin-bottom:10px"></div>
@@ -2549,7 +2551,7 @@ function renderInicio(){
   const pend=S.reservas.filter(r=>r.fecha===hoy&&!r.procesado&&r.estado!=='Cancelada').sort((a,b)=>(a.hora||'').localeCompare(b.hora||''));
   const proximas=pend.slice(0,5).map(r=>`<div class="mi-fila">
       <div class="mi-hora">${fmtHora(r.hora)||'—'}</div>
-      <div style="flex:1;min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(r.nombre_cliente||'Cliente')}</div>
+      <div style="flex:1;min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(nomRes(r)||'Cliente')}</div>
         <div style="font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(r.servicio||'')}${r.barbero_nombre?' · '+escHtml(r.barbero_nombre):''}</div></div>
       <button class="btn btn-primary btn-sm" onclick="abrirCobro('${r.id}')">Cobrar</button></div>`).join('');
   const equipo=S.barberos.filter(b=>b.activo).map(b=>{
@@ -3471,6 +3473,8 @@ function initModal(id){
     document.getElementById('r-cliente-id').value='';
     document.getElementById('r-buscar').value='';
     document.getElementById('r-notas').value='';
+    document.getElementById('r-para-nombre').value='';
+    document.getElementById('r-para-rel').value='Hijo';
     document.getElementById('r-estado').value='Pendiente';
     reservaFichaActualizar();
     sel('r-profesional',S.barberos.map(b=>({v:b.nombre,t:b.nombre})),true);
@@ -4013,7 +4017,9 @@ async function guardarReserva(){
     servicio:document.getElementById('r-servicio').value||null,
     barbero_nombre:prof,
     estado:document.getElementById('r-estado').value||'Pendiente',
-    notas:document.getElementById('r-notas').value
+    notas:document.getElementById('r-notas').value,
+    para_nombre:document.getElementById('r-para-nombre').value.trim().slice(0,60)||null,
+    para_parentesco:document.getElementById('r-para-nombre').value.trim()?document.getElementById('r-para-rel').value:null
   };
   let error,reservaId=null;
   if(id){
@@ -5135,12 +5141,12 @@ function cobroLineaDesde(r){
   const pr=typeof promoDeReserva==='function'?promoDeReserva(r.id):null;
   if(pr){
     const pagar=pr.visita.numero===1&&pr.venta.estado==='Por pagar';
-    return {reservaId:r.id,nombre:r.nombre_cliente||'',servicio:`${resolveServicioInfo(r.servicio).nombre} · promo ${pr.venta.promo_nombre} (${pr.visita.numero}/${pr.venta.visitas}${pagar?'':', ya pagada'})`,
+    return {reservaId:r.id,nombre:nomRes(r),servicio:`${resolveServicioInfo(r.servicio).nombre} · promo ${pr.venta.promo_nombre} (${pr.visita.numero}/${pr.venta.visitas}${pagar?'':', ya pagada'})`,
       servicioRaw:r.servicio||'',profesional:r.barbero_nombre||'',fecha:r.fecha,hora:r.hora,
       lista:pagar?Number(pr.venta.precio):0,sinPrecio:false,matchNormalizado:false,matchNombre:sv?.nombre||'',promo:{ventaId:pr.venta.id,numero:pr.visita.numero,pagar,metodo:pr.venta.metodo_pago}};
   }
   return {
-    reservaId:r.id, nombre:r.nombre_cliente||'', servicio:resolveServicioInfo(r.servicio).nombre,
+    reservaId:r.id, nombre:nomRes(r), servicio:resolveServicioInfo(r.servicio).nombre,
     servicioRaw:r.servicio||'', profesional:r.barbero_nombre||'', fecha:r.fecha, hora:r.hora,
     lista:sv?.precio||0, sinPrecio:!sv, matchNormalizado:como==='normalizado', matchNombre:sv?.nombre||''
   };
@@ -5499,7 +5505,7 @@ function abrirCobro(id){
   if(r.procesado){notify('Esta reserva ya fue cobrada','warn');return;}
   COBRO_CTX={lineas:[cobroLineaDesde(r)],productos:[],descPct:null,propinaPct:null};
   const abPend=(r.abono_estado==='Pendiente'||r.abono_estado==='Por confirmar')?`<br><span style="color:#e0a030">⚠️ El abono de ${fmt(r.abono_monto||0)} aún no está confirmado.</span>`:'';
-  cobroMontarModal(abPend?abPend.replace(/^<br>/,''):'',{cliente:r.nombre_cliente||'Cliente',sub:`${fFechaLinda(r.fecha)} · ${fmtHora(r.hora)}${r.barbero_nombre?' · con '+r.barbero_nombre:''}`});
+  cobroMontarModal(abPend?abPend.replace(/^<br>/,''):'',{cliente:nomRes(r)||'Cliente',sub:`${fFechaLinda(r.fecha)} · ${fmtHora(r.hora)}${r.barbero_nombre?' · con '+r.barbero_nombre:''}`});
 }
 
 // Venta de productos SIN ninguna reserva: alguien entra, compra un shampoo y
@@ -7116,8 +7122,8 @@ function renderClientes(){
     const eb=est==='Activo'?'b-green':est==='En riesgo'?'b-orange':'b-red';
     return`<tr>
       <td data-label="Seleccionar" class="td-check"><input type="checkbox" class="cl-chk" ${CL_SEL.has(c.id)?'checked':''} onchange="clToggle('${c.id}',this.checked)"></td>
-      <td data-label="Cliente"><strong style="color:var(--text)">${c.nombre} ${c.apellido||''}</strong><br><span style="font-size:10px;color:var(--text3)">${c.canal||''}</span></td>
-      <td data-label="WhatsApp"><a class="btn-wa" onclick="abrirWA('${c.whatsapp}','Hola ${c.nombre}')">${c.whatsapp}</a></td>
+      <td data-label="Cliente"><strong style="color:var(--text)">${c.nombre} ${c.apellido||''}</strong><br><span style="font-size:10px;color:var(--text3)">${c.titular_id?escHtml((c.parentesco||'Familia')+' de '+(((S.clientes||[]).find(x=>x.id===c.titular_id)||{}).nombre||'titular')):(c.canal||'')}</span></td>
+      <td data-label="WhatsApp">${(()=>{ const tw=c.whatsapp||(c.titular_id?(((S.clientes||[]).find(x=>x.id===c.titular_id)||{}).whatsapp):''); return tw?`<a class="btn-wa" onclick="abrirWA('${tw}','Hola ${c.titular_id?'':c.nombre}')">${tw}</a>${c.whatsapp?'':'<br><span style="font-size:10px;color:var(--text3)">del titular</span>'}`:'—'; })()}</td>
       <td data-label="Citas">${vis}</td><td data-label="Última cita" style="color:var(--text3);font-size:11px">${uv||'—'}</td>
       <td data-label="Nivel VIP" class="vip-only">${badgeNivel(nv)}</td><td data-label="Estado"><span class="badge ${eb}">${est}</span></td>
       <td data-label="" style="white-space:nowrap">
@@ -7588,7 +7594,7 @@ function renderReservas(){
   document.getElementById('e-reservas').style.display=S.reservas.length?'none':'';
   tb.innerHTML=S.reservas.map(r=>`<tr>
     <td>${iconoOrigenHtml(r.fuente)}${r.fecha} ${fmtHora(r.hora)}</td>
-    <td>${r.nombre_cliente} ${tagNuevo(r,true)}</td>
+    <td>${escHtml(nomRes(r))} ${tagNuevo(r,true)}</td>
     <td><a class="btn-wa" onclick="abrirWA('${r.whatsapp_cliente}','Hola ${r.nombre_cliente}')">${r.whatsapp_cliente}</a></td>
     <td>${r.servicio||'—'}</td><td>${r.barbero_nombre||'—'}</td>
     <td><span class="badge ${r.estado==='Pendiente de abono'?'b-orange':'b-green'}">${r.estado}</span>${abonoBadge(r)}</td>
@@ -7786,7 +7792,7 @@ function renderMensajes(){
   const pend=S.reservas.filter(r=>!r.procesado);
   document.getElementById('l-confirm').innerHTML=pend.length?pend.map(r=>`
     <div class="card" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-      <div><strong style="color:var(--text)">${r.nombre_cliente}</strong> ${tagNuevo(r,true)}<br><span style="font-size:11px;color:var(--text3)">📅 ${r.fecha} ${fmtHora(r.hora)} · ${r.whatsapp_cliente}</span></div>
+      <div><strong style="color:var(--text)">${escHtml(nomRes(r))}</strong> ${tagNuevo(r,true)}<br><span style="font-size:11px;color:var(--text3)">📅 ${r.fecha} ${fmtHora(r.hora)} · ${r.whatsapp_cliente}</span></div>
       <button class="btn-wa" onclick="enviarConfirm('${r.id}')">📱 Confirmar</button>
     </div>`).join(''):'<div class="empty">Todas las reservas confirmadas ✓</div>';
 
@@ -8889,7 +8895,7 @@ function renderAgenda(){
       startMin=Math.max(0,Math.min(startMin,totalMin-5));
       const top=startMin*AG_PX_MIN;
       const height=Math.max(info.dur*AG_PX_MIN,22);
-      const label=it._tipo==='reserva'?(it.nombre_cliente||'Reserva'):(S.clientes.find(c=>c.id===it.cliente_id)?.nombre||'Cliente');
+      const label=it._tipo==='reserva'?(nomRes(it)||'Reserva'):(S.clientes.find(c=>c.id===it.cliente_id)?.nombre||'Cliente');
       const estado=resolveEstado(it);
       const ecolor=estadoColor(estado);
       const extraClass=(estado==='En curso'?' estado-curso':'')+(estado==='Cancelada'?' estado-cancelada':'');
@@ -8922,7 +8928,7 @@ function renderAgenda(){
         const info=resolveServicioInfo(it.servicio);
         const estado=resolveEstado(it);
         const ecolor=estadoColor(estado);
-        const label=it._tipo==='reserva'?(it.nombre_cliente||'Reserva'):(S.clientes.find(c=>c.id===it.cliente_id)?.nombre||'Cliente');
+        const label=it._tipo==='reserva'?(nomRes(it)||'Reserva'):(S.clientes.find(c=>c.id===it.cliente_id)?.nombre||'Cliente');
         const abrir=it._tipo==='reserva'?`abrirEditarReserva('${it.id}')`:`abrirEditarCita('${it.id}')`;
         return `<div style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:0.5px solid #1a1a1a;cursor:pointer" onclick="${abrir}">
           <span style="width:8px;height:8px;border-radius:50%;background:${ecolor.border};flex-shrink:0"></span>
@@ -8992,6 +8998,20 @@ async function cambiarEstado(tipo,id,estado){
   renderAgenda();
 }
 
+// Familia: la hora puede ser para un hijo/a, nieto/a o pareja del cliente.
+// Se muestra "Tomás (hijo de Luis)" y al cobrar la visita va a la ficha de Tomás.
+function nomRes(r){
+  if(!r) return '';
+  if(!r.para_nombre) return r.nombre_cliente||'';
+  const tit=(r.nombre_cliente||'').trim().split(/\s+/)[0];
+  return r.para_nombre+' ('+String(r.para_parentesco||'familia').toLowerCase()+(tit?' de '+tit:'')+')';
+}
+function reservaParaLista(){
+  const w=waNumero(document.getElementById('r-wsp')?.value||'');
+  const tit=(S.clientes||[]).find(c=>!c.titular_id&&w&&waNumero(c.whatsapp)===w);
+  const fam=tit?(S.clientes||[]).filter(c=>c.titular_id===tit.id):[];
+  document.getElementById('r-para-lista').innerHTML=fam.map(c=>`<option value="${escHtml(c.nombre)}">${escHtml(c.parentesco||'')}</option>`).join('');
+}
 function abrirEditarReserva(id){
   const r=S.reservas.find(x=>x.id===id); if(!r)return;
   openM('m-reserva');
@@ -9003,6 +9023,8 @@ function abrirEditarReserva(id){
   document.getElementById('r-wsp').value=r.whatsapp_cliente||'';
   document.getElementById('r-email').value=r.email_cliente||'';
   document.getElementById('r-notas').value=r.notas||'';
+  document.getElementById('r-para-nombre').value=r.para_nombre||'';
+  document.getElementById('r-para-rel').value=r.para_parentesco||'Hijo';
   document.getElementById('r-estado').value=r.estado||'Pendiente';
   const selS=document.getElementById('r-servicio'); if(r.servicio)selS.value=r.servicio;
   const selP=document.getElementById('r-profesional'); if(r.barbero_nombre)selP.value=r.barbero_nombre;
@@ -9890,7 +9912,7 @@ function renderAbonosPendientes(){
       :(r.abono_estado==='Vencido'?'Venció, pero subió comprobante':'Esperando la transferencia');
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:0.5px solid var(--border)">
       <div style="min-width:200px">
-        <strong>${escHtml(r.nombre_cliente||'')}</strong> · ${escHtml(r.servicio||'')} · ${escHtml(r.barbero_nombre||'')}<br>
+        <strong>${escHtml(nomRes(r))}</strong> · ${escHtml(r.servicio||'')} · ${escHtml(r.barbero_nombre||'')}<br>
         <span style="font-size:11px;color:var(--text3)">${escHtml(r.fecha)} ${escHtml(fmtHora(r.hora))} · abono <strong style="color:var(--text)">${fmt(r.abono_monto||0)}</strong> · ${escHtml(est)}${r.abono_estado!=='Vencido'&&abonoRestante(r)?' · '+escHtml(abonoRestante(r)):''}</span>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">

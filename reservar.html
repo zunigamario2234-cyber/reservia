@@ -98,6 +98,13 @@ body{font-family:system-ui,-apple-system,sans-serif;background:var(--fondo);colo
 .horario-btn.selected{background:#d4a853;color:#0a0a0a;border-color:var(--acento);font-weight:600}
 .horario-btn:disabled{opacity:0.3;cursor:not-allowed}
 .form-group{margin-bottom:12px}
+.para-opc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.para-btn{min-height:52px;border-radius:12px;border:1.5px solid var(--borde-2);background:transparent;color:var(--texto);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.para-btn.on{border-color:var(--acento);background:var(--acento);color:var(--texto-sobre-acento)}
+.para-rels{display:flex;gap:8px;flex-wrap:wrap}
+.para-rels button{height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--borde-2);background:transparent;color:var(--texto);font:inherit;font-size:14px;cursor:pointer}
+.para-rels button.on{background:var(--acento);border-color:var(--acento);color:var(--texto-sobre-acento)}
+.para-ayuda{font-size:12px;color:var(--texto-suave);margin-top:10px;line-height:1.5}
 label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
 /* Eco del celular leído, debajo del campo. Mismo tamaño que label para que
    no compita con el input. El .ok/.mal lo pone ecoCelWsp(). */
@@ -222,6 +229,19 @@ input:focus,textarea:focus{outline:none;border-color:var(--acento)}
 
   <!-- PASO 4: Datos cliente -->
   <div class="step-content" id="sc-4">
+    <div class="card">
+      <div class="card-title">¿Para quién es la hora?</div>
+      <div class="para-opc">
+        <button type="button" class="para-btn on" data-para="yo" onclick="paraElegir('yo')">Para mí</button>
+        <button type="button" class="para-btn" data-para="otro" onclick="paraElegir('otro')">Para otra persona</button>
+      </div>
+      <div id="para-otro" hidden style="margin-top:14px">
+        <div class="form-group"><label>Nombre de quien se atiende *</label><input type="text" id="para-nombre" placeholder="Ej: Tomás" maxlength="60"></div>
+        <label style="display:block;margin-bottom:6px">Es tu…</label>
+        <div class="para-rels" id="para-rels"></div>
+        <div class="para-ayuda">Los avisos te llegan a ti. Cada persona tiene su propio historial.</div>
+      </div>
+    </div>
     <div class="card">
       <div class="card-title">Tus datos de contacto</div>
       <div class="fr">
@@ -996,6 +1016,7 @@ function irPaso(n){
     const wsp=document.getElementById('cl-wsp').value.trim();
     const email=document.getElementById('cl-email').value.trim();
     if(!nombre||!wsp||!email){alert('Nombre, WhatsApp y correo son obligatorios.');return;}
+    if(PARA.modo==='otro'&&!document.getElementById('para-nombre').value.trim()){alert('Escribe el nombre de quien se va a atender.');return;}
     // Acá y no en el submit: este gate corre en el paso 4, donde el campo del
     // WhatsApp está a la vista. El error de la RPC se pinta en #alert-confirm,
     // que vive en el paso 5 — la persona lo leería en una pantalla donde el
@@ -1026,7 +1047,7 @@ function renderResumen(){
     <div class="resumen-row"><span class="resumen-label">Fecha</span><span class="resumen-val">${dias[d.getDay()]} ${d.getDate()} de ${meses[d.getMonth()]}</span></div>
     <div class="resumen-row"><span class="resumen-label">Hora</span><span class="resumen-val">${SEL.hora} hrs</span></div>
     <div class="resumen-row"><span class="resumen-label">Valor</span><span class="resumen-val" style="color:var(--acento)">$${SEL.servicio?.precio.toLocaleString('es-CL')}</span></div>
-    <div class="resumen-row"><span class="resumen-label">Cliente</span><span class="resumen-val">${nombre.trim()}</span></div>
+    <div class="resumen-row"><span class="resumen-label">${paraNombre()?'Para':'Cliente'}</span><span class="resumen-val">${paraNombre()?escapeHtml(paraNombre())+' ('+escapeHtml(PARA.rel.toLowerCase())+')':nombre.trim()}</span></div>
     <div class="resumen-row" id="resumen-abono" style="display:none"></div>`;
   mostrarNotaAbono();
 }
@@ -1045,6 +1066,21 @@ async function mostrarNotaAbono(){
   }catch(e){}
 }
 
+// Para quién es la hora: el titular (quien reserva y recibe los avisos) o un
+// familiar. La visita queda en la ficha del familiar al cobrarla.
+const PARA={modo:'yo',rel:'Hijo'};
+const PARA_RELS=['Hijo','Hija','Nieto','Nieta','Pareja','Otro'];
+function paraElegir(m){
+  PARA.modo=m;
+  document.querySelectorAll('.para-btn').forEach(b=>b.classList.toggle('on',b.dataset.para===m));
+  document.getElementById('para-otro').hidden=m!=='otro';
+  paraPintarRels();
+  if(m==='otro') setTimeout(()=>document.getElementById('para-nombre').focus(),0);
+}
+function paraPintarRels(){
+  document.getElementById('para-rels').innerHTML=PARA_RELS.map(r=>`<button type="button" class="${PARA.rel===r?'on':''}" onclick="PARA.rel='${r}';paraPintarRels()">${r}</button>`).join('');
+}
+function paraNombre(){ return PARA.modo==='otro'?document.getElementById('para-nombre').value.trim():''; }
 async function confirmarReserva(){
   const btn=document.getElementById('btn-confirmar');
   btn.disabled=true; btn.innerHTML='<span class="spinner"></span>Confirmando...';
@@ -1070,7 +1106,9 @@ async function confirmarReserva(){
       p_cumpleanos_cliente:cumpleanos,
       p_servicio:SEL.servicio?.nombre,
       p_barbero_nombre:SEL.profesional.nombre,
-      p_notas:notas
+      p_notas:notas,
+      p_para_nombre:paraNombre()||null,
+      p_para_parentesco:paraNombre()?PARA.rel:null
     });
     if(error)throw error;
     const reservaId=resAb&&resAb.id;
@@ -1103,7 +1141,7 @@ async function confirmarReserva(){
     // Mostrar éxito
     document.querySelectorAll('.step-content').forEach(s=>s.classList.remove('active'));
     document.getElementById('sc-exito').classList.add('active');
-    document.getElementById('success-msg').innerHTML=`Tu reserva quedó registrada.<br><br>📅 ${SEL.fecha} a las ${SEL.hora} hrs<br>✂️ ${SEL.servicio?.nombre} con ${SEL.profesional.nombre}<br><br>¡Te esperamos en ${B.barberia.nombre}${B.multiSuc&&sucElegida()?' — '+escapeHtml(sucElegida().nombre)+(sucElegida().direccion?' ('+escapeHtml(sucElegida().direccion)+')':''):''}!`;
+    document.getElementById('success-msg').innerHTML=`Tu reserva${paraNombre()?' para '+escapeHtml(paraNombre()):''} quedó registrada.<br><br>📅 ${SEL.fecha} a las ${SEL.hora} hrs<br>✂️ ${SEL.servicio?.nombre} con ${SEL.profesional.nombre}<br><br>¡Te esperamos en ${B.barberia.nombre}${B.multiSuc&&sucElegida()?' — '+escapeHtml(sucElegida().nombre)+(sucElegida().direccion?' ('+escapeHtml(sucElegida().direccion)+')':''):''}!`;
     document.getElementById('btn-wa-confirmar').style.display=B.barberia.whatsapp?'':'none';
   }catch(e){
     const al=document.getElementById('alert-confirm');

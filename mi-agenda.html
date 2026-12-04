@@ -1634,7 +1634,9 @@ async function enviarWhatsAppCita(c){
 // — nunca se deja al profesional sin mensaje para mandar.
 async function mensajeWhatsAppCita(c){
   const negocio=NEGOCIO_NOMBRE||'';
-  const nombre=c.nombre_cliente||'';
+  // Cita de un familiar ("Tomás (hijo de Luis)"): el mensaje va al titular.
+  const fam=String(c.nombre_cliente||'').match(/^(.+) \(([^)]+) de ([^)]+)\)$/);
+  const nombre=fam?fam[3]:(c.nombre_cliente||'');
   const fecha=c.fecha||'';
   const hora=fmtHora(c.hora);
   const servicio=c.servicio||'tu servicio';
@@ -2136,7 +2138,7 @@ async function cargarBoletasMi(){
       sb.from('barberos').select('boletas_tipo_dte,boletas_emisor_ref').eq('id',BARBERO.id).maybeSingle()
     ]);
     BOL_PROVEEDOR=eN||(neg?.funciones_off||[]).includes('boletas')?'':(neg?.boletas_proveedor||'');
-    if(!BOL_PROVEEDOR){ caja.hidden=true; aviso.hidden=true; return; }
+    if(!BOL_PROVEEDOR||BOL_PROVEEDOR==='ninguno'){ caja.hidden=true; aviso.hidden=true; return; }
     if(yo){ BARBERO.boletas_tipo_dte=yo.boletas_tipo_dte; BARBERO.boletas_emisor_ref=yo.boletas_emisor_ref; }
     const asistido=['manual','sii'].includes(BOL_PROVEEDOR);
     const emite=asistido&&BARBERO.boletas_tipo_dte===0;

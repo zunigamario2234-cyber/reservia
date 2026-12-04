@@ -146,6 +146,18 @@ textarea{background:var(--input-fondo);border:0.5px solid var(--input-borde);bor
 textarea:focus{outline:none;border-color:var(--acento)}
 label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
 .form-group{margin-bottom:12px}
+.para-lista{display:flex;flex-direction:column;gap:8px}
+.para-p{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 14px;border-radius:14px;border:1.5px solid var(--borde-2);background:transparent;color:var(--texto);font:inherit;text-align:left;cursor:pointer}
+.para-p.on{border-color:var(--acento)}
+.para-p .av{width:38px;height:38px;border-radius:19px;background:var(--superficie-2);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
+.para-p.on .av{background:var(--acento);color:var(--texto-sobre-acento)}
+.para-p b{display:block;font-size:15px}
+.para-p small{display:block;font-size:12px;color:var(--texto-suave)}
+.para-nuevo-btn{min-height:50px;border-radius:14px;border:1.5px dashed var(--borde-2);background:transparent;color:var(--texto-suave);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.para-rels{display:flex;gap:8px;flex-wrap:wrap}
+.para-rels button{height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--borde-2);background:transparent;color:var(--texto);font:inherit;font-size:14px;cursor:pointer}
+.para-rels button.on{background:var(--acento);border-color:var(--acento);color:var(--texto-sobre-acento)}
+.para-ayuda{font-size:12px;color:var(--texto-suave);margin-top:12px;line-height:1.5}
 .btn{width:100%;padding:12px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all 0.15s;font-family:inherit}
 .btn-primary{background:linear-gradient(135deg,var(--acento),var(--acento-2));color:var(--texto-sobre-acento)}
 .btn-primary:hover:not(:disabled){background:linear-gradient(135deg,var(--acento-hover),var(--acento-2-hover))}
@@ -276,6 +288,16 @@ label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
     <div class="step-content" id="r-sc-4">
       <div id="r-alert-confirm" style="display:none" class="alert alert-err"></div>
       <div class="resumen" id="r-resumen-reserva"></div>
+      <div class="card" id="r-para-card">
+        <div class="card-title">¿Para quién es la hora?</div>
+        <div class="para-lista" id="r-para-lista"></div>
+        <div id="r-para-nuevo" hidden style="margin-top:12px">
+          <div class="form-group"><label>Nombre</label><input type="text" id="r-para-nombre" placeholder="Ej: Tomás" maxlength="60"></div>
+          <label style="display:block;margin-bottom:6px">Es tu…</label>
+          <div class="para-rels" id="r-para-rels"></div>
+        </div>
+        <div class="para-ayuda">Los avisos te llegan a ti. Cada persona tiene su propio historial y sus puntos.</div>
+      </div>
       <div class="card">
         <div class="form-group"><label>Notas (opcional)</label><textarea id="r-notas" rows="2" placeholder="Ej: corte específico, alergias..."></textarea></div>
       </div>
@@ -722,7 +744,7 @@ function rSelHora(h,ev){
 }
 
 function rIrPaso(n){
-  if(n===4) rRenderResumen();
+  if(n===4){ rRenderResumen(); rParaPintar(); }
   document.querySelectorAll('#tab-reservar .step-content').forEach(s=>s.classList.remove('active'));
   document.querySelectorAll('#tab-reservar .step-tab').forEach((t,i)=>{
     t.classList.remove('active');
@@ -771,6 +793,12 @@ async function rConfirmarReserva(){
   const btn=document.getElementById('r-btn-confirmar');
   btn.disabled=true; btn.innerHTML='<span class="spinner"></span>Confirmando...';
   const notas=document.getElementById('r-notas').value.trim();
+  const para=(typeof RMOD!=='undefined'&&RMOD)?null:rParaDatos();
+  if(para&&para.falta){
+    btn.disabled=false; btn.innerHTML='✓ Confirmar reserva';
+    const al=document.getElementById('r-alert-confirm'); al.textContent='Escribe el nombre de quien se va a atender.'; al.style.display='';
+    return;
+  }
   // Red de seguridad: los botones deshabilitados ya impiden llegar acá sin
   // elegir, pero desde que el profesional es obligatorio conviene cerrarlo por
   // si algún camino nuevo se saltea esa validación.
@@ -811,7 +839,9 @@ async function rConfirmarReserva(){
       p_hora:RSEL.hora,
       p_servicio:RSEL.servicio?.nombre,
       p_barbero_nombre:RSEL.profesional.nombre,
-      p_notas:notas||null
+      p_notas:notas||null,
+      p_para_nombre:para?para.nombre:null,
+      p_para_parentesco:para?para.rel:null
     });
     if(error)throw error;
     const reservaId=resAb&&resAb.id;
@@ -824,7 +854,8 @@ async function rConfirmarReserva(){
     fetch('/api/enviar-confirmacion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reservaId})}).catch(()=>{});
     document.querySelectorAll('#tab-reservar .step-content').forEach(s=>s.classList.remove('active'));
     document.getElementById('r-sc-exito').classList.add('active');
-    document.getElementById('r-success-msg').innerHTML=`Tu reserva quedó registrada.<br><br>📅 ${RSEL.fecha} a las ${RSEL.hora} hrs<br>✂️ ${RSEL.servicio?.nombre} con ${RSEL.profesional.nombre}<br><br>¡Te esperamos en ${BARBERIA.nombre}!`;
+    if(para&&RPARA.nuevo&&!FAMILIA.some(f=>f.nombre.toLowerCase()===para.nombre.toLowerCase())) FAMILIA.push({id:'n'+Date.now(),nombre:para.nombre,parentesco:para.rel,visitas:0});
+    document.getElementById('r-success-msg').innerHTML=`Tu reserva${para?' para '+escT(para.nombre):''} quedó registrada.<br><br>📅 ${RSEL.fecha} a las ${RSEL.hora} hrs<br>✂️ ${RSEL.servicio?.nombre} con ${RSEL.profesional.nombre}<br><br>¡Te esperamos en ${BARBERIA.nombre}!`;
     document.getElementById('r-btn-wa-confirmar').style.display=BARBERIA.whatsapp?'':'none';
   }catch(e){
     const al=document.getElementById('r-alert-confirm');
@@ -990,8 +1021,9 @@ async function init(){
     // Por visitas mínimas: el orden en que se sube de nivel (el campo "orden"
     // puede quedar desordenado si un nivel se agregó después).
     sb.from('niveles_vip').select('*').eq('barberia_id',BARBERIA_ID).order('visitas_minimas').order('orden'),
-    sb.rpc('get_club_visitas_fechas',{p_barberia_id:BARBERIA_ID,p_cliente_id:CLIENTE_ID}).then(r=>r,()=>({data:[]}))
-  ]);
+    sb.rpc('get_club_visitas_fechas',{p_barberia_id:BARBERIA_ID,p_cliente_id:CLIENTE_ID}).then(r=>r,()=>({data:[]})),
+    sb.rpc('club_familia',{p_barberia_id:BARBERIA_ID,p_cliente_id:CLIENTE_ID}).then(r=>r,()=>({data:[]}))
+  ]).then(a=>{ FAMILIA=(a[4]&&a[4].data)||[]; return a; });
   VISITAS_FECHAS = (fechasR&&fechasR.data)||[];
 
   await render(cliente, historial||[], alianzas||[], niveles||[]);
@@ -1021,6 +1053,25 @@ function copiarCodigoAlianza(codigo, el){
 }
 
 let VISITAS_FECHAS = [];
+let FAMILIA = [];
+// ─── Para quién es la hora (titular o un familiar) ───
+const RPARA={sel:'yo',nuevo:false,rel:'Hijo'};
+const RPARA_RELS=['Hijo','Hija','Nieto','Nieta','Pareja','Otro'];
+function rParaPintar(){
+  const card=document.getElementById('r-para-card'); if(!card) return;
+  card.style.display=(typeof RMOD!=='undefined'&&RMOD)?'none':'';
+  const yo={id:'yo',nombre:CLIENTE_NOMBRE||'Yo',sub:'Para mí'};
+  const lista=[yo].concat(FAMILIA.map(f=>({id:f.id,nombre:f.nombre,sub:(f.parentesco||'Familia')+' · '+f.visitas+' visita'+(f.visitas==1?'':'s')})));
+  document.getElementById('r-para-lista').innerHTML=lista.map(p=>`<button type="button" class="para-p${!RPARA.nuevo&&RPARA.sel===p.id?' on':''}" onclick="RPARA.sel='${p.id}';RPARA.nuevo=false;rParaPintar()"><span class="av">${escT((p.nombre||'?').trim()[0]||'?')}</span><span style="flex:1;min-width:0"><b>${escT(p.nombre)}</b><small>${escT(p.sub)}</small></span></button>`).join('')
+    +`<button type="button" class="para-nuevo-btn" onclick="RPARA.nuevo=true;rParaPintar();setTimeout(()=>document.getElementById('r-para-nombre').focus(),0)">+ Otra persona de mi familia</button>`;
+  document.getElementById('r-para-nuevo').hidden=!RPARA.nuevo;
+  document.getElementById('r-para-rels').innerHTML=RPARA_RELS.map(r=>`<button type="button" class="${RPARA.rel===r?'on':''}" onclick="RPARA.rel='${r}';rParaPintar()">${r}</button>`).join('');
+}
+function rParaDatos(){
+  if(RPARA.nuevo){ const n=document.getElementById('r-para-nombre').value.trim(); return n?{nombre:n,rel:RPARA.rel}:{falta:true}; }
+  if(RPARA.sel==='yo') return null;
+  const f=FAMILIA.find(x=>x.id===RPARA.sel); return f?{nombre:f.nombre,rel:f.parentesco||'Otro'}:null;
+}
 function escT(t){ return String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 async function render(cliente, historial, alianzas, niveles){
   const totalV = cliente.total_visitas||0;
@@ -1139,6 +1190,7 @@ async function render(cliente, historial, alianzas, niveles){
       ${progresoHtml}
     </div>
     ${ticketsHtml}
+    ${FAMILIA.length?`<div class="card tk-card"><div class="tk-tit" style="margin-bottom:4px">Tu familia</div>${FAMILIA.map(f=>{ const sig=niveles.find(nv=>nv.visitas_minimas>f.visitas); return `<div class="tk-fila"><div class="tk-num">${escT((f.nombre||'?').trim()[0]||'?')}</div><div style="flex:1;min-width:0"><div class="tk-fn">${escT(f.nombre)}</div><div class="tk-fb">${escT(f.parentesco||'Familia')} · ${f.visitas} visita${f.visitas==1?'':'s'}</div></div><div class="tk-fb">${sig?'faltan '+(sig.visitas_minimas-f.visitas)+' para '+escT(sig.nombre):''}</div></div>`; }).join('')}</div>`:''}
     <div class="card">
       <div class="card-title">🤝 Alianzas disponibles para vos</div>
       ${alianzasHtml}

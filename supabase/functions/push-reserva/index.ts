@@ -15,7 +15,7 @@ import webpush from "npm:web-push@3.6.7";
 // Suscripciones: barbero_id null = equipo del dueño/recepción (panel);
 // barbero_id con valor = celular de ese profesional (Mi Agenda).
 
-const norm = (t: unknown) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+const norm = (t: unknown) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
 const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 function cuando(fecha: unknown, hora: unknown) {
   const f = String(fecha ?? ""), h = String(hora ?? "").slice(0, 5);
@@ -24,13 +24,20 @@ function cuando(fecha: unknown, hora: unknown) {
   return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1} ${h}`.trim();
 }
 
+// Hora para un familiar: "Tomás (hijo de Luis)".
+function quien(r: any) {
+  const t = String(r?.nombre_cliente ?? "").trim();
+  if (!r?.para_nombre) return t || "Un cliente";
+  return `${r.para_nombre} (${String(r.para_parentesco || "familia").toLowerCase()}${t ? " de " + t.split(/\s+/)[0] : ""})`;
+}
+
 Deno.serve(async (req) => {
   try {
     const { reserva_id, evento } = await req.json();
     if (!reserva_id || typeof reserva_id !== "string") return new Response("bad", { status: 400 });
 
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const cols = "id,barberia_id,nombre_cliente,servicio,fecha,hora,fuente,barbero_nombre,estado,abono_estado,abono_monto,abono_comprobante";
+    const cols = "id,barberia_id,nombre_cliente,para_nombre,para_parentesco,servicio,fecha,hora,fuente,barbero_nombre,estado,abono_estado,abono_monto,abono_comprobante";
 
     // Cada mensaje: a quién (dueño y/o profesionales por nombre) y qué dice.
     type Msg = { dueno: boolean; barberos: string[]; title: string; body: string; tag: string };
@@ -50,7 +57,7 @@ Deno.serve(async (req) => {
       if (!data) return new Response("ya avisada o no cancelada", { status: 200 });
       r = data;
       msgs.push({ dueno: true, barberos: r.barbero_nombre ? [r.barbero_nombre] : [], title: "Reserva cancelada",
-        body: `${r.nombre_cliente || "Un cliente"}${r.servicio ? " · " + r.servicio : ""}\n${cuando(r.fecha, r.hora)}${r.barbero_nombre ? " · " + r.barbero_nombre : ""}`,
+        body: `${quien(r)}${r.servicio ? " · " + r.servicio : ""}\n${cuando(r.fecha, r.hora)}${r.barbero_nombre ? " · " + r.barbero_nombre : ""}`,
         tag: "cancelada-" + r.id });
     } else if (evento === "modificada") {
       const { data: pend } = await sb.from("reserva_cambios").select("id")
@@ -68,17 +75,17 @@ Deno.serve(async (req) => {
       const detalle = `${cuando(a.fecha, a.hora)} → ${cuando(n.fecha, n.hora)}${n.servicio && n.servicio !== a.servicio ? " · " + n.servicio : ""}`;
       if (!porProfesional && n.barbero) {
         msgs.push({ dueno: false, barberos: [n.barbero], title: cambioProfesional ? "Te asignaron una cita" : "Cita modificada",
-          body: `${r.nombre_cliente || "Un cliente"}\n${cambioProfesional ? cuando(n.fecha, n.hora) + (n.servicio ? " · " + n.servicio : "") : detalle}`,
+          body: `${quien(r)}\n${cambioProfesional ? cuando(n.fecha, n.hora) + (n.servicio ? " · " + n.servicio : "") : detalle}`,
           tag: "modificada-" + r.id });
       }
       if (!porProfesional && cambioProfesional && a.barbero) {
         msgs.push({ dueno: false, barberos: [a.barbero], title: "Una cita ya no es tuya",
-          body: `${r.nombre_cliente || "Un cliente"} · ${cuando(a.fecha, a.hora)}\nAhora la atiende ${n.barbero || "otro profesional"}`,
+          body: `${quien(r)} · ${cuando(a.fecha, a.hora)}\nAhora la atiende ${n.barbero || "otro profesional"}`,
           tag: "modificada-ant-" + r.id });
       }
       if (cambio.origen === "club" || porProfesional) {
         msgs.push({ dueno: true, barberos: [], title: cambio.origen === "club" ? "El cliente cambió su reserva" : "Cita modificada en Mi Agenda",
-          body: `${r.nombre_cliente || "Un cliente"}${n.barbero ? " · " + n.barbero : ""}\n${detalle}`, tag: "modificada-d-" + r.id });
+          body: `${quien(r)}${n.barbero ? " · " + n.barbero : ""}\n${detalle}`, tag: "modificada-d-" + r.id });
       }
     } else {
       // Reserva nueva. Con abono aún sin transferir no se avisa (la hora solo está retenida).
@@ -91,7 +98,7 @@ Deno.serve(async (req) => {
       if (!data) return new Response("ya avisada o inexistente", { status: 200 });
       r = data;
       msgs.push({ dueno: true, barberos: r.barbero_nombre ? [r.barbero_nombre] : [], title: "Nueva reserva",
-        body: `${r.nombre_cliente || "Un cliente"}${r.servicio ? " · " + r.servicio : ""}\n${cuando(r.fecha, r.hora)}${r.fuente ? " · " + r.fuente : ""}`,
+        body: `${quien(r)}${r.servicio ? " · " + r.servicio : ""}\n${cuando(r.fecha, r.hora)}${r.fuente ? " · " + r.fuente : ""}`,
         tag: "reserva-" + r.id });
     }
     if (!msgs.length) return new Response("nada que avisar", { status: 200 });
