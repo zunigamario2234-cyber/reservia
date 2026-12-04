@@ -263,6 +263,9 @@ label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
     <div class="step-content" id="r-sc-3">
       <div class="card">
         <div class="card-title">¿Cuándo quieres venir?</div>
+        <div class="fh-cab"><span class="fh-mes" id="r-fh-mes"></span><button type="button" class="fh-vermes" id="r-fh-vermes" onclick="rFhVerMes()">Ver mes completo</button></div>
+        <div class="fh-tira" id="r-fh-tira" aria-label="Próximos días"></div>
+        <div class="fh-mes-wrap" id="r-fh-mes-wrap" hidden>
         <div class="cal-nav">
           <button class="cal-nav-btn" onclick="rCambiarMes(-1)">‹</button>
           <span class="cal-mes" id="r-cal-mes-label"></span>
@@ -273,6 +276,7 @@ label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
           <div class="cal-header">Mi</div><div class="cal-header">Ju</div>
           <div class="cal-header">Vi</div><div class="cal-header">Sá</div>
           <div class="cal-header">Do</div>
+        </div>
         </div>
       </div>
       <div class="card" id="r-card-horarios" style="display:none">
@@ -320,6 +324,7 @@ label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
 <!-- Compartido con reservar.html: construye el modal de ubicación y horario y
      agrega su markup al body. -->
 <script src="destacados.js"></script>
+<script src="fechahora.js"></script>
 <script src="giftcta.js"></script>
 <script src="ubicacion-modal.js"></script>
 <script src="tema.js"></script>
@@ -683,6 +688,39 @@ function rRenderCalendario(){
     const hoyClass = fechaStr===hoyStr?'today':'';
     cal.innerHTML+=`<div class="cal-day ${past?'past':'available'} ${sel?'selected':''} ${hoyClass}" ${!past?`onclick="rSelFecha('${fechaStr}')"`:''}">${d}</div>`;
   }
+  rPintarTira();
+}
+
+// ─── Tira de próximos días (fechahora.js) ───
+const R_FH_DIAS=21;
+let R_FH_DISP={}, R_FH_CLAVE=null;
+function rFhVerMes(){
+  const w=document.getElementById('r-fh-mes-wrap'); w.hidden=!w.hidden;
+  document.getElementById('r-fh-vermes').textContent=w.hidden?'Ver mes completo':'Ocultar mes';
+}
+function rPintarTira(){
+  if(!window.FechaHora) return;
+  FechaHora.tira(document.getElementById('r-fh-tira'),{desde:rAhoraEnChile().fecha,n:R_FH_DIAS,sel:RSEL.fecha,mesEl:document.getElementById('r-fh-mes'),
+    info:f=>{ const dow=new Date(f+'T12:00:00').getDay(); if(!rSlotsParaDia(dow).length) return {cerrado:true}; return {cerrado:false,libres:R_FH_DISP[f]??null}; },
+    onElegir:f=>rSelFecha(f)});
+}
+async function rCargarDisponibilidadTira(){
+  if(!window.FechaHora) return;
+  const clave=(RSEL.profesional?.id||'')+'|'+(RSEL.servicio?.id||'')+'|'+(RMOD?RMOD.orig.fecha:'');
+  if(clave===R_FH_CLAVE){ rPintarTira(); return; }
+  R_FH_CLAVE=clave; R_FH_DISP={}; rPintarTira();
+  const fs=FechaHora.fechas(rAhoraEnChile().fecha,R_FH_DIAS);
+  try{
+    const {data}=await sb.from('reservas_disponibilidad').select('fecha,hora,barbero_nombre,duracion_min').eq('barberia_id',BARBERIA_ID).gte('fecha',fs[0]).lte('fecha',fs[fs.length-1]);
+    if(clave!==R_FH_CLAVE) return;
+    const porDia={}; (data||[]).forEach(r=>{ (porDia[r.fecha]=porDia[r.fecha]||[]).push(r); });
+    // Al modificar, la propia reserva no cuenta como ocupada.
+    if(RMOD&&porDia[RMOD.orig.fecha]){ const l=porDia[RMOD.orig.fecha]; const i=l.findIndex(r=>(r.hora||'').slice(0,5)===RMOD.orig.hora.slice(0,5)&&(r.barbero_nombre||'').trim().toLowerCase()===(RMOD.orig.profesional||'').trim().toLowerCase()); if(i>=0) l.splice(i,1); }
+    const guardaF=RSEL.fecha, guardaO=RB.reservasOcupadas, tmp=document.createElement('div');
+    fs.forEach(f=>{ RSEL.fecha=f; RB.reservasOcupadas=porDia[f]||[]; rRenderHorarios(tmp); R_FH_DISP[f]=tmp.querySelectorAll('.horario-btn:not(:disabled)').length; });
+    RSEL.fecha=guardaF; RB.reservasOcupadas=guardaO;
+    rPintarTira();
+  }catch(e){}
 }
 
 function rCambiarMes(dir){
@@ -712,7 +750,7 @@ async function rSelFecha(fecha){
   rRenderHorarios();
 }
 
-function rRenderHorarios(){
+function rRenderHorarios(destino){
   const d = new Date(RSEL.fecha+'T12:00:00');
   const diaSemana = d.getDay();
   // Mismo criterio que renderHorarios() en reservar.html: si el día es hoy, se
@@ -725,7 +763,8 @@ function rRenderHorarios(){
   const unidades = new Set(delDia.map(rTimeToMin));
   const cierre = rCierreDelDia(diaSemana);
   const slots = delDia.filter(h => !esHoy || rTimeToMin(h) >= desdeMin);
-  document.getElementById('r-lista-horarios').innerHTML = slots.map(h=>{
+  const lista = destino || document.getElementById('r-lista-horarios');
+  lista.innerHTML = slots.map(h=>{
     const hMin = rTimeToMin(h);
     const cabe = rCabeEnLaJornada(hMin, dur, cierre, unidades);
     const ocupadoPorReserva = RB.reservasOcupadas.some(r=>{
@@ -740,6 +779,7 @@ function rRenderHorarios(){
     const sel = h===RSEL.hora;
     return`<button class="horario-btn ${sel?'selected':''}" ${ocupado?'disabled':''} onclick="rSelHora('${h}',event)">${h}</button>`;
   }).join('') || `<div class="no-horarios">${esHoy?'Ya no quedan horarios disponibles para hoy. Elige otro día.':'No hay horarios disponibles.'}</div>`;
+  if(!destino && window.FechaHora) FechaHora.agrupar(lista);
 }
 
 function rSelHora(h,ev){
@@ -759,6 +799,7 @@ function rIrPaso(n){
   });
   const sc = document.getElementById('r-sc-'+n);
   if(sc){sc.classList.add('active'); document.getElementById('r-st-'+n).classList.add('active');}
+  if(n===3) rCargarDisponibilidadTira();
   window.scrollTo(0,0);
 }
 

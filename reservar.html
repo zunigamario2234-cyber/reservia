@@ -206,6 +206,9 @@ input:focus,textarea:focus{outline:none;border-color:var(--acento)}
   <div class="step-content" id="sc-3">
     <div class="card">
       <div class="card-title">¿Cuándo quieres venir?</div>
+      <div class="fh-cab"><span class="fh-mes" id="fh-mes"></span><button type="button" class="fh-vermes" id="fh-vermes" onclick="fhVerMes()">Ver mes completo</button></div>
+      <div class="fh-tira" id="fh-tira" aria-label="Próximos días"></div>
+      <div class="fh-mes-wrap" id="fh-mes-wrap" hidden>
       <div class="cal-nav">
         <button class="cal-nav-btn" onclick="cambiarMes(-1)">‹</button>
         <span class="cal-mes" id="cal-mes-label"></span>
@@ -216,6 +219,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--acento)}
         <div class="cal-header">Mi</div><div class="cal-header">Ju</div>
         <div class="cal-header">Vi</div><div class="cal-header">Sá</div>
         <div class="cal-header">Do</div>
+      </div>
       </div>
     </div>
     <div class="card" id="card-horarios" style="display:none">
@@ -280,6 +284,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--acento)}
 <!-- El modal de ubicación y horario lo construye ubicacion-modal.js, que lo
      agrega al body. Acá no va markup. -->
 <script src="destacados.js"></script>
+<script src="fechahora.js"></script>
 <script src="giftcta.js"></script>
 <script src="ubicacion-modal.js"></script>
 <script src="tema.js"></script>
@@ -936,6 +941,39 @@ function renderCalendario(){
     const hoyClass = fechaStr===hoyStr?'today':'';
     cal.innerHTML+=`<div class="cal-day ${past?'past':'available'} ${sel?'selected':''} ${hoyClass}" ${!past?`onclick="selFecha('${fechaStr}')"`:''}">${d}</div>`;
   }
+  pintarTira();
+}
+
+// ─── Tira de próximos días (fechahora.js) ───
+const FH_DIAS=21;
+let FH_DISP={}, FH_CLAVE=null;
+function fhVerMes(){
+  const w=document.getElementById('fh-mes-wrap'); w.hidden=!w.hidden;
+  document.getElementById('fh-vermes').textContent=w.hidden?'Ver mes completo':'Ocultar mes';
+}
+function pintarTira(){
+  if(!window.FechaHora) return;
+  FechaHora.tira(document.getElementById('fh-tira'),{desde:ahoraEnChile().fecha,n:FH_DIAS,sel:SEL.fecha,mesEl:document.getElementById('fh-mes'),
+    info:f=>{ const dow=new Date(f+'T12:00:00').getDay(); if(!slotsParaDia(dow).length) return {cerrado:true}; return {cerrado:false,libres:FH_DISP[f]??null}; },
+    onElegir:f=>selFecha(f)});
+}
+// Cuántas horas libres le quedan a cada día de la tira, para el profesional y
+// el servicio elegidos. Una sola consulta para todo el rango.
+async function cargarDisponibilidadTira(){
+  if(!window.FechaHora) return;
+  const clave=(SEL.profesional?.id||'')+'|'+(SEL.servicio?.id||'');
+  if(clave===FH_CLAVE){ pintarTira(); return; }
+  FH_CLAVE=clave; FH_DISP={}; pintarTira();
+  const fs=FechaHora.fechas(ahoraEnChile().fecha,FH_DIAS);
+  try{
+    const {data}=await sb.from('reservas_disponibilidad').select('fecha,hora,barbero_nombre,duracion_min').eq('barberia_id',BARBERIA_ID).gte('fecha',fs[0]).lte('fecha',fs[fs.length-1]);
+    if(clave!==FH_CLAVE) return;
+    const porDia={}; (data||[]).forEach(r=>{ (porDia[r.fecha]=porDia[r.fecha]||[]).push(r); });
+    const guardaF=SEL.fecha, guardaO=B.reservasOcupadas, tmp=document.createElement('div');
+    fs.forEach(f=>{ SEL.fecha=f; B.reservasOcupadas=porDia[f]||[]; renderHorarios(tmp); FH_DISP[f]=tmp.querySelectorAll('.horario-btn:not(:disabled)').length; });
+    SEL.fecha=guardaF; B.reservasOcupadas=guardaO;
+    pintarTira();
+  }catch(e){}
 }
 
 function cambiarMes(dir){
@@ -970,7 +1008,7 @@ async function selFecha(fecha){
   renderHorarios();
 }
 
-function renderHorarios(){
+function renderHorarios(destino){
   const d = new Date(SEL.fecha+'T12:00:00');
   const diaSemana = d.getDay();
   // Si el día elegido es hoy, se descartan las horas que ya pasaron y las que
@@ -987,7 +1025,8 @@ function renderHorarios(){
   const unidades = new Set(delDia.map(timeToMin));
   const cierre = cierreDelDia(diaSemana);
   const slots = delDia.filter(h => !esHoy || timeToMin(h) >= desdeMin);
-  document.getElementById('lista-horarios').innerHTML = slots.map(h=>{
+  const lista = destino || document.getElementById('lista-horarios');
+  lista.innerHTML = slots.map(h=>{
     const hMin = timeToMin(h);
     // La cita ocupa [hMin, hMin+dur). Tiene que caber en la jornada y no pisar
     // ninguna reserva ni bloqueo del profesional.
@@ -1009,6 +1048,7 @@ function renderHorarios(){
     const sel = h===SEL.hora;
     return`<button class="horario-btn ${sel?'selected':''}" ${ocupado?'disabled':''} onclick="selHora('${h}')">${h}</button>`;
   }).join('') || `<div class="no-horarios">${esHoy?'Ya no quedan horarios disponibles para hoy. Elige otro día.':'No hay horarios disponibles.'}</div>`;
+  if(!destino && window.FechaHora) FechaHora.agrupar(lista);
 }
 
 function selHora(h){
@@ -1047,6 +1087,7 @@ function irPaso(n){
   });
   const sc = document.getElementById('sc-'+n);
   if(sc){sc.classList.add('active'); document.getElementById('st-'+n).classList.add('active');}
+  if(n===3) cargarDisponibilidadTira();
   window.scrollTo(0,0);
 }
 
