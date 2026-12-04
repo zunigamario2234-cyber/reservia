@@ -30,6 +30,7 @@ function iniciarTemporada(negocio) {
     if (!tipo) {
       if (!TEMPORADA_PUBLICADA) return;
       if (negocio && negocio.decoracion_temporada === false) return;
+      if (negocio && (negocio.funciones_off || []).indexOf('temporada') >= 0) return;
       tipo = temporadaDeHoy();
     }
     if (!tipo || document.getElementById('temporada-capa')) return;

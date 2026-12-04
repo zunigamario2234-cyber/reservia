@@ -601,7 +601,12 @@ async function afterLogin(){
   // reservar.html usa para leer B.barberia. Nombre y dirección, una vez
   // al loguear (no en cada mensaje de WhatsApp) — dirección hace falta
   // para {direccion} si la plantilla "Confirmación reserva" la usa.
-  const {data:negocio}=await sb.from('barberias').select('nombre,direccion,color_marca,color_fondo_logo,modo_tema,color_fondo_marca,logo_url,slug,intervalo_min').eq('id',perfil.barberia_id).single();
+  const {data:negocio}=await sb.from('barberias').select('nombre,direccion,color_marca,color_fondo_logo,modo_tema,color_fondo_marca,logo_url,slug,intervalo_min,funciones_off').eq('id',perfil.barberia_id).single();
+  if((negocio?.funciones_off||[]).includes('mi_agenda')){
+    mostrarLoginError('Mi Agenda no está disponible para este negocio. Consulta con el dueño.');
+    await sb.auth.signOut();
+    return;
+  }
   NEGOCIO=negocio||{};
   marcarAppNegocio(perfil.barberia_id,negocio);
   aplicarTemaAgenda(negocio);
@@ -2113,10 +2118,11 @@ async function cargarBoletasMi(){
     // Se consulta cada vez (no se recuerda): si el dueño cambia el modo o activa
     // al profesional, aparece al abrir "Mis ventas" sin cerrar la app.
     const [{data:neg,error:eN},{data:yo}]=await Promise.all([
-      sb.from('barberias').select('boletas_proveedor,boletas_hon_modo').eq('id',NEGOCIO_ID).single(),
+      sb.from('barberias').select('boletas_proveedor,boletas_hon_modo,funciones_off').eq('id',NEGOCIO_ID).single(),
       sb.from('barberos').select('boletas_tipo_dte,boletas_emisor_ref').eq('id',BARBERO.id).maybeSingle()
     ]);
-    BOL_PROVEEDOR=eN?'':(neg?.boletas_proveedor||'');
+    BOL_PROVEEDOR=eN||(neg?.funciones_off||[]).includes('boletas')?'':(neg?.boletas_proveedor||'');
+    if(!BOL_PROVEEDOR){ caja.hidden=true; aviso.hidden=true; return; }
     if(yo){ BARBERO.boletas_tipo_dte=yo.boletas_tipo_dte; BARBERO.boletas_emisor_ref=yo.boletas_emisor_ref; }
     const asistido=['manual','sii'].includes(BOL_PROVEEDOR);
     const emite=asistido&&BARBERO.boletas_tipo_dte===0;

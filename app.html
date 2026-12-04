@@ -269,6 +269,7 @@ body.modo-recepcion .topbar button[onclick*="m-cita"]{display:none}
 .chart-wrap{position:relative;height:220px}
 .chart-wrap.chart-sm{height:200px}
 .no-vip .vip-only{display:none!important}
+.fn-off-boletas .fn-boletas,.fn-off-gift .fn-gift,.fn-off-promos .fn-promos,.fn-off-inventario .fn-inventario{display:none!important}
 .no-vip .g4-vip{grid-template-columns:repeat(3,1fr)}
 .no-vip .g2-vip{grid-template-columns:1fr}
 .no-vip .g3-vip{grid-template-columns:repeat(2,1fr)}
@@ -570,7 +571,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
       <span>Caja del día</span>
     </div>
-    <div class="nav-item" data-page="boletas" onclick="nav('boletas')">
+    <div class="nav-item fn-boletas" data-page="boletas" onclick="nav('boletas')">
       <svg viewBox="0 0 24 24"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="12" y2="16"/></svg>
       <span>Boletas</span>
     </div>
@@ -583,15 +584,15 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       <span>Mensajes</span>
     </div>
-    <div class="nav-item" data-page="inventario" onclick="nav('inventario')">
+    <div class="nav-item fn-inventario" data-page="inventario" onclick="nav('inventario')">
       <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
       <span>Inventario</span>
     </div>
-    <div class="nav-item" data-page="gift" onclick="nav('gift')">
+    <div class="nav-item fn-gift" data-page="gift" onclick="nav('gift')">
       <svg viewBox="0 0 24 24"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
       <span>Gift cards</span>
     </div>
-    <div class="nav-item" data-page="promos" onclick="nav('promos')">
+    <div class="nav-item fn-promos" data-page="promos" onclick="nav('promos')">
       <svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
       <span>Promociones</span>
     </div>
@@ -845,7 +846,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
     <div class="g3" id="imp-renta-cards"></div>
     <div id="imp-renta-detalle" style="margin-top:10px"></div>
   </div>
-  <div class="card" id="bol-card">
+  <div class="card fn-boletas" id="bol-card">
     <div class="card-hdr"><span class="card-title">Boletas electrónicas automáticas</span>
       <button class="btn btn-ghost btn-sm" id="bol-btn-reintentar" onclick="bolReintentar()">Reintentar pendientes</button></div>
     <div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:12px">Al registrar un cobro, Reservia pide las boletas al proveedor que elijas y se las manda al cliente por correo. El cobro nunca espera: si el proveedor o el SII fallan, la boleta queda pendiente y se reintenta sola.</div>
@@ -1827,7 +1828,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <div id="cob-prods" style="margin-bottom:8px"></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button type="button" class="btn btn-ghost btn-sm" onclick="abrirAgregarReserva()">+ Agregar otra reserva</button>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="abrirAgregarProducto()">+ Agregar producto</button>
+        <button type="button" class="btn btn-ghost btn-sm fn-inventario" onclick="abrirAgregarProducto()">+ Agregar producto</button>
       </div>
     </div>
 
@@ -1860,7 +1861,7 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <div id="cob-desglose" style="font-size:11px;color:var(--text3);line-height:1.6;margin-top:6px"></div>
     </div>
 
-    <div class="fg">
+    <div class="fg fn-gift">
       <label>Gift card (opcional)</label>
       <div style="display:flex;gap:8px">
         <input id="cob-gift-codigo" type="text" placeholder="GC-XXXX-XXXX" autocomplete="off" style="text-transform:uppercase" onkeydown="if(event.key==='Enter'){event.preventDefault();cobroAplicarGift();}">
@@ -2368,7 +2369,7 @@ const RUBRO_VIP='Barbería / Peluquería / Centro de estética';
 // El Club VIP lo usa un negocio cuando su rubro lo contempla Y el dueño no lo
 // apagó (barberias.club_vip_activo; sin la columna o en null cuenta como activo).
 function calcularVipHabilitado(){
-  return (S.barberia?.rubro || RUBRO_VIP) === RUBRO_VIP && S.barberia?.club_vip_activo !== false;
+  return (S.barberia?.rubro || RUBRO_VIP) === RUBRO_VIP && S.barberia?.club_vip_activo !== false && fnOn('vip');
 }
 // Enciende o apaga el Club VIP desde Config → Negocio. Guarda primero; solo si
 // la base lo aceptó cambia la pantalla. Al encender carga los datos del club.
@@ -2385,7 +2386,7 @@ async function toggleClubVip(activo){
 }
 function pintarEstadoClubVip(){
   const card=document.getElementById('cfg-club-vip-card'); if(!card) return;
-  const aplica=(S.barberia?.rubro || RUBRO_VIP) === RUBRO_VIP;
+  const aplica=(S.barberia?.rubro || RUBRO_VIP) === RUBRO_VIP && fnOn('vip');
   card.style.display=aplica?'':'none';
   document.getElementById('cfg-club-vip').checked=S.barberia?.club_vip_activo!==false;
 }
@@ -2755,6 +2756,7 @@ async function loadAll(){
   aplicarTemaPanel();
   VIP_HABILITADO = calcularVipHabilitado();
   document.body.classList.toggle('no-vip', !VIP_HABILITADO);
+  aplicarFunciones();
   const cargas=[loadClientes(),loadVisitas(),loadReservas(),loadServicios(),loadBarberos(),loadBarberoServicios(),loadInventario(),loadCostos(),loadCobroProductos(),loadPlantillas(),loadEncuestas(),loadHorarioNegocio(),loadBloqueos(),loadGiftCards(),loadPromos(),loadAnticipos(),loadIvaHistorico(),loadPointConfig(),loadBoletasHonorarios()];
   if(VIP_HABILITADO)cargas.push(loadVIP(),loadAlianzas(),loadAlianzaCanjes(),loadNivelesVip());
   await Promise.all(cargas);
@@ -3001,7 +3003,12 @@ function tapaModalesDeAbajo(){
   const sinPila=document.querySelectorAll('.overlay.tapado'); sinPila.forEach(e=>{ if(!MODAL_STACK.includes(e.id)) e.classList.remove('tapado'); });
 }
 function esRecepcion(){ return S.perfil?.rol==='recepcion'; }
+// Botones maestros de Reservia (admin.html): módulos apagados para este negocio.
+function fnOn(k){ return !((S.barberia&&S.barberia.funciones_off)||[]).includes(k); }
+const FN_PAGINA={boletas:'boletas',gift:'gift',promos:'promos',inventario:'inventario'};
+function aplicarFunciones(){ ['boletas','gift','promos','inventario','point'].forEach(k=>document.body.classList.toggle('fn-off-'+k,!fnOn(k))); }
 function nav(page){
+  if(FN_PAGINA[page]&&!fnOn(FN_PAGINA[page])) page='dashboard';
   // Recepción solo entra a estas tres pantallas. Es comodidad: lo que de verdad
   // le impide ver lo demás son las políticas de la base.
   if(esRecepcion()&&!['agenda','reservas','caja'].includes(page)) page='agenda';
@@ -6384,6 +6391,7 @@ async function confirmarCobro(){
 let POINT={conectado:false,activo:false};
 let POINT_RUN=null;
 async function loadPointConfig(){
+  if(!fnOn('point')){ POINT={conectado:false,activo:false}; return; }
   try{
     const {data}=await sb.rpc('mp_point_config');
     POINT=(data&&typeof data==='object'&&!Array.isArray(data))?data:{conectado:false,activo:false};
@@ -6402,7 +6410,7 @@ async function pointApi(accion,datos){
 // Configuración (solo el dueño)
 function pintarPointConfig(){
   const g=id=>document.getElementById(id); if(!g('tab-point')) return;
-  const dueno=S.perfil?.rol==='dueno';
+  const dueno=S.perfil?.rol==='dueno'&&fnOn('point');
   g('tab-point').style.display=dueno?'':'none';
   if(!dueno) return;
   g('pt-paso-conectar').style.display=POINT.conectado?'none':'';
@@ -9818,7 +9826,7 @@ async function bolApi(accion,datos){
 // Se llama SIN await después de un cobro ya registrado: si falla, la boleta
 // queda pendiente en el servidor y se reintenta; el cobro no se entera.
 function emitirBoletas(origen){
-  if(!S.barberia||!S.barberia.boletas_proveedor||S.barberia.boletas_proveedor==='ninguno') return;
+  if(!S.barberia||!S.barberia.boletas_proveedor||S.barberia.boletas_proveedor==='ninguno'||!fnOn('boletas')) return;
   bolApi('emitir',origen).then(j=>{
     const pend=(j&&j.boletas||[]).filter(b=>b.estado==='por_emitir');
     if(pend.length) bolMostrarPendientes(pend);

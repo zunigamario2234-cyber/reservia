@@ -58,6 +58,11 @@ textarea{resize:vertical;min-height:44px}
 .sw button[aria-checked="true"]::after{transform:translateX(20px)}
 .sw button:disabled{opacity:.5}
 .buscar{margin-bottom:12px}
+.funcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 16px;border-top:1px dashed var(--linea);padding-top:12px}
+.funcs .sw{justify-content:space-between;gap:12px;font-size:14px}
+.funcs .sw button{flex:none}
+.funcs .sw span small{display:block;color:var(--tinta-2);font-size:12px}
+.funcs-t{font-size:12.5px;color:var(--tinta-2);font-weight:600}
 .aviso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;max-width:92vw}
 .aviso.mal{background:var(--alerta)}
 :focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
@@ -250,6 +255,7 @@ textarea{resize:vertical;min-height:44px}
       var c = el('article', 'card'), fila = el('div', 'fila-neg'), t = el('div');
       t.appendChild(el('h2', '', n.nombre || '(sin nombre)'));
       t.appendChild(el('div', 'sub', (n.email || 'sin correo') + ' · creado ' + fecha(n.created_at)));
+      t.appendChild(el('div', 'sub', (n.profesionales || 0) + ' profesional' + (n.profesionales == 1 ? '' : 'es') + ' · ' + (n.ventas_30d || 0) + ' atenciones en 30 días' + (n.ultima_venta ? ' · última ' + n.ultima_venta : '')));
       fila.appendChild(t);
       var sw = el('div', 'sw'); sw.appendChild(el('span', '', 'Pro'));
       var b = el('button'); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', 'Plan Pro de ' + n.nombre);
@@ -262,8 +268,43 @@ textarea{resize:vertical;min-height:44px}
         rpc('admin_set_plan', { p_barberia: n.id, p_plan: nuevo }).then(function(){ aviso(n.nombre + ': plan ' + nuevo); return cargar(); })
           .catch(function(er){ b.disabled = false; aviso(er.message, true); });
       });
-      sw.appendChild(b); fila.appendChild(sw); c.appendChild(fila); cont.appendChild(c);
+      sw.appendChild(b); fila.appendChild(sw); c.appendChild(fila);
+      c.appendChild(funciones(n));
+      cont.appendChild(c);
     });
+  }
+
+  // ── Botones maestros: módulos encendidos / apagados por negocio ──
+  var FUNCIONES = [
+    ['boletas', 'Boletas', 'Emisión y registro de boletas'],
+    ['gift', 'Gift cards', 'Venta, canje y regalo online'],
+    ['promos', 'Promociones', 'Packs de varias visitas'],
+    ['inventario', 'Inventario', 'Stock y venta de productos'],
+    ['vip', 'Club VIP', 'Niveles, alianzas y app del cliente'],
+    ['point', 'Mercado Pago Point', 'Cobro con la máquina'],
+    ['mi_agenda', 'Mi Agenda', 'App del equipo'],
+    ['temporada', 'Fondos de temporada', 'Navidad y Año nuevo en la reserva']
+  ];
+  function funciones(n){
+    var off = n.funciones_off || [], box = el('div', 'funcs');
+    var tit = el('div', 'funcs-t', 'Funciones'); tit.style.gridColumn = '1 / -1'; box.appendChild(tit);
+    FUNCIONES.forEach(function(f){
+      var sw = el('div', 'sw'), lab = el('span'); lab.appendChild(document.createTextNode(f[1])); lab.appendChild(el('small', '', f[2])); sw.appendChild(lab);
+      var b = el('button'); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', f[1] + ' de ' + n.nombre);
+      var on = off.indexOf(f[0]) < 0; b.setAttribute('aria-checked', on ? 'true' : 'false');
+      var key = 'f' + n.id + f[0];
+      b.addEventListener('click', function(){
+        var activar = off.indexOf(f[0]) >= 0;
+        if(!activar && confirmando !== key){ confirmando = key; aviso('Toca de nuevo para apagar ' + f[1] + ' en ' + n.nombre); setTimeout(function(){ if(confirmando === key) confirmando = null; }, 4000); return; }
+        confirmando = null; b.disabled = true;
+        rpc('admin_set_funcion', { p_barberia: n.id, p_funcion: f[0], p_activa: activar }).then(function(v){
+          off = n.funciones_off = v || []; b.disabled = false; b.setAttribute('aria-checked', off.indexOf(f[0]) < 0 ? 'true' : 'false');
+          aviso(n.nombre + ': ' + f[1] + (activar ? ' encendida' : ' apagada'));
+        }).catch(function(er){ b.disabled = false; aviso(er.message, true); });
+      });
+      sw.appendChild(b); box.appendChild(sw);
+    });
+    return box;
   }
 
   iniciar();

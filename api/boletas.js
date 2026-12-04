@@ -44,7 +44,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REINTENTABLES = ['pendiente', 'error', 'desconocido', 'en_proceso'];
 const ESPERA_MIN = [1, 5, 15, 60, 180, 720];
 const MAX_INTENTOS = 12;
-const CAMPOS_NEGOCIO = 'id,nombre,boletas_hon_modo,boletas_proveedor,boletas_modo,boletas_tipo_dte,boletas_emisor_ref,boletas_enviar_correo,modo_comision,iva_pct';
+const CAMPOS_NEGOCIO = 'id,nombre,boletas_hon_modo,boletas_proveedor,boletas_modo,boletas_tipo_dte,boletas_emisor_ref,boletas_enviar_correo,modo_comision,iva_pct,funciones_off';
 const CAMPOS_BOLETA = 'id,barberia_id,cobro_id,visita_id,origen,emisor,barbero_id,emisor_ref,proveedor,tipo_dte,monto_total,detalle,medio_pago,cliente_nombre,cliente_correo,cliente_rut,llave,idem_key,estado,folio,pdf_url,proveedor_ref,error,intentos,correo_enviado_at';
 // Una boleta "por emitir" (o que el robot no pudo) se puede anotar a mano.
 // Nunca una que está 'enviando' (el robot la tiene en la mano) ni una emitida.
@@ -290,7 +290,7 @@ const acciones = {
     if (!(cobroId && UUID.test(cobroId)) && !(visitaId && UUID.test(visitaId))) throw new Falla(400, 'Falta el cobro.');
     const negocio = await negocioDe(u.barberia_id);
     if (!negocio) throw new Falla(404, 'Negocio no encontrado.');
-    if (!negocio.boletas_proveedor || negocio.boletas_proveedor === 'ninguno') return { omitido: true, boletas: [] };
+    if (!negocio.boletas_proveedor || negocio.boletas_proveedor === 'ninguno' || (negocio.funciones_off || []).includes('boletas')) return { omitido: true, boletas: [] };
 
     const campos = 'id,valor,comision_monto,barbero_id,barbero_nombre,servicio,metodo_pago,cliente_id,estado,fecha';
     const visitas = cobroId
