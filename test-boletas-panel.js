@@ -62,7 +62,7 @@ async function sesion(rol,signupFalla){
      {id:'n2',emisor:'profesional',barbero_id:'b1',emisor_ref:'11111111-1',tipo_dte:0,monto_total:9000,detalle:'Corte clásico',estado:'por_emitir',error:null}]})});
    return r.fulfill({status:200,contentType:'application/json',body:'{"ok":true,"procesadas":0}'}); });
  // Configuración (Impuestos)
- await p.evaluate(()=>nav('impuestos')); await p.waitForTimeout(300);
+ await p.evaluate(()=>{ nav('impuestos'); document.getElementById('bol-cfg').open=true; }); await p.waitForTimeout(300);
  const cfg=await p.evaluate(async()=>{ bolRender(); await new Promise(r=>setTimeout(r,400));
    return {prov:document.getElementById('bol-proveedor').value, lbl:document.getElementById('bol-ref-lbl').textContent, local:document.getElementById('bol-sii-local').style.display!=='none',
      est:document.getElementById('bol-sii-local-estado').textContent, honor:document.getElementById('bol-ptipo-b1').value, th:document.getElementById('bol-profes-th-ref').textContent,

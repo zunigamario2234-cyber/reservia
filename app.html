@@ -281,6 +281,44 @@ input[readonly]{background:#111;color:#666;cursor:default}
 .bar-h{height:5px;background:var(--bg3);border-radius:3px;margin:5px 0}
 .bar-fill{height:100%;background:linear-gradient(90deg,var(--p1),var(--p2));border-radius:3px;transition:width 0.3s}
 /* ═══ Equipo (profesionales) ═══ */
+.imp-card{display:flex;flex-direction:column;gap:16px;padding:20px 22px;margin-bottom:14px}
+.imp-cfg{margin-bottom:14px}
+#imp-f29-cards,#imp-renta-cards{display:flex;flex-direction:column;gap:14px}
+.imp-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.imp-t{font-size:15px;font-weight:650;color:var(--text)}
+.imp-st{font-size:12px;color:var(--text3);margin-top:2px}
+.imp-mes{display:flex;align-items:center;gap:6px}.imp-mes span{font-size:13px;min-width:110px;text-align:center;text-transform:capitalize}
+.imp-hero{display:flex;flex-direction:column;gap:4px}
+.imp-hero b{font-size:34px;font-weight:700;color:var(--text);letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.05}
+.imp-hero b small{font-size:15px;font-weight:500;color:var(--text3);letter-spacing:0}
+.imp-hero span{font-size:12.5px;color:var(--text3)}
+.imp-barra{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:color-mix(in srgb,var(--text3) 22%,transparent)}
+.imp-barra i{display:block;min-width:3px}
+.imp-ley{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:-6px}
+.imp-ley>div{display:flex;align-items:baseline;gap:6px;font-size:12px}
+.imp-ley-n{color:var(--text3)}.imp-ley b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}.imp-ley small{color:var(--text3);font-size:11px}
+.imp-pt{width:8px;height:8px;border-radius:2px;align-self:center}
+.imp-c-iva,.imp-c-queda{background:var(--p1)}
+.imp-c-ppm,.imp-c-imp{background:#d9a441}
+.imp-c-ret,.imp-c-com{background:color-mix(in srgb,var(--text3) 75%,var(--bg))}
+.imp-c-gas{background:color-mix(in srgb,var(--text3) 40%,var(--bg))}
+.imp-sub{font-size:12px;color:var(--text3);margin-bottom:-8px;margin-top:4px}
+.imp-tres{display:grid;grid-template-columns:repeat(3,1fr);border-top:0.5px solid var(--border);border-bottom:0.5px solid var(--border);padding:12px 0}
+.imp-tres>div{display:flex;flex-direction:column;gap:3px;padding:0 12px;border-left:0.5px solid var(--border)}
+.imp-tres>div:first-child{border-left:0;padding-left:0}
+.imp-tres span{font-size:11.5px;color:var(--text3)}.imp-tres b{font-size:16px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums}
+.imp-nota{font-size:12px;color:var(--text2);line-height:1.55;padding:10px 12px;border-radius:8px;background:var(--bg4)}
+.imp-det>summary,.imp-cfg>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text2)}
+.imp-det>summary::-webkit-details-marker,.imp-cfg>summary::-webkit-details-marker{display:none}
+.imp-chev{flex-shrink:0;transition:transform .2s;color:var(--text3)}
+.imp-det[open]>summary .imp-chev,.imp-cfg[open]>summary .imp-chev{transform:rotate(180deg)}
+.imp-det>summary:focus-visible,.imp-cfg>summary:focus-visible{outline:2px solid var(--p1);outline-offset:3px;border-radius:4px}
+.imp-det[open]>summary{margin-bottom:8px}
+.imp-cfg>summary .card-title{margin:0}
+.imp-cfg-res{font-size:12px;color:var(--text3);margin-left:auto}
+.imp-cfg[open]>summary{margin-bottom:14px}
+.imp-bol-cfg>summary .imp-cfg-res{margin-left:6px}
+@media(max-width:600px){.imp-hero b{font-size:28px}.imp-tres{grid-template-columns:1fr;gap:10px}.imp-tres>div{border-left:0;padding:0;flex-direction:row;justify-content:space-between}}
 .ab-faltas{border-top:0.5px solid var(--border);border-bottom:0.5px solid var(--border);padding:14px 0;margin:4px 0 14px}
 .eq-top{display:flex;justify-content:flex-end;margin-bottom:14px}
 .eq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:20px}
@@ -1011,8 +1049,20 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
 
 <!-- INVENTARIO -->
 <div id="p-impuestos" class="page">
-  <div class="card">
-    <div class="card-hdr"><span class="card-title">Cómo tributa tu negocio</span></div>
+  <div class="card imp-card">
+    <div class="imp-cab"><div><div class="imp-t">Declaración mensual (F29)</div><div class="imp-st">IVA y PPM del mes</div></div>
+      <div class="imp-mes"><button class="btn btn-ghost btn-sm" onclick="impMes(-1)" aria-label="Mes anterior">‹</button><span id="imp-mes-label"></span><button class="btn btn-ghost btn-sm" onclick="impMes(1)" aria-label="Mes siguiente">›</button></div></div>
+    <div id="imp-f29-cards"></div>
+    <details class="imp-det"><summary>Ver cómo se calcula<svg class="imp-chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div id="imp-f29-detalle"></div></details>
+  </div>
+  <div class="card imp-card">
+    <div class="imp-cab"><div><div class="imp-t" id="imp-renta-titulo">Renta del año</div><div class="imp-st" id="imp-renta-st"></div></div></div>
+    <div id="imp-renta-cards"></div>
+    <details class="imp-det"><summary>Ver cómo se calcula<svg class="imp-chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div id="imp-renta-detalle"></div></details>
+  </div>
+  <details class="card imp-cfg" id="imp-cfg">
+    <summary><span class="card-title">Cómo tributa tu negocio</span><span class="imp-cfg-res" id="imp-cfg-res"></span><svg class="imp-chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+    <div class="imp-cfg-body">
     <div class="fr">
       <div class="fg"><label>Régimen</label>
         <select id="imp-regimen" onchange="impGuardarConfig()">
@@ -1026,22 +1076,13 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <div class="fg" id="imp-idpc-box"><label>Tasa de primera categoría (%)</label><input id="imp-idpc" type="number" min="0" max="100" step="0.01" onchange="impGuardarConfig()"><div style="font-size:11px;color:var(--text3);margin-top:4px" id="imp-idpc-ayuda"></div></div>
       <div class="fg"><label>Valor de la UTA (diciembre)</label><input id="imp-uta" type="number" min="1" step="1" onchange="impGuardarConfig()"><div style="font-size:11px;color:var(--text3);margin-top:4px">Se usa para la tabla del Global Complementario. Mientras no sepas la de diciembre, deja la última publicada.</div></div>
     </div>
-  </div>
-  <div class="card">
-    <div class="card-hdr"><span class="card-title">Declaración mensual (F29)</span>
-      <div style="display:flex;gap:6px;align-items:center"><button class="btn btn-ghost btn-sm" onclick="impMes(-1)">‹</button><span id="imp-mes-label" style="font-size:13px;min-width:110px;text-align:center"></span><button class="btn btn-ghost btn-sm" onclick="impMes(1)">›</button></div></div>
-    <div class="g3" id="imp-f29-cards"></div>
-    <div id="imp-f29-detalle" style="margin-top:10px"></div>
-  </div>
-  <div class="card">
-    <div class="card-hdr"><span class="card-title" id="imp-renta-titulo">Proyección de renta</span></div>
-    <div class="g3" id="imp-renta-cards"></div>
-    <div id="imp-renta-detalle" style="margin-top:10px"></div>
-  </div>
+    </div>
+  </details>
   <div class="card fn-boletas" id="bol-card">
     <div class="card-hdr"><span class="card-title">Boletas electrónicas automáticas</span>
       <button class="btn btn-ghost btn-sm" id="bol-btn-reintentar" onclick="bolReintentar()">Reintentar pendientes</button></div>
-    <div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:12px">Al registrar un cobro, Reservia pide las boletas al proveedor que elijas y se las manda al cliente por correo. El cobro nunca espera: si el proveedor o el SII fallan, la boleta queda pendiente y se reintenta sola.</div>
+    <div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:12px">Al cobrar, la boleta se emite sola y le llega al cliente por correo. Si el SII falla, se reintenta.</div>
+    <details class="imp-det imp-bol-cfg" id="bol-cfg"><summary>Configuración <span class="imp-cfg-res" id="bol-cfg-res"></span><svg class="imp-chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="imp-cfg-body">
     <div class="fr">
       <div class="fg"><label>Proveedor</label>
         <select id="bol-proveedor" onchange="bolGuardar()">
@@ -1086,7 +1127,8 @@ body.panel-claro [style*="background:rgba(224,80,80,0.12)"]{background:var(--ale
       <div id="bol-profes-ayuda" style="font-size:12px;color:var(--text2);margin-bottom:8px">Profesionales que emiten su propia boleta. Si dejas el id vacío, su parte va en la boleta del local.</div>
       <div class="tbl-wrap"><table><thead><tr><th>Profesional</th><th id="bol-profes-th-ref">Id en el proveedor</th><th>Tipo de boleta</th><th id="bol-profes-th-clave" style="display:none">Clave SII</th></tr></thead><tbody id="bol-profes-filas"></tbody></table></div>
     </div>
-    <div style="font-size:12px;color:var(--text2);margin:6px 0 8px">Últimas boletas</div>
+    </div></details>
+    <div style="font-size:12px;color:var(--text2);margin:14px 0 8px">Últimas boletas</div>
     <div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Emisor</th><th>Monto</th><th>Estado</th><th>Folio</th><th></th></tr></thead><tbody id="bol-lista"></tbody></table></div>
   </div>
 </div>
@@ -10416,6 +10458,12 @@ async function impGuardarConfig(){
   Object.assign(S.barberia,payload);
   notify('Guardado ✓'); renderImpuestos(true);
 }
+// Barra apilada con su leyenda: cada parte con su monto (y % si pct).
+function impBarra(partes,total,pct){
+  const vis=partes.filter(x=>x.v>0);
+  const barra=total>0&&vis.length?`<div class="imp-barra" role="img" aria-label="${vis.map(x=>x.n+' '+fmt(x.v)).join(', ')}">${vis.map(x=>`<i class="imp-c-${x.k}" style="flex:${x.v}" title="${escHtml(x.n)}: ${fmt(x.v)}"></i>`).join('')}</div>`:'<div class="imp-barra vacia"></div>';
+  return barra+`<div class="imp-ley">${vis.map(x=>`<div><span class="imp-pt imp-c-${x.k}"></span><span class="imp-ley-n">${escHtml(x.n)}</span><b>${fmt(x.v)}</b>${pct&&total>0?`<small>${Math.round(x.v/total*100)}%</small>`:''}</div>`).join('')}</div>`;
+}
 function renderImpuestos(sinCampos){
   if(!IMP_MES) IMP_MES=mesActual();
   const c=impValoresConfig(), hoyMes=mesActual();
@@ -10428,6 +10476,8 @@ function renderImpuestos(sinCampos){
   document.getElementById('imp-idpc-box').style.display=c.regimen==='persona_natural'?'none':'';
   document.getElementById('imp-idpc-ayuda').textContent='Según la ley para '+c.anio+': '+String(tasaIdpcLey(c.regimen,c.anio)).replace('.',',')+'%. Cámbiala si tu contador te indica otra.';
   document.getElementById('imp-mes-label').textContent=nombreMesLargo(IMP_MES);
+  const REG_TXT={persona_natural:'Persona natural',pro_pyme:'Pro Pyme',general:'Régimen general'};
+  document.getElementById('imp-cfg-res').textContent=REG_TXT[c.regimen]+' · PPM '+String(c.ppm).replace('.',',')+'%'+(c.regimen==='persona_natural'?'':' · '+String(c.idpc).replace('.',',')+'%');
   // ── F29 del mes
   const r=resumenIvaMes(IMP_MES);
   const netas=r.vBruto-r.ivaV;
@@ -10437,10 +10487,13 @@ function renderImpuestos(sinCampos){
   const total=ivaPag+ppm+ret;
   const [y,m]=IMP_MES.split('-').map(Number);
   const venc=nombreMesLargo(sumarMes(IMP_MES,1));
+  const venceDia=nombreMesLargo(sumarMes(IMP_MES,1)).split(' ')[0];
+  const partesF29=[{k:'iva',n:'IVA a pagar',v:ivaPag},{k:'ppm',n:'PPM ('+String(c.ppm).replace('.',',')+'%)',v:ppm}];
+  if(S.barberia?.usa_honorarios) partesF29.push({k:'ret',n:'Retención de honorarios',v:ret});
   document.getElementById('imp-f29-cards').innerHTML=`
-    <div class="mc"><div class="mc-label">IVA a pagar</div><div class="mc-val">${fmt(ivaPag)}</div></div>
-    <div class="mc"><div class="mc-label">PPM (${String(c.ppm).replace('.',',')}%)</div><div class="mc-val">${fmt(ppm)}</div></div>
-    <div class="mc"><div class="mc-label">Total estimado F29</div><div class="mc-val">${fmt(total)}</div></div>`;
+    <div class="imp-hero"><b>${fmt(total)}</b><span>Total estimado F29 · se paga hasta el 20 de ${venceDia}</span></div>
+    ${impBarra(partesF29,total)}
+    ${r.ivaPagar<0?`<div class="imp-nota">Este mes tienes <b>${fmt(-r.ivaPagar)}</b> de IVA a favor: compraste con más IVA del que vendiste y se descuenta el mes siguiente.</div>`:''}`;
   const fila=(a,b,fuerte)=>`<div style="display:flex;justify-content:space-between;padding:7px 0;font-size:12px;border-bottom:0.5px solid var(--border)${fuerte?';font-weight:600':''}"><span>${a}</span><span>${b}</span></div>`;
   document.getElementById('imp-f29-detalle').innerHTML=
     fila('Ventas cobradas (con IVA)',fmt(r.vBruto))+fila('Ventas netas (base del PPM)',fmt(netas))+
@@ -10459,11 +10512,21 @@ function renderImpuestos(sinCampos){
   const comis=vAnio.reduce((a,v)=>a+(v.comision_monto||0),0)+(S.barberia?.usa_honorarios?(S.visitas||[]).filter(v=>v.fecha?.startsWith(anio)).reduce((a,v)=>a+(v.retencion_negocio||0),0):0);
   const p=proyectarRenta({ingresosNetos:ingresos,gastosNetos:gastos,honorarios:comis,regimen:c.regimen,tasaIdpc:c.idpc,uta:c.uta,tasaPpm:c.ppm,mesesTranscurridos:meses});
   const nombreImp=c.regimen==='persona_natural'?'Global Complementario':'Impuesto de primera categoría';
-  document.getElementById('imp-renta-titulo').textContent='Proyección de renta '+anio+' (se paga en abril '+(y+1)+')';
+  document.getElementById('imp-renta-titulo').textContent='Renta '+anio;
+  document.getElementById('imp-renta-st').textContent=nombreImp+' · se paga en abril '+(y+1);
+  // De todo lo que vende en el año (neto), cuánto se va en cada cosa.
+  const ingA=Math.round(ingresos*p.f), gasA=Math.round(gastos*p.f), comA=Math.round(comis*p.f);
+  const imp_=Math.max(0,p.impuesto), queda=Math.max(0,ingA-gasA-comA-imp_);
+  const repartoHtml=ingA>0?`<div class="imp-sub">De lo que vendes en el año (sin IVA, ${fmt(ingA)})</div>`+impBarra([
+      {k:'gas',n:'Gastos',v:gasA},{k:'com',n:'Profesionales',v:comA},{k:'imp',n:'Impuesto',v:imp_},{k:'queda',n:'Te queda',v:queda}],gasA+comA+imp_+queda,true):'';
   document.getElementById('imp-renta-cards').innerHTML=`
-    <div class="mc"><div class="mc-label">Utilidad proyectada ${anio}</div><div class="mc-val">${fmt(p.utilidad)}</div></div>
-    <div class="mc"><div class="mc-label">${nombreImp}</div><div class="mc-val">${fmt(p.impuesto)}</div></div>
-    <div class="mc"><div class="mc-label">${p.aPagar>=0?'A pagar en abril':'A devolver en abril'}</div><div class="mc-val">${fmt(Math.abs(p.aPagar))}</div></div>`;
+    <div class="imp-hero"><b>${fmt(p.mensual)}<small> al mes</small></b><span>Lo que conviene apartar para llegar tranquilo a abril</span></div>
+    <div class="imp-tres">
+      <div><span>Utilidad proyectada</span><b>${fmt(p.utilidad)}</b></div>
+      <div><span>${c.regimen==='persona_natural'?'Global Complementario':'Primera categoría'}</span><b>${fmt(p.impuesto)}</b></div>
+      <div><span>${p.aPagar>=0?'A pagar en abril':'A devolver en abril'}</span><b>${fmt(Math.abs(p.aPagar))}</b></div>
+    </div>
+    ${repartoHtml}`;
   document.getElementById('imp-renta-detalle').innerHTML=
     fila('Ingresos netos '+(esActual?'a la fecha':anio),fmt(ingresos))+fila('Gastos netos registrados','− '+fmt(gastos))+
     fila('Comisiones / honorarios pagados a profesionales','− '+fmt(comis))+
@@ -10471,7 +10534,7 @@ function renderImpuestos(sinCampos){
     (esActual&&meses<12?fila('Proyectada a 12 meses (promedio de '+meses+' mes'+(meses>1?'es':'')+')',fmt(p.utilidad)):'')+
     fila(nombreImp+' estimado',fmt(p.impuesto))+fila('PPM pagados en el año (estimado)','− '+fmt(p.ppmAnual))+
     fila(p.aPagar>=0?'Saldo a pagar en abril':'Saldo a favor (devolución)',fmt(Math.abs(p.aPagar)),true)+
-    `<div class="alert al-info" style="margin-top:10px;font-size:12px;line-height:1.6">💡 Para llegar tranquilo a abril, aparta <strong>${fmt(p.mensual)}</strong> al mes.${c.regimen==='persona_natural'?'':' Además, los socios pagan Global Complementario por lo que retiren, con crédito por este impuesto.'}</div>
+    `${c.regimen==='persona_natural'?'':'<div style="font-size:11px;color:var(--text3);margin-top:8px;line-height:1.6">Además, los socios pagan Global Complementario por lo que retiren, con crédito por este impuesto.</div>'}
      <div style="font-size:11px;color:var(--text3);margin-top:8px;line-height:1.6">Estimación: no considera sueldos ni gastos que no estén cargados, pérdidas de años anteriores, ni otros créditos. Confírmala con tu contador.</div>`;
   bolRender(sinCampos);
 }
@@ -10782,6 +10845,8 @@ function bolRender(sinCampos){
   }
   const dos=(b.boletas_modo||'una')==='dos';
   const porRut=['manual','sii'].includes(b.boletas_proveedor), esSii=b.boletas_proveedor==='sii';
+  { const pv=document.getElementById('bol-proveedor'); const res=document.getElementById('bol-cfg-res');
+    if(res&&pv){ const o=[...pv.options].find(x=>x.value===(b.boletas_proveedor||'ninguno')); res.textContent=o?o.textContent.split(' — ')[0]:''; } }
   document.getElementById('bol-ref-lbl').textContent=porRut?'RUT del local':'Id del local en el proveedor';
   document.getElementById('bol-ref').placeholder=porRut?'76.123.456-0':'Ej: conn_9tKfR2mQx4Vb';
   document.getElementById('bol-ref-ayuda').textContent=porRut?'El RUT de la empresa que emite la boleta del local.':'En Emisso es la conexión de tu negocio; en Boleteados, el id del emisor. No es una clave.';

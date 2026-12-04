@@ -117,15 +117,15 @@ function datosHon(){ const D=datos('dueno');
  ok('tasas de primera categoría por ley',gc.idpc27===27&&gc.pp26===12.5&&gc.pp28===15&&gc.pp29===25,gc);
  const pr=await p.evaluate(()=>proyectarRenta({ingresosNetos:50000000,gastosNetos:10000000,honorarios:15000000,regimen:'pro_pyme',tasaIdpc:12.5,uta:834504,tasaPpm:0.25,mesesTranscurridos:6}));
  ok('proyección a 12 meses: utilidad 50M, impuesto 6,25M, PPM 250.000',pr.utilidad===50000000&&pr.impuesto===6250000&&pr.ppmAnual===250000&&pr.aPagar===6000000,pr);
- await p.evaluate(()=>nav('impuestos')); await p.waitForTimeout(300);
+ await p.evaluate(()=>{ nav('impuestos'); document.getElementById('imp-cfg').open=true; }); await p.waitForTimeout(300);
  const f29=(await p.textContent('#imp-f29-cards')).replace(/\s+/g,' ');
  ok('F29: IVA a pagar 10.218 (incluye el producto), PPM 134 y total 12.914 (con 2.562 de retención)',/IVA a pagar\s*\$10\.218/.test(f29)&&/\$134/.test(f29)&&/\$12\.914/.test(f29),f29);
  ok('muestra el régimen guardado y la tasa de la ley',(await p.inputValue('#imp-regimen'))==='persona_natural'&&!(await p.isVisible('#imp-idpc-box')));
  await p.selectOption('#imp-regimen','pro_pyme'); await p.waitForTimeout(500);
  ok('al elegir sociedad aparece la tasa de primera categoría',await p.isVisible('#imp-idpc-box'));
  ok('guarda el régimen elegido',patches.some(x=>x.regimen_tributario==='pro_pyme'),patches);
- ok('la proyección dice cuánto apartar al mes',/aparta/.test(await p.textContent('#imp-renta-detalle')));
- await p.screenshot({path:'/tmp/impuestos.png'});
+ ok('la proyección dice cuánto apartar al mes',/al mes/.test(await p.textContent('#imp-renta-cards'))&&/apartar/.test(await p.textContent('#imp-renta-cards')));
+ await p.evaluate(()=>{document.getElementById('imp-cfg').open=false;}); await p.locator('#p-impuestos').screenshot({path:'/tmp/claude-0/-home-claude/4d67f6db-2749-5f27-9259-d200e700f3a0/scratchpad/imp.png'}); await p.setViewportSize({width:390,height:900}); await p.waitForTimeout(200); await p.locator('#p-impuestos').screenshot({path:'/tmp/claude-0/-home-claude/4d67f6db-2749-5f27-9259-d200e700f3a0/scratchpad/imp-movil.png'});
  // Utilidad por producto
  await p.evaluate(()=>{ nav('reportes'); const t=document.getElementById('rep-tab-producto'); switchTab(t,'rep-producto'); renderReporteProductos(); });
  await p.waitForTimeout(300);
