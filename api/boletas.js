@@ -308,7 +308,9 @@ const acciones = {
     // El cliente del cobro (un cobro conjunto puede ser de varias personas: el
     // correo va al de la primera visita, que es quien pagó en caja).
     let cliente = null;
-    const cid = (visitas.find(v => v.cliente_id) || {}).cliente_id;
+    // Venta solo de productos: no hay visita, así que el cliente lo manda el
+    // panel (elegido o creado en la misma venta). Se verifica que sea del negocio.
+    const cid = (visitas.find(v => v.cliente_id) || {}).cliente_id || (!visitas.length && body.clienteId) || null;
     if (cid && UUID.test(cid)) cliente = (await supabaseGet(`clientes?id=eq.${cid}&barberia_id=eq.${u.barberia_id}&select=id,nombre,apellido,email`))[0] || null;
     const fecha = (visitas[0] && visitas[0].fecha) || undefined;
 

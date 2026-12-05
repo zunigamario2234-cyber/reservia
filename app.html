@@ -327,6 +327,13 @@ input[readonly]{background:#111;color:#666;cursor:default}
 .cobserv-item span{display:flex;flex-direction:column}
 .cobserv-item small{font-size:11.5px;color:var(--text3)}
 .cobserv-item b{font-weight:600;white-space:nowrap}
+.cob-cliv{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.cob-cliv[hidden]{display:none}
+.cob-cliv label{font-size:12px;color:var(--text2)}
+.cob-cliv label span{color:var(--text3)}
+.cob-cliv-info{font-size:12px;color:var(--text3)}
+.cob-cliv-info:empty{display:none}
+.cob-cliv-info b{color:var(--text)}
 .ab-faltas{border-top:0.5px solid var(--border);border-bottom:0.5px solid var(--border);padding:14px 0;margin:4px 0 14px}
 .eq-top{display:flex;justify-content:flex-end;margin-bottom:14px}
 .eq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:20px}
@@ -1840,7 +1847,8 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     </div>
     <button class="btn btn-ghost btn-sm" onclick="agendaHoy()">Hoy</button>
     <select id="ag-profesional" onchange="renderAgenda()" style="max-width:180px"><option value="">Todos los profesionales</option></select>
-    <button class="btn btn-primary" onclick="openM('m-reserva')" style="margin-left:auto">+ Nueva reserva</button>
+    <button class="btn btn-ghost fn-inventario" onclick="abrirVentaProducto()" style="margin-left:auto" title="Para quien solo compra productos, sin agendar">Vender productos</button>
+    <button class="btn btn-primary" onclick="openM('m-reserva')">+ Nueva reserva</button>
   </div>
   <div class="ag-leyenda" id="ag-leyenda"></div>
   <div class="cal-wrap"><div id="agenda-container"></div></div>
@@ -2219,6 +2227,14 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
       <button class="xbtn" aria-label="Cerrar" onclick="closeM('m-cobro')">×</button>
     </div>
     <div id="cob-resumen" class="cob2-sub" style="margin-bottom:10px"></div>
+    <!-- Venta sin reserva: a quién se le vende, para mandarle la boleta. -->
+    <div id="cob-cli-venta" class="cob-cliv" hidden>
+      <label for="cob-cli-q">Cliente <span>(opcional, para mandarle la boleta)</span></label>
+      <input id="cob-cli-q" list="cob-cli-dl" autocomplete="off" placeholder="Busca por nombre o WhatsApp" oninput="cobroCliVentaBuscar()">
+      <datalist id="cob-cli-dl"></datalist>
+      <div id="cob-cli-info" class="cob-cliv-info"></div>
+      <input id="cob-cli-correo" type="email" placeholder="Correo para la boleta" hidden>
+    </div>
     <div id="cob-aviso-precio" style="display:none;background:rgba(224,80,80,0.12);border:0.5px solid #e05050;color:#ff8f8f;border-radius:10px;padding:10px;font-size:12px;line-height:1.5;margin-bottom:12px"></div>
 
     <!-- Lo que se cobra. Propina, descuento y productos quedan a mano pero
@@ -5919,9 +5935,48 @@ function abrirCobro(id){
 //
 // Si viene un producto, se abre además el buscador ya filtrado por su código:
 // el profesional sigue siendo obligatorio, así que hay que pasar por ahí igual.
+// Cliente de una venta sin reserva. Se elige de la base (por nombre o
+// WhatsApp) o se escribe uno nuevo; si no tiene correo se le pide. Al cobrar,
+// la ficha se crea o se le guarda el correo, y la boleta le llega a él.
+function cobroCliEtq(c){ return [c.nombre,c.apellido].filter(Boolean).join(' ')+(c.whatsapp?' · '+c.whatsapp:''); }
+function cobroCliVentaPintar(){
+  const box=document.getElementById('cob-cli-venta'); if(!box) return;
+  const ventaSola=!!COBRO_CTX&&!COBRO_CTX.lineas.length;
+  box.hidden=!ventaSola;
+  if(!ventaSola) return;
+  document.getElementById('cob-cli-dl').innerHTML=(S.clientes||[]).filter(c=>!c.titular_id).slice(0,400).map(c=>`<option value="${escHtml(cobroCliEtq(c))}"></option>`).join('');
+}
+function cobroCliVentaBuscar(){
+  const q=document.getElementById('cob-cli-q').value.trim(), info=document.getElementById('cob-cli-info'), correo=document.getElementById('cob-cli-correo');
+  const c=(S.clientes||[]).find(x=>cobroCliEtq(x)===q);
+  COBRO_CTX.clienteVenta=c?{id:c.id}:(q?{nuevo:q}:null);
+  if(!q){ info.textContent=''; correo.hidden=true; correo.value=''; return; }
+  if(c&&c.email){ info.innerHTML=`La boleta le llega a <b>${escHtml(c.email)}</b>`; correo.hidden=true; correo.value=''; }
+  else if(c){ info.textContent='No tiene correo guardado: escríbelo para mandarle la boleta.'; correo.hidden=false; }
+  else { info.textContent='Cliente nuevo: se crea su ficha al cobrar.'; correo.hidden=false; }
+  document.getElementById('cob-cliente').textContent=c?[c.nombre,c.apellido].filter(Boolean).join(' '):(q||'Venta de productos');
+}
+// Devuelve el id del cliente de la venta (creando la ficha o guardando su
+// correo si hace falta) o null si no se eligió nadie.
+async function cobroCliVentaResolver(){
+  const cv=COBRO_CTX&&COBRO_CTX.clienteVenta; if(!cv) return null;
+  const correo=(document.getElementById('cob-cli-correo').value||'').trim().toLowerCase();
+  if(correo&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) throw new Error('Revisa el correo del cliente');
+  if(cv.id){
+    if(correo){ const {error}=await sb.from('clientes').update({email:correo}).eq('id',cv.id); if(!error){ const c=S.clientes.find(x=>x.id===cv.id); if(c) c.email=correo; } }
+    return cv.id;
+  }
+  const partes=cv.nuevo.replace(/·.*$/,'').trim().split(/\s+/);
+  const {data,error}=await sb.from('clientes').insert({barberia_id:S.barberia.id,nombre:partes[0],apellido:partes.slice(1).join(' ')||null,email:correo||null,canal:'Venta de productos',fecha_registro:ahoraEnChile().fecha}).select().single();
+  if(error) throw new Error('No se pudo crear el cliente: '+error.message);
+  S.clientes.unshift(data); cv.id=data.id;
+  return data.id;
+}
 function abrirVentaProducto(productoId){
-  COBRO_CTX={lineas:[],productos:[],descPct:null,propinaPct:null};
+  COBRO_CTX={lineas:[],productos:[],descPct:null,propinaPct:null,clienteVenta:null};
   cobroMontarModal('',{cliente:'Venta de productos',sub:fFechaLinda(ahoraEnChile().fecha)});
+  document.getElementById('cob-cli-q').value=''; document.getElementById('cob-cli-info').textContent=''; const ce=document.getElementById('cob-cli-correo'); ce.value=''; ce.hidden=true;
+  cobroCliVentaPintar();
   abrirAgregarProducto();
   if(productoId){
     const p=S.inventario.find(x=>x.id===productoId);
@@ -5939,6 +5994,7 @@ function cobroMontarModal(resumenHtml,cab){
   openM('m-cobro');
   document.getElementById('cob-resumen').innerHTML=resumenHtml||'';
   document.getElementById('cob-cliente').textContent=(cab&&cab.cliente)||'Cobrar';
+  cobroCliVentaPintar();
   document.getElementById('cob-quien').textContent=(cab&&cab.sub)||'';
   document.getElementById('cob-ajustes').hidden=true;
   document.getElementById('cob-gift-det').open=false;
@@ -6856,7 +6912,9 @@ async function confirmarCobro(){
   if(rep.totalCobro<=0&&!soloPromoPagada&&!confirm('El total a cobrar es $0. ¿Registrar el cobro igual?'))return;
 
   // Servicios agregados en el cobro: recién ahora se crean en la base.
-  let extrasCreados=[];
+  let extrasCreados=[], clienteVentaId=null;
+  try{ clienteVentaId=await cobroCliVentaResolver(); }
+  catch(e){ notify(e.message,'err'); return; }
   try{ extrasCreados=await cobroCrearExtras(); }
   catch(e){ notify(e.message,'err'); return; }
 
@@ -6933,7 +6991,7 @@ async function confirmarCobro(){
       body:JSON.stringify({cobroId})}).catch(()=>{});
     // Boletas electrónicas: mismo criterio, sin await. Si el proveedor falla,
     // quedan pendientes en el servidor y se reintentan solas.
-    emitirBoletas({cobroId});
+    emitirBoletas(clienteVentaId?{cobroId,clienteId:clienteVentaId}:{cobroId});
     const resPromo=COBRO_CTX.lineas.filter(l=>l.promo).map(l=>l.reservaId);
     if(resPromo.length){ const {error:ep}=await sb.rpc('promo_tras_cobro',{p_cobro_id:cobroId,p_reservas:resPromo}); if(ep) notify('Cobro listo, pero no se marcó la promoción: '+ep.message,'warn'); }
   }
