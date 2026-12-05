@@ -61,7 +61,7 @@ async function sesion(rol,signupFalla){
   ok(tema+': cabecera con cliente y profesional',r.cli==='Luis'&&/con Mario/.test(r.sub),r);
   ok(tema+': métodos como botones',r.mets.join()==='Efectivo,Transferencia,Débito,Crédito',r.mets);
   ok(tema+': propina y descuento plegados',r.aj===true);
-  ok(tema+': botón dice monto y método',/Cobrar \$12\.000 · Efectivo/.test(r.btn),r.btn);
+  ok(tema+': botón dice monto y método',/Cobrar \$12\.000 · Débito/.test(r.btn),r.btn);
   ok(tema+': propinas 5/10/15/20',r.props.join()==='5%,10%,15%,20%',r.props);
   if(SHOT) await p.screenshot({path:SHOT+'/cobro-'+tema+'-1.png'});
   await p.tap('#cob-ajustes-btn'); await p.waitForTimeout(200);

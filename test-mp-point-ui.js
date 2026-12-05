@@ -78,7 +78,16 @@ async function sesion(rol,signupFalla){
  await p.evaluate(()=>{ POINT={conectado:true,activo:true,terminal_elegida:true,terminal_nombre:'N950 · …3324',token_final:'ABCD'}; });
  await abrir(p);
  ok('con Point activo aparece el bloque con la terminal',await vis(p,'cob-point')&&/N950/.test(await p.textContent('#cob-point-nombre')),null);
- ok('el botón muestra el monto a cobrar',/12\.000/.test(await p.textContent('#cob-point-btn')),await p.textContent('#cob-point-btn'));
+ ok('el botón muestra el monto a cobrar',/12\.000/.test(await p.textContent('#cob-btn-point')),await p.textContent('#cob-btn-point'));
+ const mp=await p.evaluate(()=>({point:!document.getElementById('cob-btn-point').hidden,otro:document.getElementById('cob-btn').hidden,met:document.getElementById('cob-metodos').hidden,btn:document.getElementById('cob-btn').textContent}));
+ ok('con Point el botón grande es Cobrar con Point y los otros medios quedan escondidos',mp.point&&mp.otro&&mp.met,mp);
+ await p.evaluate(()=>{ document.getElementById('cob-otro-medio').open=true; cobroVuelto(); });
+ const mo=await p.evaluate(()=>({met:document.getElementById('cob-metodos').hidden,btn:document.getElementById('cob-btn').textContent,dis:document.getElementById('cob-btn').disabled,on:document.querySelectorAll('#cob-metodos .cob2-met.on').length}));
+ ok('al abrir otro medio hay que elegir uno a propósito',!mo.met&&mo.dis&&/Elige/.test(mo.btn)&&mo.on===0,mo);
+ await p.evaluate(()=>cobroElegirMetodo('Efectivo'));
+ ok('elegido el medio, el botón chico cobra con ese medio',await p.evaluate(()=>!document.getElementById('cob-btn').disabled&&/Efectivo/.test(document.getElementById('cob-btn').textContent)));
+ await p.screenshot({path:'/home/claude/reservia/_point.png'});
+ await p.evaluate(()=>{ document.getElementById('cob-otro-medio').open=false; COBRO_CTX.metodoElegido=false; cobroVuelto(); });
  await p.evaluate(()=>{ COBRO_CTX.gift={codigo:'GC-X',saldo:5000}; cobroRecalcular(); });
  ok('con gift card el bloque se oculta',!(await vis(p,'cob-point')),null);
  await p.evaluate(()=>{ COBRO_CTX.gift=null; cobroRecalcular(); });
@@ -120,19 +129,19 @@ async function sesion(rol,signupFalla){
  await p.evaluate(()=>{ cobrarConPoint(); });
  await p.waitForTimeout(250);
  ok('mientras espera: se ve el estado y el botón cancelar, y no se puede registrar a mano',await vis(p,'cob-point-estado')&&await vis(p,'cob-point-cancel')&&await p.evaluate(()=>document.getElementById('cob-btn').disabled),null);
- ok('mientras espera: el botón Cobrar con Point se oculta (no se envían dos cobros)',!(await vis(p,'cob-point-btn')),null);
+ ok('mientras espera: el botón Cobrar con Point se oculta (no se envían dos cobros)',!(await vis(p,'cob-btn-point')),null);
  await p.evaluate(()=>pointCancelarCobro()); await p.waitForTimeout(300);
  ok('cancelar manda la orden a cancelar',api.some(x=>x.accion==='cancelar'&&x.orderId==='ORD0000000001'),api);
- ok('tras cancelar se puede volver a cobrar',await vis(p,'cob-point-btn')&&!(await p.evaluate(()=>document.getElementById('cob-btn').disabled)),null);
+ ok('tras cancelar se puede volver a cobrar',await vis(p,'cob-btn-point')&&!(await p.evaluate(()=>document.getElementById('cob-btn-point').disabled)),null);
 
  // Expira
  estados=[{ok:true,estado:'expirado'}]; await p.evaluate(()=>{ window.pointEspera=()=>new Promise(r=>setTimeout(r,15)); });
  await p.evaluate(()=>cobrarConPoint()); await p.waitForTimeout(400);
- ok('orden vencida: avisa y deja reintentar sin registrar nada',/venci/.test(await p.textContent('#cob-point-msg'))&&await vis(p,'cob-point-btn'),await p.textContent('#cob-point-msg'));
+ ok('orden vencida: avisa y deja reintentar sin registrar nada',/venci/.test(await p.textContent('#cob-point-msg'))&&await vis(p,'cob-btn-point'),await p.textContent('#cob-point-msg'));
  // Error del servidor al crear
  cobrarResp={ok:false,error:'La terminal ya tiene un cobro pendiente.'};
  await p.evaluate(()=>cobrarConPoint()); await p.waitForTimeout(300);
- ok('error al crear la orden: muestra el motivo y deja reintentar',/pendiente/.test(await p.textContent('#cob-point-msg'))&&await vis(p,'cob-point-btn'),await p.textContent('#cob-point-msg'));
+ ok('error al crear la orden: muestra el motivo y deja reintentar',/pendiente/.test(await p.textContent('#cob-point-msg'))&&await vis(p,'cob-btn-point'),await p.textContent('#cob-point-msg'));
  cobrarResp={ok:true,orderId:'ORD0000000001'};
 
  // Monto cambiado durante la espera: no registra solo

@@ -65,6 +65,7 @@ async function sesion(rol,signupFalla){
  ok('al abrir el cobro, el formulario de la reserva de abajo queda oculto (sin texto doble)',ap.res&&!ap.cob&&ap.vis==='hidden'&&ap.visCob==='visible',ap);
  await p.screenshot({path:'/tmp/cobro1.png'});
  // vuelto: efectivo
+ await p.evaluate(()=>cobroElegirMetodo('Efectivo'));
  const m0=await p.evaluate(()=>({met:document.getElementById('cob-metodo').value,vis:document.getElementById('cob-efectivo').style.display!=='none',tot:document.getElementById('cob-total').textContent}));
  ok('con Efectivo aparece el bloque de vuelto',m0.met==='Efectivo'&&m0.vis,m0);
  await p.evaluate(()=>{ if(document.getElementById('cob-ajustes').hidden) cobroToggleAjustes(); }); await p.fill('#cob-propina','2000'); await p.waitForTimeout(100);
