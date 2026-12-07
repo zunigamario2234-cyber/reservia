@@ -3085,6 +3085,7 @@ async function refrescarPorReservaNueva(r){
   }catch(e){}
 }
 const _abonoAvisados=new Set();
+let _refrescoUpd=null;
 function escucharReservasNuevas(){
   if(!S.barberia?.id||_canalReservas) return;
   if(S.perfil?.rol==='profesional') return; // el profesional usa Mi Agenda, no este panel
@@ -3100,12 +3101,14 @@ function escucharReservasNuevas(){
     })
     .on('postgres_changes',{event:'UPDATE',schema:'public',table:'reservas',filter:'barberia_id=eq.'+S.barberia.id},payload=>{
       const n=payload.new||{};
-      if(!n.abono_estado) return;
       if(n.abono_estado==='Por confirmar'){
         const k=n.id+'|'+(n.abono_comprobante||'');
         if(!_abonoAvisados.has(k)){ _abonoAvisados.add(k); avisarAbonoPorConfirmar(n); }
       }
-      refrescarPorReservaNueva(n);
+      // Cualquier cambio (el cliente movió su hora desde el Club, otro equipo
+      // la editó, se canceló) refresca la agenda abierta. Antes solo se
+      // refrescaba con cambios de abono y una hora movida no se veía.
+      clearTimeout(_refrescoUpd); _refrescoUpd=setTimeout(function intentar(){ if(typeof AG_DRAG!=='undefined'&&AG_DRAG){ _refrescoUpd=setTimeout(intentar,1500); return; } refrescarPorReservaNueva(n); },800);
     })
     .subscribe();
   pintarBotonSonido();

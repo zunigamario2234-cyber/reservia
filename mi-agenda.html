@@ -1609,9 +1609,28 @@ async function cargarAgenda(){
   const {data,error}=await sb.rpc('mi_agenda_citas',{p_fecha:fecha});
   if(error){ cont.innerHTML='<div class="msg-full">Error al cargar la agenda: '+escapeHtml(error.message)+'</div>'; return; }
   CITAS_ACTUALES=data||[];
+  AG_HUELLA=JSON.stringify(CITAS_ACTUALES);
   renderAgendaActual(CITAS_ACTUALES);
   cargarMetricas();
 }
+
+// La agenda se pone al día sola (cada 60 s y al volver a la app) para que un
+// cambio hecho desde el Club o el panel se vea sin recargar. No se toca si el
+// profesional está cobrando, viendo fotos o con una ventana abierta.
+let AG_HUELLA='';
+async function refrescarAgendaSilencioso(){
+  if(document.hidden||PAGO_ABIERTO_MIAGENDA||FOTOS_ABIERTAS.size) return;
+  if(document.querySelector('.overlay.open, .modal-bg.open, dialog[open]')) return;
+  const el=document.getElementById('ag-fecha'); if(!el||!document.getElementById('citas-lista')) return;
+  const fecha=el.value||hoyStr();
+  const {data,error}=await sb.rpc('mi_agenda_citas',{p_fecha:fecha});
+  if(error||!Array.isArray(data)) return;
+  const huella=JSON.stringify(data);
+  if(huella===AG_HUELLA) return;
+  AG_HUELLA=huella; CITAS_ACTUALES=data; renderAgendaActual(CITAS_ACTUALES);
+}
+setInterval(refrescarAgendaSilencioso,60000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refrescarAgendaSilencioso(); });
 
 function estadoBadge(estado){
   const map={'Atendida':'b-green','Confirmada':'b-blue','Cancelada':'b-red','No asistió':'b-red'};

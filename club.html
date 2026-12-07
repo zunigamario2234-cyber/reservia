@@ -869,6 +869,8 @@ async function rConfirmarReserva(){
         p_barbero_nombre:RSEL.profesional.nombre, p_notas:notas||null
       });
       if(em)throw em;
+      // Solo se muestra "modificada" si la base devolvió la reserva cambiada.
+      if(!rid) throw new Error('No pudimos confirmar el cambio');
       // Aviso por correo a los profesionales (y confirmación al cliente). El
       // servidor lee QUÉ cambió desde la base; esto solo le dice cuál reserva.
       avisarModificacion(rid);
@@ -907,7 +909,9 @@ async function rConfirmarReserva(){
     document.getElementById('r-success-msg').innerHTML=`Tu reserva${para?' para '+escT(para.nombre):''} quedó registrada.<br><br>📅 ${RSEL.fecha} a las ${RSEL.hora} hrs<br>✂️ ${RSEL.servicio?.nombre} con ${RSEL.profesional.nombre}<br><br>¡Te esperamos en ${BARBERIA.nombre}!`;
     document.getElementById('r-btn-wa-confirmar').style.display=BARBERIA.whatsapp?'':'none';
   }catch(e){
-    if(RMOD&&/2 horas antes|ya pasó/i.test(e.message||'')){
+    // Al modificar, cualquier rechazo que no sea "esa hora se ocupó" deja la
+    // reserva como estaba: se dice claro y se ofrece escribirle al negocio.
+    if(RMOD&&!/ocupad|tomada/i.test(e.message||'')){
       btn.disabled=false; btn.textContent='✓ Guardar cambios';
       mostrarRechazoModificacion({id:RMOD.id,fecha:RMOD.orig.fecha,hora:RMOD.orig.hora,servicio:RMOD.orig.servicio,profesional:RMOD.orig.profesional});
       return;
