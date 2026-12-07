@@ -1129,7 +1129,7 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
   <div class="g3">
     <div class="mc"><div class="mc-label">Citas</div><div class="mc-val" id="v-cnt">0</div></div>
     <div class="mc"><div class="mc-label">Ventas brutas</div><div class="mc-val" id="v-bruto">$0</div></div>
-    <div class="mc"><div class="mc-label">IVA débito</div><div class="mc-val gold" id="v-iva">$0</div></div>
+    <div class="mc"><div class="mc-label">IVA ventas</div><div class="mc-val gold" id="v-iva">$0</div></div>
   </div>
   <div class="card">
     <div class="tbl-wrap">
@@ -1521,8 +1521,8 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
   </div>
   <div id="tc-iva" style="display:none">
     <div class="g2">
-      <div class="card"><div class="card-hdr"><span class="card-title">IVA ventas (débito fiscal)</span></div><div id="iva-ventas"></div></div>
-      <div class="card"><div class="card-hdr"><span class="card-title">IVA gastos (crédito fiscal)</span></div><div id="iva-compras"></div></div>
+      <div class="card"><div class="card-hdr"><span class="card-title">IVA ventas</span></div><div id="iva-ventas"></div></div>
+      <div class="card"><div class="card-hdr"><span class="card-title">IVA compras</span></div><div id="iva-compras"></div></div>
     </div>
     <div class="card"><div class="card-hdr"><span class="card-title">Resultado IVA mensual</span></div><div id="iva-resultado"></div></div>
     <div class="card" id="iva-hist-card" style="margin-top:14px">
@@ -2448,7 +2448,7 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
   <div class="modal" style="max-width:640px">
     <div class="modal-hdr"><span class="modal-title">Importar IVA anterior</span><button class="xbtn" onclick="closeM('m-iva-import')">×</button></div>
     <div id="iva-imp-resumen" style="font-size:12px;line-height:1.6;margin-bottom:10px"></div>
-    <div class="tbl-wrap" style="max-height:300px;overflow:auto"><table><thead><tr><th>Mes</th><th>IVA débito</th><th>IVA crédito</th><th>Remanente</th><th></th></tr></thead><tbody id="iva-imp-tabla"></tbody></table></div>
+    <div class="tbl-wrap" style="max-height:300px;overflow:auto"><table><thead><tr><th>Mes</th><th>IVA ventas</th><th>IVA compras</th><th>Remanente</th><th></th></tr></thead><tbody id="iva-imp-tabla"></tbody></table></div>
     <div class="modal-footer" style="display:flex;gap:8px;margin-top:10px">
       <button class="btn btn-primary" id="iva-imp-ok" onclick="ivaConfirmarImport()">Importar</button>
       <button class="btn btn-ghost" onclick="closeM('m-iva-import')">Cancelar</button>
@@ -8572,8 +8572,8 @@ function invDetalle(id){
     <div class="inv-leyenda">${partes.map(x=>`<span><i style="background:${x[2]}"></i>${x[0]} ${fmt(x[1])}</span>`).join('')}</div>
     <div style="margin-top:14px">
       <div class="invd-fila"><span>Precio de venta (con IVA)</span><b>${fmt(a.precio)}</b></div>
-      <div class="invd-fila"><span>IVA de la venta (débito)</span><b>${fmt(a.ivaDeb)}</b></div>
-      <div class="invd-fila"><span>IVA de la compra (crédito)</span><b>${a.cu.credito?'− '+fmt(a.cu.credito):'no se recupera'}</b></div>
+      <div class="invd-fila"><span>IVA de la venta</span><b>${fmt(a.ivaDeb)}</b></div>
+      <div class="invd-fila"><span>IVA de la compra</span><b>${a.cu.credito?'− '+fmt(a.cu.credito):'no se recupera'}</b></div>
       <div class="invd-fila"><span>IVA a pagar por unidad</span><b>${fmt(a.ivaPagarU)}</b></div>
       <div class="invd-fila"><span>Comisión del profesional (${Math.round(tasa*1000)/10}%)</span><b>${fmt(a.com)}</b></div>
       <div class="invd-fila"><span>Ganancia por unidad</span><b style="color:${a.ganU>0?'#2fb872':'#e05050'}">${fmt(a.ganU)} · ${Math.round(a.margen*100)}%</b></div>
@@ -8753,7 +8753,7 @@ function coAvisoMes(){
   }
   // Basta con que CUALQUIERA de los dos meses esté en el pasado.
   if((CO_MES_ORIGINAL&&CO_MES_ORIGINAL<actual)||(mesNuevo&&mesNuevo<actual)){
-    partes.push('Toca un mes ya cerrado: cambia su IVA crédito. Si ya lo declaraste al SII, la pantalla va a dejar de coincidir con lo declarado.');
+    partes.push('Toca un mes ya cerrado: cambia su IVA compras. Si ya lo declaraste al SII, la pantalla va a dejar de coincidir con lo declarado.');
   }
   if(!partes.length){ el.style.display='none'; el.textContent=''; return; }
   el.textContent='⚠ '+partes.join(' ');
@@ -8837,7 +8837,7 @@ async function borrarCosto(id){
   const mes=(c.fecha||'').slice(0,7);
   let msg='¿Eliminar "'+(c.descripcion||'este gasto')+'" por '+fmt(c.total)+'?';
   if(mes&&mes<mesActual()){
-    msg+='\n\n⚠ Es de '+nombreMesLargo(mes)+', un mes ya cerrado: al borrarlo cambia el IVA crédito de ese mes. Si ya lo declaraste al SII, la pantalla va a dejar de coincidir con lo declarado.';
+    msg+='\n\n⚠ Es de '+nombreMesLargo(mes)+', un mes ya cerrado: al borrarlo cambia el IVA compras de ese mes. Si ya lo declaraste al SII, la pantalla va a dejar de coincidir con lo declarado.';
   }
   if(!confirm(msg))return;
   const {error}=await sb.from('costos').delete().eq('id',id);
@@ -8973,9 +8973,9 @@ function renderCostos(){
   // números que esta pantalla. Acá solo queda el pintado.
   const riva=resumenIvaMes(mf);
   const vBruto=riva.vBruto, ivaV=riva.ivaV, ivaC=riva.ivaC, ivaPagar=riva.ivaPagar;
-  document.getElementById('iva-ventas').innerHTML=`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid #1a1a1a;font-size:12px"><span>Ventas cobradas</span><span>${fmt(vBruto)}</span></div><div style="display:flex;justify-content:space-between;padding:10px 12px;background:var(--bg3);border-radius:7px;margin-top:8px;font-size:13px;font-weight:600"><span>IVA débito</span><span class="gold">${fmt(ivaV)}</span></div>`;
-  document.getElementById('iva-compras').innerHTML=`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid #1a1a1a;font-size:12px"><span>Gastos con IVA</span><span>${riva.gastosConIva} items</span></div><div style="display:flex;justify-content:space-between;padding:10px 12px;background:var(--bg3);border-radius:7px;margin-top:8px;font-size:13px;font-weight:600"><span>IVA crédito</span><span class="up">${fmt(ivaC)}</span></div>`;
-  document.getElementById('iva-resultado').innerHTML=`<div style="display:flex;justify-content:space-between;padding:8px 0;font-size:12px;border-bottom:0.5px solid #1a1a1a"><span>Débito fiscal</span><span>${fmt(ivaV)}</span></div><div style="display:flex;justify-content:space-between;padding:8px 0;font-size:12px;border-bottom:0.5px solid #1a1a1a"><span>Crédito fiscal</span><span class="up">-${fmt(ivaC)}</span></div><div style="display:flex;justify-content:space-between;padding:12px;background:var(--bg3);border-radius:7px;margin-top:10px;font-size:16px;font-weight:700"><span>${ivaPagar>=0?'IVA a pagar SII':'IVA a favor'}</span><span style="color:${ivaPagar>=0?'#e05050':'#4caf87'}">${fmt(Math.abs(ivaPagar))}</span></div>`;
+  document.getElementById('iva-ventas').innerHTML=`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid #1a1a1a;font-size:12px"><span>Ventas cobradas</span><span>${fmt(vBruto)}</span></div><div style="display:flex;justify-content:space-between;padding:10px 12px;background:var(--bg3);border-radius:7px;margin-top:8px;font-size:13px;font-weight:600"><span>IVA ventas</span><span class="gold">${fmt(ivaV)}</span></div>`;
+  document.getElementById('iva-compras').innerHTML=`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid #1a1a1a;font-size:12px"><span>Compras con IVA</span><span>${riva.gastosConIva} items</span></div><div style="display:flex;justify-content:space-between;padding:10px 12px;background:var(--bg3);border-radius:7px;margin-top:8px;font-size:13px;font-weight:600"><span>IVA compras</span><span class="up">${fmt(ivaC)}</span></div>`;
+  document.getElementById('iva-resultado').innerHTML=`<div style="display:flex;justify-content:space-between;padding:8px 0;font-size:12px;border-bottom:0.5px solid #1a1a1a"><span>IVA ventas</span><span>${fmt(ivaV)}</span></div><div style="display:flex;justify-content:space-between;padding:8px 0;font-size:12px;border-bottom:0.5px solid #1a1a1a"><span>IVA compras</span><span class="up">-${fmt(ivaC)}</span></div><div style="display:flex;justify-content:space-between;padding:12px;background:var(--bg3);border-radius:7px;margin-top:10px;font-size:16px;font-weight:700"><span>${ivaPagar>=0?'IVA a pagar SII':'IVA a favor'}</span><span style="color:${ivaPagar>=0?'#e05050':'#4caf87'}">${fmt(Math.abs(ivaPagar))}</span></div>`;
   renderIvaHistorial();
   // Comisiones — mismo mes que el resto de la pantalla, por lo mismo.
   // Sobre S.ventas para que la comisión de productos entre en lo que el
@@ -10321,7 +10321,7 @@ function ivaMapearFilas(rows){
   if(!rows||!rows.length){ res.errores.push('El archivo no tiene filas.'); return res; }
   const c=ivaDetectarColumnas(Object.keys(rows[0])); res.columnas=c;
   if(!c.mes) { res.errores.push('No encontré la columna del mes (debe llamarse Mes o Período).'); return res; }
-  if(!c.debito&&!c.credito){ res.errores.push('No encontré las columnas de IVA débito ni IVA crédito.'); return res; }
+  if(!c.debito&&!c.credito){ res.errores.push('No encontré las columnas de IVA ventas (débito) ni IVA compras (crédito).'); return res; }
   const vistos={};
   rows.forEach((r,i)=>{
     const fila=i+2; const crudo=r[c.mes];
@@ -10378,7 +10378,7 @@ async function ivaBorrarMes(mes){
   await loadIvaHistorico(); renderIvaHistorial();
 }
 function ivaDescargarPlantilla(){
-  const aoa=[['Mes','IVA débito','IVA crédito','Remanente de crédito','Ventas (con IVA)','Nota'],
+  const aoa=[['Mes','IVA ventas','IVA compras','Remanente de crédito','Ventas (con IVA)','Nota'],
     ['2025-01',420000,180000,0,2210000,''],['2025-02',385000,210000,0,2026000,'ejemplo: borra estas filas y pon las tuyas']];
   const ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:10},{wch:12},{wch:12},{wch:20},{wch:16},{wch:36}];
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'IVA'); XLSX.writeFile(wb,'plantilla_iva_historico.xlsx');
@@ -10402,9 +10402,9 @@ function renderIvaHistorial(){
   const filas=ivaFilasHistorial();
   if(!filas.length){ el.innerHTML='<div class="empty">Aún no hay meses. Importa tu Excel o empieza a cobrar: el historial se arma solo.</div>'; return; }
   const tot=filas.reduce((a,f)=>{ a.d+=f.debito; a.c+=f.credito; return a; },{d:0,c:0});
-  el.innerHTML=`<div class="tbl-wrap tbl-cards"><table><thead><tr><th>Mes</th><th>IVA débito</th><th>IVA crédito</th><th>IVA a pagar</th><th>Remanente</th><th>Origen</th><th></th></tr></thead><tbody>`
+  el.innerHTML=`<div class="tbl-wrap tbl-cards"><table><thead><tr><th>Mes</th><th>IVA ventas</th><th>IVA compras</th><th>IVA a pagar</th><th>Remanente</th><th>Origen</th><th></th></tr></thead><tbody>`
     +filas.map(f=>{ const pagar=f.debito-f.credito;
-      return `<tr><td data-label="Mes">${escHtml(nombreMesLargo(f.mes))}</td><td data-label="IVA débito">${fmt(f.debito)}</td><td data-label="IVA crédito">${fmt(f.credito)}</td>
+      return `<tr><td data-label="Mes">${escHtml(nombreMesLargo(f.mes))}</td><td data-label="IVA ventas">${fmt(f.debito)}</td><td data-label="IVA compras">${fmt(f.credito)}</td>
       <td data-label="IVA a pagar" style="font-weight:600">${pagar<0?'<span class="up">a favor '+fmt(-pagar)+'</span>':fmt(pagar)}</td>
       <td data-label="Remanente">${f.remanente==null?'—':fmt(f.remanente)}</td>
       <td data-label="Origen"><span class="badge ${f.fuente==='plataforma'?'b-green':'b-blue'}">${f.fuente==='plataforma'?'Plataforma':'Importado'}</span></td>
@@ -10861,7 +10861,7 @@ function renderImpuestos(sinCampos){
   const fila=(a,b,fuerte)=>`<div style="display:flex;justify-content:space-between;padding:7px 0;font-size:12px;border-bottom:0.5px solid var(--border)${fuerte?';font-weight:600':''}"><span>${a}</span><span>${b}</span></div>`;
   document.getElementById('imp-f29-detalle').innerHTML=
     fila('Ventas cobradas (con IVA)',fmt(r.vBruto))+fila('Ventas netas (base del PPM)',fmt(netas))+
-    fila('IVA débito (ventas)',fmt(r.ivaV))+fila('IVA crédito (gastos con IVA)','− '+fmt(r.ivaC))+
+    fila('IVA ventas',fmt(r.ivaV))+fila('IVA compras','− '+fmt(r.ivaC))+
     fila(r.ivaPagar>=0?'IVA a pagar':'IVA a favor (se arrastra al mes siguiente)',fmt(Math.abs(r.ivaPagar)))+
     fila('PPM sobre ventas netas',fmt(ppm))+
     (S.barberia?.usa_honorarios?fila('Retención de boletas de honorarios (la barbería la declara y la paga)',fmt(ret)):'')+
@@ -11450,9 +11450,9 @@ function exportarExcel(tipo){
     const r=resumenIvaMes(mes);
     const resumen=[
       {Concepto:'Ventas cobradas',            Monto:r.vBruto},
-      {Concepto:'IVA débito (ventas)',        Monto:r.ivaV},
-      {Concepto:'Gastos con IVA (cantidad)',  Monto:r.gastosConIva},
-      {Concepto:'IVA crédito (gastos)',       Monto:r.ivaC},
+      {Concepto:'IVA ventas',                 Monto:r.ivaV},
+      {Concepto:'Compras con IVA (cantidad)', Monto:r.gastosConIva},
+      {Concepto:'IVA compras',                Monto:r.ivaC},
       {Concepto:r.ivaPagar>=0?'IVA a pagar SII':'IVA a favor', Monto:Math.abs(r.ivaPagar)}
     ];
     const wb=XLSX.utils.book_new();
