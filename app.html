@@ -155,6 +155,15 @@ tr:hover td{background:#12142a}
 .sld-lineas b{font-weight:600;white-space:nowrap}
 .sld-lineas .menos{color:#c0503c}
 .sld-lineas .chico{font-size:13px;color:var(--text3)}
+.sld-ant-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sld-ant-btn{height:40px;padding:0 16px;border-radius:12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;border:1px solid var(--border2);background:var(--bg3);color:var(--text)}
+.sld-ant-l{display:flex;flex-direction:column;margin-top:12px}
+.sld-ant-f{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border)}
+.sld-ant-f>div{flex:1;display:flex;flex-direction:column;font-size:13.5px}
+.sld-ant-f>div span{font-size:12px;color:var(--text3)}
+.sld-ant-f strong{font-size:14px;white-space:nowrap}
+.sld-ant-f button{background:none;border:0;font:inherit;font-size:12.5px;color:var(--text2);cursor:pointer;padding:6px 4px}
+.sld-ant-f .sld-ant-x{color:#c0503c}
 .sld-acc{display:flex;gap:8px;flex-wrap:wrap}
 .sld-acc button{flex:1;min-width:140px;height:46px;border-radius:14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;border:1px solid var(--border2);background:var(--bg3);color:var(--text)}
 .sld-acc button.prim{background:var(--text);color:var(--bg);border-color:var(--text)}
@@ -972,7 +981,7 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     </div>
     <div class="nav-item" data-page="profesionals" onclick="nav('profesionals')">
       <svg class="ph" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M200,32H56a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H200a8,8,0,0,0,8-8V40A8,8,0,0,0,200,32ZM128,168a32,32,0,1,1,32-32A32,32,0,0,1,128,168Z" opacity="0.2"/><path d="M75.19,198.4a8,8,0,0,0,11.21-1.6,52,52,0,0,1,83.2,0,8,8,0,1,0,12.8-9.6A67.88,67.88,0,0,0,155,165.51a40,40,0,1,0-53.94,0A67.88,67.88,0,0,0,73.6,187.2,8,8,0,0,0,75.19,198.4ZM128,112a24,24,0,1,1-24,24A24,24,0,0,1,128,112Zm72-88H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V40A16,16,0,0,0,200,24Zm0,192H56V40H200ZM88,64a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H96A8,8,0,0,1,88,64Z"/></svg>
-      <span>Profesionals</span>
+      <span>Profesionales</span>
     </div>
     <div class="nav-item fn-sueldos" data-page="sueldos" onclick="nav('sueldos')">
       <svg class="ph" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M16,152H48v56H16a8,8,0,0,1-8-8V160A8,8,0,0,1,16,152ZM204,56a28,28,0,0,0-12,2.71h0A28,28,0,1,0,176,85.29h0A28,28,0,1,0,204,56Z" opacity="0.2"/><path d="M230.33,141.06a24.43,24.43,0,0,0-21.24-4.23l-41.84,9.62A28,28,0,0,0,140,112H89.94a31.82,31.82,0,0,0-22.63,9.37L44.69,144H16A16,16,0,0,0,0,160v40a16,16,0,0,0,16,16H120a7.93,7.93,0,0,0,1.94-.24l64-16a6.94,6.94,0,0,0,1.19-.4L226,182.82l.44-.2a24.6,24.6,0,0,0,3.93-41.56ZM16,160H40v40H16Zm203.43,8.21-38,16.18L119,200H56V155.31l22.63-22.62A15.86,15.86,0,0,1,89.94,128H140a12,12,0,0,1,0,24H112a8,8,0,0,0,0,16h32a8.32,8.32,0,0,0,1.79-.2l67-15.41.31-.08a8.6,8.6,0,0,1,6.3,15.9ZM164,96a36,36,0,0,0,5.9-.48,36,36,0,1,0,28.22-47A36,36,0,1,0,164,96Zm60-12a20,20,0,1,1-20-20A20,20,0,0,1,224,84ZM164,40a20,20,0,0,1,19.25,14.61,36,36,0,0,0-15,24.93A20.42,20.42,0,0,1,164,80a20,20,0,0,1,0-40Z"/></svg>
@@ -1114,7 +1123,7 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
 <div id="p-citas" class="page">
   <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
     <input type="month" id="f-mes-vis" onchange="renderVisitas()" style="max-width:180px">
-    <select id="f-bar-vis" onchange="renderVisitas()" style="max-width:160px"><option value="">Todos los profesionals</option></select>
+    <select id="f-bar-vis" onchange="renderVisitas()" style="max-width:160px"><option value="">Todos los profesionales</option></select>
     <button class="btn btn-primary" onclick="openM('m-cita')">+ Registrar</button>
   </div>
   <div class="g3">
@@ -2896,7 +2905,7 @@ function armarNavMovil(){
   const fijos=['inicio','agenda','reservas','clientes'];
   document.getElementById('m-grid-mas').innerHTML=[...document.querySelectorAll('.sidebar .nav-item')].filter(n=>!fijos.includes(n.dataset.page)&&getComputedStyle(n).display!=='none').map(n=>{
     const svg=n.querySelector('svg')?.outerHTML||'', t=n.querySelector('span')?.textContent||n.dataset.page;
-    return `<button onclick="mCerrar('m-sheet-mas');nav('${n.dataset.page}')">${svg}<span>${escHtml(t==='Profesionals'?'Equipo':t)}</span></button>`;
+    return `<button onclick="mCerrar('m-sheet-mas');nav('${n.dataset.page}')">${svg}<span>${escHtml((t==='Profesionals'||t==='Profesionales')?'Equipo':t)}</span></button>`;
   }).join('');
   const l=document.getElementById('m-logo');
   if(l&&S.barberia&&/^https:\/\//.test(S.barberia.logo_url||'')){ l.src=S.barberia.logo_url; l.hidden=false; }
@@ -9992,6 +10001,7 @@ async function renderSueldos(){
       <div class="sld-monto"><div class="l">${f.transf<0?'Queda a favor del negocio':'A transferir'}</div><div class="v"${f.transf<0?' style="color:#c0503c"':''}>${fmt(Math.abs(f.transf))}</div></div>
       <div class="sld-lineas">${lineas.join('')}</div>
       <div class="sld-acc">
+        ${pg?'':`<button type="button" onclick="abrirAnticipo(null,'${k}')">+ Anticipo</button>`}
         <button type="button" onclick="sldEnviar('${k}')">Enviar detalle</button>
         ${pg?`<button type="button" onclick="sldDeshacer('${pg.id}')">Deshacer pago</button>`:`<button type="button" class="prim" onclick="sldPagar('${k}')">Marcar pagado</button>`}
       </div></div>`;
@@ -10003,7 +10013,22 @@ async function renderSueldos(){
     <div class="sld-total"><div class="t1">Total a transferir · ${escHtml(sldNombrePer())}</div><div class="t2">${fmt(nPag&&nPag<filas.length?porPagar:total)}</div>
       <div class="t3">${filas.length} profesional${filas.length===1?'':'es'}${nPag?' · '+nPag+' ya pagado'+(nPag===1?'':'s')+(nPag<filas.length?' (falta '+fmt(porPagar)+')':''):''}</div></div>
     ${filas.length?filas.map(tarjeta).join(''):'<div class="sld-card"><div class="sld-sub">No hay atenciones en este período.</div></div>'}
-    <div class="sld-nota">Las propinas van enteras al profesional. Los anticipos se anotan en Reportes → Profesionales.</div>`;
+    ${sldAnticiposHtml()}
+    <div class="sld-nota">Las propinas van enteras al profesional. Los anticipos se descuentan de lo que hay que transferirle en el período de su fecha.</div>`;
+}
+// Anticipos del período, con su propio botón para anotar uno a cualquier profesional.
+function sldAnticiposHtml(){
+  const lista=anticiposRango(SLD.desde,SLD.hasta,null).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
+  const tot=lista.reduce((s,a)=>s+(+a.monto||0),0);
+  return `<div class="sld-card sld-ant">
+    <div class="sld-ant-h"><div><div class="sld-nom">Anticipos</div><div class="sld-sub">${lista.length?lista.length+' en este período · '+fmt(tot):'Ninguno en este período'}</div></div>
+      <button type="button" class="sld-ant-btn" onclick="abrirAnticipo()">+ Anotar anticipo</button></div>
+    ${lista.length?`<div class="sld-ant-l">${lista.map(a=>`<div class="sld-ant-f">
+        <div style="min-width:0"><b>${escHtml(a.barbero_nombre)}</b><span>${fFechaLinda(a.fecha)}${a.nota?' · '+escHtml(a.nota):''}</span></div>
+        <strong>${fmt(a.monto)}</strong>
+        <button type="button" onclick="abrirAnticipo('${a.id}')" aria-label="Editar anticipo">Editar</button>
+        <button type="button" class="sld-ant-x" onclick="borrarAnticipo('${a.id}')" aria-label="Borrar anticipo">Borrar</button></div>`).join('')}</div>`:''}
+  </div>`;
 }
 function sldTexto(f){
   const neg=S.barberia?.nombre||'';
@@ -10413,7 +10438,7 @@ function renderAnticipos(desde,hasta,prof){
       <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" onclick="abrirAnticipo('${a.id}')">Editar</button> <button class="btn btn-danger btn-sm" onclick="borrarAnticipo('${a.id}')">Borrar</button></td></tr>`).join('')}</tbody></table></div>`
       :'<div class="empty">Sin anticipos en este período</div>'}</div>`;
 }
-function abrirAnticipo(id){
+function abrirAnticipo(id,profPreset){
   const a=id?(S.anticipos||[]).find(x=>x.id===id):null;
   const g=x=>document.getElementById(x);
   const nombres=S.barberos.map(b=>b.nombre);
@@ -10421,8 +10446,13 @@ function abrirAnticipo(id){
   g('an-prof').innerHTML=nombres.map(n=>`<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('');
   const filtro=document.getElementById('rep-sel-prof')?.value;
   g('an-id').value=a?a.id:''; g('an-titulo').textContent=a?'Editar anticipo':'Anotar anticipo';
-  g('an-prof').value=a?a.barbero_nombre:(filtro&&nombres.includes(filtro)?filtro:(nombres[0]||''));
-  g('an-monto').value=a?a.monto:''; g('an-fecha').value=a?a.fecha:ahoraEnChile().fecha; g('an-nota').value=a?(a.nota||''):'';
+  const pre=profPreset?decodeURIComponent(profPreset):'';
+  if(pre&&!nombres.includes(pre)){ nombres.push(pre); g('an-prof').innerHTML=nombres.map(n=>`<option value="${escHtml(n)}">${escHtml(n)}</option>`).join(''); }
+  g('an-prof').value=a?a.barbero_nombre:(pre||(filtro&&nombres.includes(filtro)?filtro:(nombres[0]||'')));
+  // Desde Sueldos, si se está mirando otro período, el anticipo cae en ese período.
+  const hoy=ahoraEnChile().fecha, enSld=document.getElementById('p-sueldos')?.classList.contains('active');
+  const fDef=(enSld&&SLD.desde&&(hoy<SLD.desde||hoy>SLD.hasta))?SLD.hasta:hoy;
+  g('an-monto').value=a?a.monto:''; g('an-fecha').value=a?a.fecha:fDef; g('an-nota').value=a?(a.nota||''):'';
   openM('m-anticipo');
 }
 async function guardarAnticipo(){
@@ -10438,6 +10468,7 @@ async function guardarAnticipo(){
   if(error){ notify(error.message,'err'); return; }
   closeM('m-anticipo'); notify(id?'Anticipo actualizado ✓':'Anticipo anotado ✓');
   await loadAnticipos(); renderReporteProfesional();
+  if(document.getElementById('p-sueldos')?.classList.contains('active')) renderSueldos();
 }
 async function borrarAnticipo(id){
   const a=(S.anticipos||[]).find(x=>x.id===id); if(!a) return;
@@ -10445,6 +10476,7 @@ async function borrarAnticipo(id){
   const {error}=await sb.from('anticipos_profesional').delete().eq('id',id).eq('barberia_id',S.barberia.id);
   if(error){ notify(error.message,'err'); return; }
   notify('Anticipo borrado'); await loadAnticipos(); renderReporteProfesional();
+  if(document.getElementById('p-sueldos')?.classList.contains('active')) renderSueldos();
 }
 
 // ─── HONORARIOS: liquidación por profesional del período ───────────────────

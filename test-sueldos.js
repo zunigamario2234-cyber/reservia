@@ -66,6 +66,17 @@ async function sesion(rol,signupFalla){
  ok('Una tarjeta por profesional con ventas',r.cards>=1&&!!mario,r.f);
  ok('Cuenta: comisión + productos + propinas − anticipos',mario&&mario.transf===mario.comServ-mario.ret+mario.comProd+mario.prop-mario.ant&&mario.prop===1000,mario);
  ok('Muestra "A transferir" y el detalle legible',/A transferir/.test(r.t)&&/Comisión por servicios/.test(r.t)&&/Propinas/.test(r.t)&&/Por pagar/.test(r.t),r.t.slice(0,300));
+ // Anticipos desde Sueldos
+ const ant=[]; await p.route(/rest\/v1\/anticipos_profesional/, r=>{ const m=r.request().method(); if(m==='POST'){ const o=JSON.parse(r.request().postData()); ant.push(o); return r.fulfill({status:201,contentType:'application/json',body:'[]'}); } return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(ant.map((a,i)=>({id:'a'+i,...a})))}); });
+ ok('Sueldos tiene el apartado de Anticipos',/Anticipos/.test(await p.innerText('.sld-ant'))&&/Anotar anticipo/.test(await p.innerText('.sld-ant')));
+ await p.click('.sld-card:has(.sld-nom:text-is("Mario")) button:has-text("+ Anticipo")'); await p.waitForTimeout(200);
+ ok('+ Anticipo en la tarjeta deja elegido al profesional',await p.evaluate(()=>document.getElementById('an-prof').value==='Mario'&&document.getElementById('m-anticipo').classList.contains('open')));
+ await p.fill('#an-monto','5000'); await p.evaluate(()=>guardarAnticipo()); await p.waitForTimeout(500);
+ ok('se guarda el anticipo para Mario',ant.length===1&&ant[0].barbero_nombre==='Mario'&&ant[0].monto===5000,ant);
+ const r2=await p.evaluate(()=>({t:document.querySelector('.sld-ant').innerText,f:calcularSueldos(SLD.desde,SLD.hasta).find(x=>x.nombre==='Mario')}));
+ ok('aparece en la lista y se descuenta de lo que hay que transferir',/Mario/.test(r2.t)&&/5\.000/.test(r2.t)&&r2.f.ant>=5000&&r2.f.transf===mario.transf-5000,r2);
+ if(SHOT) await p.locator('.sld-ant').screenshot({path:SHOT+'/sueldos-anticipos.png'});
+ ant.length=0; await p.evaluate(async()=>{ await loadAnticipos(); renderSueldos(); }); await p.waitForTimeout(300);
  if(SHOT) await p.screenshot({path:SHOT+'/sueldos.png',fullPage:true});
  let url=null; await p.exposeFunction('__abrir',u=>{url=u;}); await p.evaluate(()=>{ window.open=(u)=>{ __abrir(u); return null; }; });
  await p.evaluate(()=>sldEnviar(encodeURIComponent('Mario'))); await p.waitForTimeout(200);
