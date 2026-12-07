@@ -66,7 +66,7 @@ async function supabasePatch(path, body) {
   return res.json();
 }
 
-async function enviarEmail({ to, subject, html, replyTo }) {
+async function enviarEmail({ to, subject, html, replyTo, attachments }) {
   if (!process.env.RESEND_API_KEY) {
     throw new Error('RESEND_API_KEY no configurada en el servidor');
   }
@@ -76,7 +76,7 @@ async function enviarEmail({ to, subject, html, replyTo }) {
       Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ from: RESEND_FROM, to: [to], subject, html, ...(replyTo ? { reply_to: replyTo } : {}) })
+    body: JSON.stringify({ from: RESEND_FROM, to: [to], subject, html, ...(replyTo ? { reply_to: replyTo } : {}), ...(attachments && attachments.length ? { attachments } : {}) })
   });
   if (!resendRes.ok) {
     const detalle = await resendRes.text();

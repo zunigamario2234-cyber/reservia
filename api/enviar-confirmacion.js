@@ -80,19 +80,83 @@ function resolverProfesional(barberosDelNegocio, barberoNombre) {
   return { motivo: 'ok', profesional };
 }
 
-function construirContenidoCliente({ nombreCliente, fecha, hora, servicio, profesional }) {
+// ── Confirmación al cliente ─────────────────────────────────────────
+// Pensada para volver a mirarla el mismo día, como un recordatorio: el día y
+// la hora en grande, qué y con quién, la dirección con "Cómo llegar", un botón
+// para agregarla al calendario (y un .ics adjunto para iPhone/Outlook) y el
+// enlace a su Club para cambiar la hora.
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function fechaLarga(f) {
+  const [y, m, d] = String(f || '').split('-').map(Number);
+  if (!y || !m || !d) return String(f || '');
+  const dt = new Date(Date.UTC(y, m - 1, d, 12));
+  const t = `${DIAS[dt.getUTCDay()]} ${d} de ${MESES[m - 1]}`;
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function bonito(n) { return String(n || '').trim().toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()); }
+// Fecha y hora de pared de Chile a "YYYYMMDDTHHMMSS" (sin zona: va con ctz/TZID).
+function sello(fecha, hhmm, sumarMin) {
+  const [y, m, d] = String(fecha).split('-').map(Number);
+  const [h, mi] = String(hhmm || '00:00').split(':').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, h, mi + (sumarMin || 0)));
+  const p = n => String(n).padStart(2, '0');
+  return `${dt.getUTCFullYear()}${p(dt.getUTCMonth() + 1)}${p(dt.getUTCDate())}T${p(dt.getUTCHours())}${p(dt.getUTCMinutes())}00`;
+}
+function linkCalendarioGoogle({ titulo, fecha, hora, durMin, lugar, detalle }) {
+  const q = new URLSearchParams({
+    action: 'TEMPLATE', text: titulo, dates: `${sello(fecha, hora)}/${sello(fecha, hora, durMin)}`,
+    ctz: 'America/Santiago', location: lugar || '', details: detalle || ''
+  });
+  return 'https://calendar.google.com/calendar/render?' + q.toString();
+}
+function icsEscapar(t) { return String(t || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1'); }
+function archivoIcs({ uid, titulo, fecha, hora, durMin, lugar, detalle }) {
+  const ahora = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  return [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Reservia//Reservas//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${uid}@mireservia.cl`, `DTSTAMP:${ahora}`,
+    `DTSTART;TZID=America/Santiago:${sello(fecha, hora)}`,
+    `DTEND;TZID=America/Santiago:${sello(fecha, hora, durMin)}`,
+    `SUMMARY:${icsEscapar(titulo)}`,
+    lugar ? `LOCATION:${icsEscapar(lugar)}` : null,
+    detalle ? `DESCRIPTION:${icsEscapar(detalle)}` : null,
+    'BEGIN:VALARM', 'TRIGGER:-PT2H', 'ACTION:DISPLAY', `DESCRIPTION:${icsEscapar(titulo)}`, 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'
+  ].filter(Boolean).join('\r\n');
+}
+const BOTON = 'display:inline-block;padding:13px 22px;border-radius:10px;background:linear-gradient(135deg,#7c6af7,#5b8def);color:#fff;text-decoration:none;font-size:14px;font-weight:700';
+const BOTON2 = 'display:inline-block;padding:12px 20px;border-radius:10px;border:1px solid #888;color:#111;text-decoration:none;font-size:14px;font-weight:600';
+
+function construirContenidoCliente({ nombreCliente, paraQuien, fecha, hora, servicio, profesional, direccion, linkMapa, linkCalendario, linkClub, linkWhatsapp, nombreNegocio, pendienteAbono }) {
+  const quien = profesional ? bonito(profesional) : '';
   return `
-    <p style="margin:0 0 12px;font-size:16px;color:#111">Hola ${esc(nombreCliente)} 👋</p>
-    <p style="margin:0 0 20px;font-size:14px;color:#444;line-height:1.6">
-      ¡Gracias por reservar con nosotros! Tu cita quedó confirmada:
-    </p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f7;border-radius:8px;margin-bottom:20px">
-      <tr><td style="padding:16px 20px;font-size:14px;color:#333;line-height:1.9">
-        📅 <strong>${esc(fecha)}</strong> a las <strong>${esc(hora)}</strong> hrs<br>
-        ✂️ ${esc(servicio || 'Servicio')}${profesional ? ' con ' + esc(profesional) : ''}
+    <p style="margin:0 0 6px;font-size:15px;color:#444">Hola ${esc(String(nombreCliente || '').split(' ')[0])},</p>
+    <p style="margin:0 0 22px;font-size:20px;font-weight:700;color:#111;line-height:1.3">${pendienteAbono ? 'Tu hora está reservada' : 'Tu hora está confirmada'}${paraQuien ? ' para ' + esc(paraQuien) : ''}</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f7;border-radius:12px;margin-bottom:22px">
+      <tr><td style="padding:22px 22px 20px">
+        <div style="font-size:14px;color:#666;margin-bottom:4px">${esc(fechaLarga(fecha))}</div>
+        <div style="font-size:40px;font-weight:800;color:#111;line-height:1.05;letter-spacing:-0.5px">${esc(hora)} <span style="font-size:15px;font-weight:600;color:#666">hrs</span></div>
+        <div style="font-size:15px;color:#333;margin-top:10px">${esc(servicio || 'Servicio')}${quien ? ' · con ' + esc(quien) : ''}</div>
+        ${direccion ? `<div style="font-size:13px;color:#666;margin-top:12px;line-height:1.5">${esc(direccion)}</div>` : ''}
       </td></tr>
     </table>
-    <p style="margin:0;font-size:12px;color:#999">¡Te esperamos!</p>`;
+    ${pendienteAbono ? `<p style="margin:0 0 18px;font-size:13px;color:#444;line-height:1.6">Para dejarla confirmada falta el abono. Si ya transferiste, ${esc(nombreNegocio)} lo confirma apenas lo revise.</p>` : ''}
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:10px"><tr>
+      <td style="padding:0 8px 10px 0"><a href="${esc(linkCalendario)}" style="${BOTON}">Agregar a mi calendario</a></td>
+      ${linkMapa ? `<td style="padding:0 0 10px 0"><a href="${esc(linkMapa)}" style="${BOTON2}">Cómo llegar</a></td>` : ''}
+    </tr></table>
+    <p style="margin:0 0 24px;font-size:12px;color:#888;line-height:1.5">En iPhone o Outlook abre el archivo adjunto para agregarla a tu calendario.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #f4f4f7"><tr><td style="padding-top:18px">
+      <div style="font-size:14px;font-weight:700;color:#111;margin-bottom:4px">¿Necesitas cambiar la hora?</div>
+      ${linkClub
+        ? `<div style="font-size:13px;color:#666;line-height:1.6;margin-bottom:12px">Puedes cambiarla tú mismo desde tu Club hasta 2 horas antes.</div>
+           <a href="${esc(linkClub)}" style="${BOTON2}">Cambiar mi hora</a>`
+        : `<div style="font-size:13px;color:#666;line-height:1.6;margin-bottom:12px">Escríbenos y la movemos a otro horario.</div>
+           ${linkWhatsapp ? `<a href="${esc(linkWhatsapp)}" style="${BOTON2}">Escribir por WhatsApp</a>` : ''}`}
+    </td></tr></table>
+    <p style="margin:22px 0 0;font-size:13px;color:#888">¡Te esperamos en ${esc(nombreNegocio)}!</p>`;
 }
 
 // esRegistroPropio: la reserva la creó el propio profesional desde Mi Agenda,
@@ -163,7 +227,7 @@ module.exports = async function handler(req, res) {
       return;
     }
 
-    const barberias = await negocioParaEmail(`id=eq.${encodeURIComponent(reserva.barberia_id)}`, 'nombre,email,logo_url');
+    const barberias = await negocioParaEmail(`id=eq.${encodeURIComponent(reserva.barberia_id)}`, 'id,nombre,email,logo_url,direccion,whatsapp');
     const barberia = barberias[0];
     const nombreNegocio = barberia?.nombre || 'tu negocio';
     // El logo va en los TRES correos de este endpoint, igual que en los otros
@@ -176,21 +240,54 @@ module.exports = async function handler(req, res) {
     const cliente = { sent: false, motivo: 'sin_email' };
     if (reserva.email_cliente) {
       try {
+        const base = 'https://www.mireservia.cl';
+        const profesionalNombre = reserva.barbero_nombre === SIN_ASIGNAR ? null : reserva.barbero_nombre;
+        // Duración del servicio para el calendario (si no se encuentra, 45 min).
+        let durMin = 45;
+        try {
+          const sv = await supabaseGet(`servicios?barberia_id=eq.${encodeURIComponent(reserva.barberia_id)}&select=nombre,duracion_min`);
+          const m = (sv || []).find(x => normalizar(x.nombre) === normalizar(reserva.servicio));
+          if (m && +m.duracion_min > 0) durMin = +m.duracion_min;
+        } catch (e) { /* sin duración: queda la de respaldo */ }
+        // Su Club, para que pueda cambiar la hora (se ubica por el WhatsApp).
+        let linkClub = null;
+        try {
+          if (reserva.whatsapp_norm) {
+            const cl = await supabaseGet(`clientes?barberia_id=eq.${encodeURIComponent(reserva.barberia_id)}&whatsapp_norm=eq.${encodeURIComponent(reserva.whatsapp_norm)}&titular_id=is.null&select=id&order=created_at.asc&limit=1`);
+            if (cl && cl[0]) linkClub = `${base}/club.html?id=${encodeURIComponent(reserva.barberia_id)}&cliente=${encodeURIComponent(cl[0].id)}`;
+          }
+        } catch (e) { /* sin Club: se ofrece WhatsApp */ }
+        const direccion = barberia?.direccion || '';
+        const titulo = `${reserva.servicio || 'Hora'} en ${nombreNegocio}`;
+        const detalle = [profesionalNombre ? 'Con ' + bonito(profesionalNombre) : '', linkClub ? 'Cambiar la hora: ' + linkClub : ''].filter(Boolean).join('\n');
+        const wspDigitos = String(barberia?.whatsapp || '').replace(/\D/g, '');
         await enviarEmail({
           to: reserva.email_cliente,
-          subject: `Reserva confirmada en ${nombreNegocio}`,
+          subject: `${fechaLarga(fecha)} a las ${hora} · ${nombreNegocio}`,
           html: emailShell({
             nombreNegocio,
             logoUrl: logoNegocio,
             negocio: barberia,
             contenidoHtml: construirContenidoCliente({
               nombreCliente: reserva.nombre_cliente,
+              paraQuien: reserva.para_nombre || null,
               fecha,
               hora,
               servicio: reserva.servicio,
-              profesional: reserva.barbero_nombre === SIN_ASIGNAR ? null : reserva.barbero_nombre
+              profesional: profesionalNombre,
+              direccion,
+              linkMapa: direccion ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(direccion + (nombreNegocio ? ', ' + nombreNegocio : '')) : null,
+              linkCalendario: linkCalendarioGoogle({ titulo, fecha, hora, durMin, lugar: direccion, detalle }),
+              linkClub,
+              linkWhatsapp: wspDigitos ? 'https://wa.me/' + wspDigitos : null,
+              nombreNegocio,
+              pendienteAbono: reserva.estado === 'Pendiente de abono'
             })
-          })
+          }),
+          attachments: [{
+            filename: 'reserva.ics',
+            content: Buffer.from(archivoIcs({ uid: reserva.id, titulo, fecha, hora, durMin, lugar: direccion, detalle })).toString('base64')
+          }]
         });
         cliente.sent = true;
         cliente.motivo = 'ok';
@@ -294,3 +391,7 @@ module.exports = async function handler(req, res) {
 module.exports.resolverProfesional = resolverProfesional;
 module.exports.esc = esc;
 module.exports.normalizar = normalizar;
+module.exports.construirContenidoCliente = construirContenidoCliente;
+module.exports.archivoIcs = archivoIcs;
+module.exports.linkCalendarioGoogle = linkCalendarioGoogle;
+module.exports.fechaLarga = fechaLarga;
