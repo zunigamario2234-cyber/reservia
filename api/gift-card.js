@@ -72,6 +72,7 @@ async function aviso(body) {
   const g = (await supabaseGet(`gift_cards?id=eq.${body.id}&token=eq.${body.token}&select=${CAMPOS}`))[0];
   if (!g) throw new Falla(404, 'Compra no encontrada.');
   if (g.estado !== 'Por confirmar') return { ok: true, avisado: false };
+  await pushDueno(g);
   const n = (await negocioParaEmail(`id=eq.${g.barberia_id}`, 'nombre,email,email_contacto,logo_url'))[0];
   const para = n && (n.email || n.email_contacto);
   if (!para) return { ok: true, avisado: false };
@@ -85,6 +86,36 @@ async function aviso(body) {
       <p style="margin:0;font-size:14px;line-height:1.6;color:#444">Revisa en tu banco que llegó la plata y confírmala en Reservia → <strong>Gift cards</strong>. Al confirmar se le envía la gift card.</p>` })
   });
   return { ok: true, avisado: true };
+}
+
+// Aviso al celular del dueño (y recepción) — los mismos equipos que reciben
+// "Nueva reserva" y "Abono por confirmar". Nunca frena el correo: si algo
+// falla, se anota y sigue.
+async function pushDueno(g) {
+  try {
+    const neg = (await supabaseGet(`barberias?id=eq.${g.barberia_id}&select=nombre,logo_url,funciones_off`))[0] || {};
+    if (Array.isArray(neg.funciones_off) && neg.funciones_off.includes('push')) return 0;
+    const subs = await supabaseGet(`push_suscripciones?barberia_id=eq.${g.barberia_id}&barbero_id=is.null&select=id,endpoint,p256dh,auth`);
+    if (!subs.length) return 0;
+    const cfg = await supabaseGet('push_config?select=clave,valor');
+    const pub = (cfg.find(c => c.clave === 'vapid_public') || {}).valor;
+    const priv = (cfg.find(c => c.clave === 'vapid_private') || {}).valor;
+    if (!pub || !priv) return 0;
+    const webpush = require('web-push');
+    webpush.setVapidDetails('mailto:soporte@mireservia.cl', pub, priv);
+    const payload = JSON.stringify({
+      title: (neg.nombre ? neg.nombre + ' · ' : '') + 'Gift card por confirmar',
+      body: `${g.de_nombre || 'Un cliente'} compró ${g.servicio} (${money(g.valor)}). Revisa la transferencia y confírmala.`,
+      tag: 'gift-' + g.id, url: '/app.html#gift',
+      icon: /^https:\/\//.test(neg.logo_url || '') ? neg.logo_url : undefined
+    });
+    let n = 0;
+    await Promise.all(subs.map(async s => {
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600, urgency: 'high' }); n++; }
+      catch (e) { console.error('push gift', e && e.statusCode); }
+    }));
+    return n;
+  } catch (e) { console.error('push gift', e && e.message); return 0; }
 }
 
 async function enviar(req, body) {

@@ -29,6 +29,26 @@
 #push-card button:hover{border-color:var(--p3)}
 #push-card .push-ok{color:var(--p3)}
 #push-card .push-nota{margin-top:6px}
+
+/* Recordatorios del día */
+.reco-ayuda{font-size:12px;color:var(--text3);line-height:1.5;margin:0 0 12px}
+.reco-prog{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text2);margin-bottom:10px}
+.reco-prog-barra{flex:1;height:6px;border-radius:3px;background:var(--bg3);overflow:hidden}
+.reco-prog-barra span{display:block;height:100%;width:0;background:#25d366;transition:width .3s}
+.reco-lista{max-height:46vh;overflow:auto;border-top:0.5px solid var(--border)}
+.reco-fila{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:0.5px solid var(--border);font-size:13px}
+.reco-hora{font-variant-numeric:tabular-nums;font-weight:700;width:46px;flex-shrink:0}
+.reco-quien{flex:1;min-width:0}
+.reco-quien small{display:block;color:var(--text3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reco-fila.enviado .reco-hora,.reco-fila.enviado .reco-quien{opacity:.5}
+.reco-fila.siguiente{background:var(--bg3);border-radius:6px}
+.reco-est{font-size:11px;color:var(--text3);white-space:nowrap}
+.reco-fila.enviado .reco-est{color:#25d366}
+.reco-fila.sinwsp .reco-est{color:#e0a040}
+.reco-vista{margin-top:10px;font-size:12px}
+.reco-vista summary{cursor:pointer;color:var(--text2)}
+#reco-ejemplo{white-space:pre-wrap;background:var(--bg3);border-radius:8px;padding:10px;margin-top:8px;line-height:1.5}
+.reco-nota{font-size:11px;color:var(--text3);margin-top:6px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
 <style>
@@ -1051,6 +1071,8 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     <div class="card ini-lista">
       <div class="card-hdr"><span class="card-title">Para atender</span></div>
       <div class="ini-filas" id="ini-pend">
+        <button class="ini-fila fn-abonos" data-cuenta onclick="nav('reservas')"><span class="ini-fila-n">Abonos por confirmar<small>Revisa tu cuenta y confírmalos</small></span><b class="mc-val gold" id="d-abonos-conf">—</b></button>
+        <button class="ini-fila fn-gift" data-cuenta onclick="nav('gift')"><span class="ini-fila-n">Gift cards por confirmar<small>Compras online con transferencia</small></span><b class="mc-val gold" id="d-gifts-conf">—</b></button>
         <button class="ini-fila" data-cuenta onclick="irAEncuestas()"><span class="ini-fila-n">Encuestas sin leer<small id="d-enc-nuevas-sub">Respuestas nuevas</small></span><b class="mc-val" id="d-enc-nuevas">—</b></button>
         <button class="ini-fila" data-cuenta onclick="nav('clientes')"><span class="ini-fila-n">Clientes que no vuelven<small>Más de 30 días sin venir</small></span><b class="mc-val down" id="d-inactivos">—</b></button>
         <button class="ini-fila" data-cuenta onclick="nav('clientes')"><span class="ini-fila-n">Cumpleaños<small>Próximos 7 días</small></span><b class="mc-val" id="d-cumples">—</b></button>
@@ -1865,7 +1887,8 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     </div>
     <button class="btn btn-ghost btn-sm" onclick="agendaHoy()">Hoy</button>
     <select id="ag-profesional" onchange="renderAgenda()" style="max-width:180px"><option value="">Todos los profesionales</option></select>
-    <button class="btn btn-ghost fn-inventario" onclick="abrirVentaProducto()" style="margin-left:auto" title="Para quien solo compra productos, sin agendar">Vender productos</button>
+    <button class="btn btn-ghost" id="ag-btn-reco" onclick="abrirRecordatorios()" style="margin-left:auto" title="Mandar por WhatsApp un recordatorio a cada cliente del día">📲 Recordatorios</button>
+    <button class="btn btn-ghost fn-inventario" onclick="abrirVentaProducto()" title="Para quien solo compra productos, sin agendar">Vender productos</button>
     <button class="btn btn-primary" onclick="openM('m-reserva')">+ Nueva reserva</button>
   </div>
   <div class="ag-leyenda" id="ag-leyenda"></div>
@@ -2468,6 +2491,21 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     <div class="modal-footer" style="display:flex;gap:8px;margin-top:6px">
       <button class="btn btn-primary" onclick="guardarAnticipo()">Guardar</button>
       <button class="btn btn-ghost" onclick="closeM('m-anticipo')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Recordatorios del día por WhatsApp -->
+<div class="overlay" id="m-recordatorios">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-hdr"><span class="modal-title" id="reco-titulo">Recordatorios</span><button class="xbtn" onclick="closeM('m-recordatorios')">×</button></div>
+    <p class="reco-ayuda">Se abre WhatsApp con el mensaje listo para cada cliente. Lo envías, vuelves acá y apretas de nuevo para el siguiente.</p>
+    <div class="reco-prog"><div class="reco-prog-barra"><span id="reco-barra"></span></div><span id="reco-cuenta"></span></div>
+    <div id="reco-lista" class="reco-lista"></div>
+    <details class="reco-vista"><summary>Ver el mensaje</summary><div id="reco-ejemplo"></div><div class="reco-nota" id="reco-nota-plantilla"></div></details>
+    <div class="modal-footer" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn btn-primary" id="reco-sig" onclick="recoEnviarSiguiente()">Enviar</button>
+      <button class="btn btn-ghost" onclick="closeM('m-recordatorios')">Cerrar</button>
     </div>
   </div>
 </div>
@@ -3226,6 +3264,7 @@ async function loadAll(){
   construirVentas();
   pintarSucursalSwitch();
   bolIniciarVigia(); setTimeout(bolVigilar,20000);
+  giftIniciarVigia();
 }
 
 async function loadClientes(){ const {data}=await sb.from('clientes').select('*').eq('barberia_id',S.barberia.id).order('created_at',{ascending:false}); S.clientes=data||[]; }
@@ -7543,6 +7582,8 @@ function iniHoy(nAlertas){
       +(prox.length>4?`<div class="ini-mas">y ${prox.length-4} más</div>`:'')
       :'<div class="ini-vacio">No quedan citas por hoy.</div>';
   }
+  { const a=document.getElementById('d-abonos-conf'); if(a) a.textContent=String(abonoItems().filter(r=>r.abono_estado==='Por confirmar'||(r.abono_estado==='Vencido'&&r.abono_comprobante)).length);
+    const g=document.getElementById('d-gifts-conf'); if(g) g.textContent=String((S.gifts||[]).filter(x=>x.estado==='Por confirmar').length); }
   let visibles=0;
   document.querySelectorAll('#ini-pend .ini-fila[data-cuenta]').forEach(r=>{ const v=(r.querySelector('b')?.textContent||'').trim(); const on=v!==''&&v!=='0'&&v!=='—'; r.hidden=!on; if(on&&getComputedStyle(r).display!=='none') visibles++; });
   const todo=document.getElementById('ini-todo'); if(todo) todo.hidden=visibles>0||nAlertas>0;
@@ -8197,6 +8238,89 @@ function mensajeConfirmacion(nombre,fecha,hora,servicio,profesional){
   return `¡Hola ${v.nombre}! Tu cita en ${neg} quedó confirmada para el ${v.fecha} a las ${v.hora} hrs`+
     (v.servicio?`, servicio: ${v.servicio}`:'')+(v.profesional?` con ${v.profesional}`:'')+'. ¡Te esperamos!';
 }
+
+// ── Recordatorios del día por WhatsApp ─────────────────────────────────────
+// El navegador no deja abrir varios WhatsApp seguidos sin que la persona
+// apriete algo (los bloquea como pop-ups), así que va de a uno: cada clic
+// abre el siguiente con su mensaje listo. Lo ya enviado se recuerda en este
+// equipo, por día, para poder cerrar y seguir después sin repetir.
+let RECO={fecha:'',items:[],enviados:new Set()};
+const RECO_DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const RECO_MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function recoClave(f){ return 'reco-'+(S.barberia?.id||'')+'-'+f; }
+function recoCargar(f){ try{ return new Set(JSON.parse(localStorage.getItem(recoClave(f))||'[]')); }catch(e){ return new Set(); } }
+function recoGuardar(){ try{ localStorage.setItem(recoClave(RECO.fecha),JSON.stringify([...RECO.enviados])); }catch(e){} }
+function recoCuando(f){
+  const hoy=ahoraEnChile().fecha;
+  const d=new Date(f+'T12:00:00'), h=new Date(hoy+'T12:00:00');
+  const dif=Math.round((d-h)/864e5);
+  if(dif===0) return 'hoy';
+  if(dif===1) return 'mañana';
+  return 'el '+RECO_DIAS[d.getDay()]+' '+d.getDate()+' de '+RECO_MESES[d.getMonth()];
+}
+function recoPrimerNombre(r){
+  const n=String(r.para_nombre||r.nombre_cliente||'').trim().split(/\s+/)[0]||'';
+  return n?n.charAt(0).toUpperCase()+n.slice(1).toLowerCase():'';
+}
+function recoMensaje(r){
+  const nombre=recoPrimerNombre(r), cuando=recoCuando(r.fecha), hora=fmtHora(r.hora);
+  const prof=r.barbero_nombre||'', serv=r.servicio||'';
+  const k=typeof wspClave==='function'?wspClave(r.whatsapp_cliente):'';
+  const cli=k?(S.clientes||[]).find(c=>!c.titular_id&&wspClave(c.whatsapp)===k):null;
+  const club=cli&&fnOn('vip')?linkClub(cli.id):'';
+  const vars={nombre,fecha:cuando,cuando,hora,servicio:serv,profesional:prof,link_club:club};
+  const t=buildMsg('Recordatorio',vars);
+  if(t) return t;
+  const neg=S.barberia?.nombre||'', dir=S.barberia?.direccion||'';
+  return `¡Hola ${nombre}! 👋 Te recordamos tu hora ${cuando} a las ${hora} en ${neg}`+
+    (prof?` con ${prof}`:'')+(serv?` (${serv})`:'')+'.'+
+    (dir?`\n📍 ${dir}`:'')+
+    (club?`\n⭐ Tu Club: ${club}`:'')+
+    `\n\nSi no puedes venir, avísanos por acá para darle la hora a otra persona. ¡Te esperamos!`;
+}
+function abrirRecordatorios(){
+  const fecha=document.getElementById('ag-fecha')?.value||ahoraEnChile().fecha;
+  const bf=document.getElementById('ag-profesional')?.value||'';
+  const ahora=ahoraEnChile();
+  RECO.fecha=fecha; RECO.enviados=recoCargar(fecha);
+  RECO.items=(S.reservas||[]).filter(r=>r.fecha===fecha&&r.hora&&!r.procesado&&!['Cancelada','No asistió'].includes(r.estado))
+    .filter(r=>!bf||(r.barbero_nombre||'Sin asignar')===bf)
+    // Hoy no tiene sentido recordarle a quien ya pasó su hora.
+    .filter(r=>fecha!==ahora.fecha||minutosDeHora(r.hora)>=ahora.minutos)
+    .sort((a,b)=>String(a.hora).localeCompare(String(b.hora)));
+  document.getElementById('reco-titulo').textContent='Recordatorios de '+recoCuando(fecha)+(bf?' · '+bf:'');
+  const t=S.plantillas.find(p=>p.evento==='Recordatorio'&&p.activo);
+  document.getElementById('reco-nota-plantilla').textContent=t?'Usa tu plantilla "Recordatorio" de Mensajes → Plantillas.':'Es el mensaje de Reservia. Si creas una plantilla llamada "Recordatorio" en Mensajes → Plantillas, se usa esa.';
+  recoPintar(); openM('m-recordatorios');
+}
+function minutosDeHora(h){ const m=/^(\d{1,2}):(\d{2})/.exec(String(h||'')); return m?(+m[1])*60+(+m[2]):0; }
+function recoSiguiente(){ return RECO.items.find(r=>r.whatsapp_cliente&&!RECO.enviados.has(r.id)); }
+function recoPintar(){
+  const lista=document.getElementById('reco-lista'), sig=recoSiguiente();
+  const conWsp=RECO.items.filter(r=>r.whatsapp_cliente), env=conWsp.filter(r=>RECO.enviados.has(r.id)).length;
+  if(!RECO.items.length){
+    lista.innerHTML='<div class="empty" style="padding:18px 0">No quedan horas por recordar en este día.</div>';
+  } else lista.innerHTML=RECO.items.map(r=>{
+    const enviado=RECO.enviados.has(r.id), sin=!r.whatsapp_cliente;
+    const cls='reco-fila'+(enviado?' enviado':'')+(sin?' sinwsp':'')+(sig&&sig.id===r.id?' siguiente':'');
+    const est=sin?'Sin WhatsApp':enviado?'✓ Enviado':(sig&&sig.id===r.id?'Siguiente':'Pendiente');
+    return `<div class="${cls}"><span class="reco-hora">${escHtml(fmtHora(r.hora))}</span><span class="reco-quien">${escHtml(nomRes(r)||'Cliente')}<small>${escHtml([r.servicio,r.barbero_nombre].filter(Boolean).join(' · '))}</small></span>
+      <span class="reco-est">${est}</span>${sin?'':`<button class="btn btn-ghost btn-sm" onclick="recoEnviar('${r.id}')">${enviado?'Reenviar':'Enviar'}</button>`}</div>`;
+  }).join('');
+  document.getElementById('reco-cuenta').textContent=conWsp.length?`${env} de ${conWsp.length} enviados`:'';
+  document.getElementById('reco-barra').style.width=conWsp.length?(env/conWsp.length*100)+'%':'0';
+  const b=document.getElementById('reco-sig');
+  b.disabled=!sig;
+  b.textContent=sig?`Enviar a ${recoPrimerNombre(sig)||'cliente'} · ${fmtHora(sig.hora)}`:(conWsp.length?'Listo, todos enviados ✓':'Nada que enviar');
+  const ej=sig||RECO.items.find(r=>r.whatsapp_cliente);
+  document.getElementById('reco-ejemplo').textContent=ej?recoMensaje(ej):'';
+}
+function recoEnviar(id){
+  const r=RECO.items.find(x=>x.id===id); if(!r) return;
+  if(abrirWA(r.whatsapp_cliente,recoMensaje(r))===false) return;
+  RECO.enviados.add(r.id); recoGuardar(); recoPintar();
+}
+function recoEnviarSiguiente(){ const r=recoSiguiente(); if(r) recoEnviar(r.id); }
 function enviarConfirm(id){
   const r=S.reservas.find(x=>x.id===id); if(!r)return;
   if(!r.whatsapp_cliente){ notify('Esta reserva no tiene WhatsApp','warn'); return; }
@@ -8975,7 +9099,7 @@ function renderCostos(){
   const vBruto=riva.vBruto, ivaV=riva.ivaV, ivaC=riva.ivaC, ivaPagar=riva.ivaPagar;
   document.getElementById('iva-ventas').innerHTML=`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid #1a1a1a;font-size:12px"><span>Ventas cobradas</span><span>${fmt(vBruto)}</span></div><div style="display:flex;justify-content:space-between;padding:10px 12px;background:var(--bg3);border-radius:7px;margin-top:8px;font-size:13px;font-weight:600"><span>IVA ventas</span><span class="gold">${fmt(ivaV)}</span></div>`;
   document.getElementById('iva-compras').innerHTML=`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:0.5px solid #1a1a1a;font-size:12px"><span>Compras con IVA</span><span>${riva.gastosConIva} items</span></div><div style="display:flex;justify-content:space-between;padding:10px 12px;background:var(--bg3);border-radius:7px;margin-top:8px;font-size:13px;font-weight:600"><span>IVA compras</span><span class="up">${fmt(ivaC)}</span></div>`;
-  document.getElementById('iva-resultado').innerHTML=`<div style="display:flex;justify-content:space-between;padding:8px 0;font-size:12px;border-bottom:0.5px solid #1a1a1a"><span>IVA ventas</span><span>${fmt(ivaV)}</span></div><div style="display:flex;justify-content:space-between;padding:8px 0;font-size:12px;border-bottom:0.5px solid #1a1a1a"><span>IVA compras</span><span class="up">-${fmt(ivaC)}</span></div><div style="display:flex;justify-content:space-between;padding:12px;background:var(--bg3);border-radius:7px;margin-top:10px;font-size:16px;font-weight:700"><span>${ivaPagar>=0?'IVA a pagar SII':'IVA a favor'}</span><span style="color:${ivaPagar>=0?'#e05050':'#4caf87'}">${fmt(Math.abs(ivaPagar))}</span></div>`;
+  document.getElementById('iva-resultado').innerHTML=`<div style="display:flex;justify-content:space-between;padding:8px 0;font-size:12px;border-bottom:0.5px solid #1a1a1a"><span>IVA ventas (débito fiscal)</span><span>${fmt(ivaV)}</span></div><div style="display:flex;justify-content:space-between;padding:8px 0;font-size:12px;border-bottom:0.5px solid #1a1a1a"><span>IVA compras (crédito fiscal)</span><span class="up">-${fmt(ivaC)}</span></div><div style="display:flex;justify-content:space-between;padding:12px;background:var(--bg3);border-radius:7px;margin-top:10px;font-size:16px;font-weight:700"><span>${ivaPagar>=0?'IVA a pagar SII':'IVA a favor'}</span><span style="color:${ivaPagar>=0?'#e05050':'#4caf87'}">${fmt(Math.abs(ivaPagar))}</span></div>`;
   renderIvaHistorial();
   // Comisiones — mismo mes que el resto de la pantalla, por lo mismo.
   // Sobre S.ventas para que la comisión de productos entre en lo que el
@@ -11057,6 +11181,32 @@ async function bolVigilar(){
   }catch(e){}
   BOL_VIGIA_CORRIENDO=false;
 }
+// Gift cards compradas online que esperan confirmación: con el panel abierto
+// se revisa cada 2 minutos y, si llega una nueva, suena la campanilla y se
+// avisa (el aviso al celular lo manda api/gift-card.js al subir el comprobante).
+let GIFT_VIGIA=null, GIFT_CONOCIDAS=null;
+async function giftVigilar(){
+  if(document.hidden||!S.barberia||!['dueno','recepcion'].includes(S.perfil?.rol)||!fnOn('gift')) return;
+  try{
+    const {data,error}=await sb.from('gift_cards').select('id,de_nombre,servicio,valor').eq('barberia_id',S.barberia.id).eq('estado','Por confirmar');
+    if(error) return;
+    const ids=new Set((data||[]).map(g=>g.id));
+    if(GIFT_CONOCIDAS){
+      const nuevas=(data||[]).filter(g=>!GIFT_CONOCIDAS.has(g.id));
+      if(nuevas.length){
+        tocarCampanilla();
+        const el=document.getElementById('aviso-reserva'), g=nuevas[0];
+        if(el){ el.innerHTML='<strong>Gift card por confirmar</strong><br>'+escapeHtml((g.de_nombre||'Un cliente')+' · '+(g.servicio||'')+' · '+fmt(g.valor||0))+'<br><span style="opacity:.8">Revisa tu cuenta y confírmala en Gift cards</span>'; el.classList.add('show'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('show'),15000); }
+        if(document.hidden){ if(!_tituloOriginal) _tituloOriginal=document.title; document.title='🔔 Gift card por confirmar — '+_tituloOriginal; }
+        await loadGiftCards();
+        if(document.getElementById('p-gift')?.classList.contains('active')) renderGiftCards();
+        if(document.getElementById('p-dashboard')?.classList.contains('active')) renderDashboard();
+      }
+    }
+    GIFT_CONOCIDAS=ids;
+  }catch(e){}
+}
+function giftIniciarVigia(){ if(GIFT_VIGIA) return; GIFT_VIGIA=setInterval(giftVigilar,120000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) giftVigilar(); }); giftVigilar(); }
 function bolIniciarVigia(){
   if(BOL_VIGIA) return;
   BOL_VIGIA=setInterval(bolVigilar,150000);
