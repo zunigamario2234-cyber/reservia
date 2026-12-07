@@ -312,7 +312,7 @@ label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
     <!-- ÉXITO -->
     <div class="step-content" id="r-sc-exito">
       <div class="success-screen">
-        <div class="success-icon">✅</div>
+        <div class="success-icon" id="r-success-icon">✅</div>
         <div class="success-title" id="r-success-title">¡Reserva confirmada!</div>
         <div class="success-sub" id="r-success-msg"></div>
         <button class="btn btn-wa" id="r-btn-wa-confirmar" style="max-width:260px;margin-left:auto;margin-right:auto" onclick="rConfirmarPorWhatsApp()">📱 Confirmar por WhatsApp a la barbería</button>
@@ -567,7 +567,8 @@ async function cargarMisReservas(){
       ${r.profesional?`<div style="font-size:12px;color:var(--texto-apagado);margin-top:2px">con ${escapeHtml(r.profesional)}</div>`:''}
       ${puedeModificarReserva(r)
         ?`<button class="btn btn-ghost" style="margin-top:12px" onclick="iniciarModificacion('${r.id}')">✏️ Modificar día, hora o profesional</button>`
-        :`<div style="margin-top:12px;font-size:12px;color:var(--texto-apagado);line-height:1.5">Ya no se puede modificar: solo hasta 2 horas antes de la cita. Si necesitas cambiarla, escríbele al negocio.</div>`}
+        :`<div style="margin-top:12px;font-size:12px;color:var(--texto-apagado);line-height:1.5">Los cambios desde aquí son hasta 2 horas antes de la cita. Escríbele a ${escapeHtml(BARBERIA?.nombre||'el negocio')} para ver si hay disponibilidad${r.profesional?' con '+escapeHtml(nombreBonitoClub(r.profesional)):''}.</div>
+          ${BARBERIA?.whatsapp?`<button class="btn btn-wa" style="margin-top:10px" onclick="pedirCambioPorWhatsApp('${r.id}')">Escribir a ${escapeHtml(BARBERIA.nombre)}</button>`:''}`}
     </div>`;
   }).join('');
 }
@@ -906,6 +907,11 @@ async function rConfirmarReserva(){
     document.getElementById('r-success-msg').innerHTML=`Tu reserva${para?' para '+escT(para.nombre):''} quedó registrada.<br><br>📅 ${RSEL.fecha} a las ${RSEL.hora} hrs<br>✂️ ${RSEL.servicio?.nombre} con ${RSEL.profesional.nombre}<br><br>¡Te esperamos en ${BARBERIA.nombre}!`;
     document.getElementById('r-btn-wa-confirmar').style.display=BARBERIA.whatsapp?'':'none';
   }catch(e){
+    if(RMOD&&/2 horas antes|ya pasó/i.test(e.message||'')){
+      btn.disabled=false; btn.textContent='✓ Guardar cambios';
+      mostrarRechazoModificacion({id:RMOD.id,fecha:RMOD.orig.fecha,hora:RMOD.orig.hora,servicio:RMOD.orig.servicio,profesional:RMOD.orig.profesional});
+      return;
+    }
     const al=document.getElementById('r-alert-confirm');
     al.textContent=(/ocupad|tomada/i.test(e.message||'')?'⚠️ '+e.message+' Vuelve al paso anterior para ver las horas actualizadas.':'Error al confirmar: '+e.message); al.style.display='';
     btn.disabled=false; btn.textContent=RMOD?'✓ Guardar cambios':'✓ Confirmar reserva';
@@ -921,8 +927,37 @@ function rConfirmarPorWhatsApp(){
 // ─── Modificar una reserva (NUNCA cancelarla desde acá) ──────────────────
 // Reusa el mismo flujo de "Reservar", precargado con la reserva actual. La base
 // (modificar_reserva_club) valida todo de nuevo; esto es solo la pantalla.
+function nombreBonitoClub(n){ return String(n||'').trim().toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()); }
+function textoReservaClub(r){
+  const dia=new Date(r.fecha+'T12:00:00').toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
+  return `${dia} a las ${String(r.hora||'').slice(0,5)}${r.servicio?' · '+r.servicio:''}${r.profesional?' con '+nombreBonitoClub(r.profesional):''}`;
+}
+// Pedirle el cambio al negocio por WhatsApp, con todos los datos de la hora.
+function pedirCambioPorWhatsApp(id){
+  const r=(MIS_RESERVAS||[]).find(x=>x.id===id)||(RMOD&&RMOD.id===id?{fecha:RMOD.orig.fecha,hora:RMOD.orig.hora,servicio:RMOD.orig.servicio,profesional:RMOD.orig.profesional}:null);
+  if(!r||!BARBERIA?.whatsapp) return;
+  const quien=r.profesional?nombreBonitoClub(r.profesional):'';
+  abrirWA(BARBERIA.whatsapp,`Hola ${BARBERIA.nombre}! Soy ${CLIENTE_NOMBRE}. Tengo hora el ${textoReservaClub(r)}. ¿Se podría cambiar a otro horario? Quería ver si hay disponibilidad${quien?' con '+quien:''}. ¡Gracias!`);
+}
+// Modificación rechazada (menos de 2 horas antes): la hora queda igual y se
+// ofrece escribirle al negocio para ver si hay disponibilidad.
+function mostrarRechazoModificacion(r){
+  document.querySelectorAll('#tab-reservar .step-content').forEach(s=>s.classList.remove('active'));
+  document.getElementById('r-sc-exito').classList.add('active');
+  document.getElementById('r-success-icon').textContent='🕑';
+  document.getElementById('r-success-title').textContent='No pudimos modificar tu reserva';
+  const quien=r.profesional?nombreBonitoClub(r.profesional):'';
+  document.getElementById('r-success-msg').innerHTML=`Tu hora sigue igual: <strong>${escapeHtml(textoReservaClub(r))}</strong>.<br><br>Los cambios desde el Club son hasta 2 horas antes de la cita. Comunícate con ${escapeHtml(BARBERIA?.nombre||'el negocio')} para ver si hay disponibilidad${quien?' con '+escapeHtml(quien):''} y se puede hacer el cambio.`;
+  const b=document.getElementById('r-btn-wa-confirmar');
+  b.style.display=BARBERIA?.whatsapp?'':'none';
+  b.textContent='Escribir a '+(BARBERIA?.nombre||'el negocio')+' por WhatsApp';
+  b.onclick=()=>pedirCambioPorWhatsApp(r.id);
+  document.getElementById('r-modo-modificar').style.display='none';
+  RMOD=null;
+}
 async function iniciarModificacion(id){
   const r = MIS_RESERVAS.find(x=>x.id===id); if(!r) return;
+  if(!puedeModificarReserva(r)){ cambiarTabTop('reservar'); mostrarRechazoModificacion(r); return; }
   if(!RB.servicios.length) await initReservar();
   RMOD = {id, orig:{fecha:r.fecha, hora:String(r.hora||''), servicio:r.servicio, profesional:r.profesional}};
   cambiarTabTop('reservar');
@@ -951,8 +986,9 @@ function rNuevaReserva(){
   RMOD=null;
   document.getElementById('r-modo-modificar').style.display='none';
   document.getElementById('r-success-title').textContent='¡Reserva confirmada!';
+  document.getElementById('r-success-icon').textContent='✅';
   document.getElementById('r-btn-confirmar').textContent='✓ Confirmar reserva';
-  document.getElementById('r-btn-wa-confirmar').style.display=BARBERIA?.whatsapp?'':'none';
+  { const b=document.getElementById('r-btn-wa-confirmar'); b.style.display=BARBERIA?.whatsapp?'':'none'; b.textContent='📱 Confirmar por WhatsApp a la barbería'; b.onclick=rConfirmarPorWhatsApp; }
   RSEL={servicio:null,profesional:null,fecha:null,hora:null};
   document.querySelectorAll('#tab-reservar .step-content').forEach(s=>s.classList.remove('active'));
   document.getElementById('r-sc-1').classList.add('active');
