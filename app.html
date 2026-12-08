@@ -7215,13 +7215,14 @@ async function pointDesconectar(){
 }
 
 // Caja: botón «Cobrar con Point»
-// La propina NO pasa por la terminal: Mercado Pago cobra comisión sobre todo
-// lo que pasa por la máquina, y la propina no es una venta del negocio (no va
-// en la boleta). Se cobra aparte, en efectivo o transferencia. Decisión del
-// dueño (2026-11-20).
+// La propina SÍ pasa por la terminal (decisión del dueño, 2026-12-08; antes se
+// cobraba aparte): el cliente paga servicio + propina con la tarjeta. Sigue
+// sin ir en ninguna boleta (las boletas salen de `valor`, sin propina) y queda
+// completa para el profesional en Sueldos. La comisión de Mercado Pago sobre el
+// total, propina incluida, la absorbe el negocio (se anota en Costos).
 function cobroPointMonto(rep){
   rep=rep||cobroProrratear();
-  return Math.round(Math.max(rep.totalCobro-(rep.propinaTotal||0)-cobroAbonoTotal(rep),0));
+  return Math.round(Math.max(rep.totalCobro-cobroAbonoTotal(rep),0));
 }
 function cobroPointActualizar(rep){
   const box=document.getElementById('cob-point'); if(!box) return;
@@ -7240,7 +7241,7 @@ function cobroPointActualizar(rep){
   const nota=document.getElementById('cob-point-propina');
   if(nota){ const pr=(rep||cobroProrratear()).propinaTotal||0;
     nota.style.display=pr>0?'':'none';
-    nota.textContent=pr>0?'La propina ('+fmt(pr)+') no va por la máquina: cóbrala aparte, en efectivo o transferencia.':''; }
+    nota.textContent=pr>0?'Incluye la propina ('+fmt(pr)+'): va completa al profesional y no sale en la boleta.':''; }
 }
 function pointMsg(html,{cancelar=false,visible=true}={}){
   document.getElementById('cob-point-estado').style.display=visible?'':'none';

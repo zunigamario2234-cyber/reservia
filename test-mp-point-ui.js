@@ -92,6 +92,11 @@ async function sesion(rol,signupFalla){
  ok('con gift card el bloque se oculta',!(await vis(p,'cob-point')),null);
  await p.evaluate(()=>{ COBRO_CTX.gift=null; cobroRecalcular(); });
  ok('sin gift card vuelve a aparecer',await vis(p,'cob-point'),null);
+ // Propina: va por la máquina, con la nota de que no sale en la boleta
+ await p.evaluate(()=>{ document.getElementById('cob-propina').value='2000'; cobroPropinaEditada(); cobroRecalcular(); }); await p.waitForTimeout(100);
+ const pr=await p.evaluate(()=>({m:cobroPointMonto(),n:document.getElementById('cob-point-propina').textContent,b:document.getElementById('cob-btn-point').textContent}));
+ ok('con propina, la máquina cobra servicio + propina',pr.m===14000&&/14\.000/.test(pr.b)&&/Incluye la propina/.test(pr.n)&&/no sale en la boleta/.test(pr.n),pr);
+ await p.evaluate(()=>{ document.getElementById('cob-propina').value='0'; cobroPropinaEditada(); cobroRecalcular(); }); await p.waitForTimeout(100);
 
  // Pago aprobado con débito: registra solo
  estados=[{ok:true,estado:'esperando'},{ok:true,estado:'en_terminal'},{ok:true,estado:'pagado',metodo:'Débito',monto:12000}];
