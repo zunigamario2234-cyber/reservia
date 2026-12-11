@@ -86,11 +86,10 @@ async function sesion(rol,signupFalla){
  // Volver a la agenda
  await p.click('.ag-vista button[data-v="agenda"]'); await p.waitForTimeout(300);
  ok('Vuelve a la agenda normal',await p.evaluate(()=>getComputedStyle(document.querySelector('.cal-wrap')).display!=='none'&&document.getElementById('local3d').hidden));
- // Al costado de la agenda (pantalla ancha) y en Inicio
- await p.waitForTimeout(400);
- const lado=await p.evaluate(()=>({host:L3D.wrap.parentNode.id,vis:!!document.getElementById('l3-host-agenda').offsetParent,w:document.getElementById('l3-host-agenda').clientWidth,cal:document.querySelector('.cal-wrap').clientWidth}));
- ok('En la agenda queda al costado de los profesionales',lado.host==='l3-host-agenda'&&lado.vis&&lado.w>=340,lado);
- if(process.env.SHOT_DIR) await p.screenshot({path:process.env.SHOT_DIR+'/agenda-local.png'});
+ // La agenda sola, sin el local al costado y sin cortarse
+ await p.waitForTimeout(300);
+ const ag=await p.evaluate(()=>({lado:!!document.getElementById('l3-host-agenda'),sw:document.documentElement.scrollWidth,w:window.innerWidth}));
+ ok('La agenda va sola, ocupa todo el ancho y no se corta',!ag.lado&&ag.sw<=ag.w,ag);
  await p.evaluate(()=>nav('dashboard')); await p.waitForTimeout(900);
  const ini=await p.evaluate(()=>({host:L3D.wrap.parentNode.id,chips:document.querySelectorAll('#l3-host-inicio .l3-chip').length,hoy:document.getElementById('vp-hoy').closest('.ini-tira')!==null,prox:!!document.querySelector('.ini-hero #ini-prox')}));
  ok('En Inicio el local va al lado de «Lo que viene» y Ventas de hoy abajo',ini.host==='l3-host-inicio'&&ini.chips===3&&ini.hoy&&ini.prox,ini);

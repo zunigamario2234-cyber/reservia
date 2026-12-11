@@ -133,13 +133,6 @@
 @media(max-width:900px){#p-dashboard .ini-hero{grid-template-columns:1fr}#p-dashboard .ini-tira{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){#p-dashboard .ini-tira{grid-template-columns:1fr}}
 .main{min-width:0}
-.ag-cuerpo{display:flex;gap:14px;align-items:stretch}
-.ag-cuerpo>.cal-wrap{flex:0 1 auto;min-width:0;max-width:100%}
-.ag-local{display:none;flex:1 1 380px;min-width:340px;flex-direction:column;gap:8px}
-.ag-local-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--text2)}
-.ag-local .l3-host{position:sticky;top:12px;height:min(72vh,620px)}
-@media(min-width:1280px){.ag-local{display:flex}}
-#p-agenda.ag-modo-local .ag-local{display:none!important}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
 <style>
@@ -1983,8 +1976,7 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     <button class="btn btn-primary" onclick="openM('m-reserva')">+ Nueva reserva</button>
   </div>
   <div class="ag-leyenda" id="ag-leyenda"></div>
-  <div class="ag-cuerpo"><div class="cal-wrap"><div id="agenda-container"></div></div>
-    <aside class="ag-local"><div class="ag-local-h"><span>Local en vivo</span><button class="ini-link" onclick="L3D.mostrar(true)">Ver en grande</button></div><div class="l3-host" id="l3-host-agenda"></div></aside></div>
+  <div class="cal-wrap"><div id="agenda-container"></div></div>
   <section id="local3d" hidden>
     <div class="l3-cab"><strong id="l3-reloj">Ahora</strong><div id="l3-resumen" class="l3-resumen"></div>
       <div class="l3-ctrl"><button type="button" class="btn btn-ghost btn-sm" onclick="L3D.vista('reset')">Centrar</button><button type="button" class="btn btn-ghost btn-sm" onclick="L3D.vista('arriba')">Desde arriba</button></div></div>
@@ -9879,7 +9871,6 @@ function renderLeyendaOrigen(){
 
 function renderAgenda(){
   if(window.L3D&&L3D.grande){ L3D.actualizar(); return; }
-  if(window.L3D) setTimeout(()=>{ L3D.enAgenda(); L3D.actualizar(); },0);
   renderLeyendaOrigen();
   const fecha=document.getElementById('ag-fecha').value||ahoraEnChile().fecha;
   document.getElementById('ag-fecha').value=fecha;
