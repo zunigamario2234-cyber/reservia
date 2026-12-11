@@ -62,6 +62,8 @@ async function sesion(rol,signupFalla){
  // Pixeles: el canvas dibujó algo
  const px=await p.evaluate(()=>{ const c=L3D.ren.domElement; const g=document.createElement('canvas'); g.width=c.width; g.height=c.height; const x=g.getContext('2d'); x.drawImage(c,0,0); const d=x.getImageData(0,0,g.width,g.height).data; let n=0; for(let i=3;i<d.length;i+=400) if(d[i]>0) n++; return n; });
  ok('El 3D se dibuja',px>200,px);
+ const fig=await p.evaluate(()=>L3D.sillas.map(s=>s.barbero.visible));
+ ok('Barbero y cliente aparecen solo en el sillón que está atendiendo',fig[0]===true&&fig[1]===false&&fig[2]===false,fig);
  const ley=await p.evaluate(()=>document.querySelector('.l3-leyenda')?.innerText||'');
  ok('Leyenda de colores visible',/Libre/.test(ley)&&/Llega/.test(ley)&&/Ocupado/.test(ley)&&/Pagado/.test(ley)&&/No disponible/.test(ley),ley);
  // Tocar sillón -> detalle con Cobrar
@@ -72,7 +74,7 @@ async function sesion(rol,signupFalla){
  await p.selectOption('.l3-asig select','Nico'); await p.waitForTimeout(400);
  const a=await p.evaluate(()=>({asig:L3D.plano.asignados,chip:document.querySelectorAll('.l3-chip')[0].innerText}));
  ok('Se puede cambiar quién usa el sillón',a.asig[0]==='Nico'&&/Nico/.test(a.chip),a);
- if(process.env.SHOT_DIR){ await p.evaluate(()=>{ L3D.seleccionar(null); L3D.asignar(0,'Mario'); }); await p.waitForTimeout(600); await p.screenshot({path:process.env.SHOT_DIR+'/local3d.png'}); }
+ if(process.env.SHOT_DIR){ await p.evaluate(()=>{ L3D.seleccionar(null); L3D.asignar(0,'Mario'); L3D.zoom=1.8; L3D.vista(); }); await p.waitForTimeout(600); await p.evaluate(()=>document.querySelectorAll('.l3-chip').forEach(c=>c.style.opacity=.25)); await p.screenshot({path:process.env.SHOT_DIR+'/local3d.png'}); await p.evaluate(()=>document.querySelectorAll('.l3-chip').forEach(c=>c.style.opacity='')); await p.evaluate(()=>{ L3D.vista('reset'); }); }
  // Volver a la agenda
  await p.click('.ag-vista button[data-v="agenda"]'); await p.waitForTimeout(300);
  ok('Vuelve a la agenda normal',await p.evaluate(()=>getComputedStyle(document.querySelector('.cal-wrap')).display!=='none'&&document.getElementById('local3d').hidden));

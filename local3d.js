@@ -169,7 +169,24 @@
       const cx=.36, cz=z+.72; caja(.36,.04,.4,negro,cx,.82,cz); caja(.36,.04,.4,negro,cx,.5,cz); caja(.36,.04,.4,negro,cx,.18,cz);
       [[-.16,-.18],[.16,-.18],[-.16,.18],[.16,.18]].forEach(([a,b])=>caja(.02,.82,.02,negro,cx+a,.43,cz+b));
       caja(.08,.14,.08,'#c94b6d',cx-.08,.91,cz-.08); caja(.06,.18,.06,'#e8e4da',cx+.08,.93,cz+.06);
-      L3.sillas.push({ i, grupo:g, aro, halo, pos:new T.Vector3(1.15,1.55,z) });
+      // Barbero de pie detrás del sillón y cliente sentado: aparecen solo
+      // mientras se está atendiendo.
+      const piel=M('#c79a78',{roughness:.7}), pelo=M('#1b1a19'), polera=M('#ece9e2',{roughness:.9}), pant=M('#2d3a4a',{roughness:.9});
+      const bb=new T.Group(); bb.position.set(1.15+.62,0,z+.1); bb.rotation.y=Math.PI/2; scene.add(bb);
+      const pierna=(dx)=>{ const m=new T.Mesh(new T.CapsuleGeometry(.075,.62,4,10),pant); m.position.set(dx,.4,0); m.castShadow=true; bb.add(m); };
+      pierna(-.09); pierna(.09);
+      const torso=new T.Mesh(new T.CapsuleGeometry(.17,.42,4,12),polera); torso.position.set(0,1.02,0); torso.scale.set(1,1,.72); torso.castShadow=true; bb.add(torso);
+      const cab=new T.Mesh(new T.SphereGeometry(.115,16,12),piel); cab.position.set(0,1.47,.02); cab.castShadow=true; bb.add(cab);
+      const gorro=new T.Mesh(new T.SphereGeometry(.12,16,10,0,Math.PI*2,0,Math.PI/2.1),pelo); gorro.position.set(0,1.49,0); bb.add(gorro);
+      const brazo=(dx)=>{ const h=new T.Group(); h.position.set(dx,1.22,0); bb.add(h);
+        const a=new T.Mesh(new T.CapsuleGeometry(.055,.42,4,8),polera); a.position.set(0,-.18,.1); a.rotation.x=-.75; a.castShadow=true; h.add(a);
+        const mano=new T.Mesh(new T.SphereGeometry(.05,10,8),piel); mano.position.set(0,-.33,.27); h.add(mano); return h; };
+      const bI=brazo(-.22), bD=brazo(.22);
+      const cli=new T.Group(); cli.position.set(1.15,0,z); scene.add(cli);
+      const cc=new T.Mesh(new T.SphereGeometry(.11,16,12),piel); cc.position.set(-.02,1.12,0); cc.castShadow=true; cli.add(cc);
+      const cp3=new T.Mesh(new T.SphereGeometry(.115,16,10,0,Math.PI*2,0,Math.PI/2.2),M('#3b2a20')); cp3.position.set(-.02,1.14,0); cli.add(cp3);
+      bb.visible=cli.visible=false;
+      L3.sillas.push({ i, grupo:g, aro, halo, barbero:bb, brazos:[bI,bD], cliente:cli, pos:new T.Vector3(1.5,2.3,z) });
     }
     // Plantas (monstera) entre los espejos y en la entrada.
     const hoja=M('#3d7449',{roughness:.7}), hoja2=M('#4d8a57',{roughness:.7});
@@ -253,6 +270,7 @@
       const nom=asig[s.i]; const e=nom?estadoDe(nom):{k:'fuera',t:'Sin profesional',sub:'Toca para asignar'};
       L3.estados[s.i]=e;
       s.aro.material.color.set(COLOR[e.k]); s.halo.material.color.set(COLOR[e.k]);
+      if(s.barbero){ const at=e.k==='ocupado'; s.barbero.visible=s.cliente.visible=at; }
       s.chip.className='l3-chip l3-'+e.k+(L3.sel===s.i?' sel':'');
       s.chip.innerHTML=`<b>P${s.i+1}</b><span><strong>${escHtml(nom||'Sin asignar')}</strong><small>${escHtml(e.t)}</small>${e.sub?`<small class="l3-sub">${escHtml(e.sub)}</small>`:''}</span>`;
     });
@@ -346,6 +364,7 @@
     L3.sillas.forEach(s=>{ const k=(L3.estados[s.i]||{}).k; const sel=L3.sel===s.i;
       const pulso=(k==='ocupado'||k==='llega')?.5+.5*Math.sin((t||0)/420):0;
       s.halo.material.opacity=.14+pulso*.22+(sel?.22:0); s.aro.scale.setScalar(sel?1.12:1);
+      if(s.barbero&&s.barbero.visible){ const f=(t||0)/260+s.i; s.brazos[1].rotation.x=Math.sin(f)*.28; s.brazos[0].rotation.x=Math.sin(f*.5)*.08; s.barbero.position.z=s.cliente.position.z+.1+Math.sin(f*.12)*.12; }
       if(pulso) anima=true; });
     L3.ren.render(L3.scene,L3.cam); moverEtiquetas();
     if(anima&&!document.hidden&&!L3.quieto){ clearTimeout(L3.raf); L3.raf=setTimeout(pedirCuadro,66); }
