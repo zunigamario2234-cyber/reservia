@@ -13,6 +13,7 @@
 <script src="supabase-config.js"></script>
 <script src="tema.js"></script>
 <script src="wsp.js"></script>
+<script src="local3d.js" defer></script>
 <script src="fotos-cortes.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
@@ -49,6 +50,59 @@
 .reco-vista summary{cursor:pointer;color:var(--text2)}
 #reco-ejemplo{white-space:pre-wrap;background:var(--bg3);border-radius:8px;padding:10px;margin-top:8px;line-height:1.5}
 .reco-nota{font-size:11px;color:var(--text3);margin-top:6px}
+
+/* Local en vivo (3D) */
+.ag-vista{display:inline-flex;border:1px solid var(--border2);border-radius:9px;overflow:hidden}
+.ag-vista button{background:none;border:0;color:var(--text2);font:inherit;font-size:12px;padding:6px 11px;cursor:pointer}
+.ag-vista button.on{background:var(--p1-light);color:var(--text);font-weight:600}
+#p-agenda.ag-modo-local .cal-wrap,#p-agenda.ag-modo-local #agenda-sinhora,#p-agenda.ag-modo-local #ag-leyenda,#p-agenda.ag-modo-local .ag-nav,#p-agenda.ag-modo-local #ag-profesional{display:none!important}
+#local3d[hidden]{display:none}
+.l3-cab{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0 10px}
+.l3-cab strong{font-family:var(--f-disp);font-size:15px;font-variant-numeric:tabular-nums}
+.l3-resumen{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--text2)}
+.l3-resumen span,.l3-fila{display:inline-flex;align-items:center;gap:6px}
+.l3-resumen i,.l3-fila i,.l3-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;display:inline-block}
+.l3-ctrl{margin-left:auto;display:flex;gap:6px}
+.l3-cuerpo{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px}
+@media(max-width:900px){.l3-cuerpo{grid-template-columns:1fr}}
+.l3-wrap{position:relative;height:min(68vh,640px);min-height:380px;border-radius:14px;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,var(--bg3),var(--bg));border:1px solid var(--border);touch-action:none}
+.l3-wrap canvas{display:block;width:100%;height:100%;cursor:grab}
+.l3-wrap canvas:active{cursor:grabbing}
+.l3-wrap.cargando::after{content:"Armando el local…";position:absolute;inset:0;display:grid;place-items:center;color:var(--text3);font-size:13px}
+.l3-capa{position:absolute;inset:0;pointer-events:none}
+.l3-capa>*{position:absolute;left:0;top:0;will-change:transform}
+.l3-zona{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#f1efe9;background:rgba(24,26,24,.78);padding:3px 7px;border-radius:5px;white-space:nowrap}
+.l3-chip{pointer-events:auto;display:flex;align-items:center;gap:7px;padding:5px 9px 5px 5px;border-radius:10px;border:1px solid rgba(0,0,0,.08);background:rgba(250,249,245,.95);color:#1c1f1c;font:inherit;text-align:left;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);border-left:4px solid var(--c);max-width:190px}
+.l3-chip b{font-size:10px;background:#1c1f1c;color:#fff;border-radius:5px;padding:2px 5px}
+.l3-chip span{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.l3-chip strong{font-size:12px}
+.l3-chip small{font-size:10.5px;color:#4b514b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l3-chip .l3-sub{color:#7a807a}
+.l3-chip.sel{outline:2px solid var(--c);outline-offset:1px}
+.l3-libre{--c:#3fae76}.l3-llega{--c:#e0a040}.l3-ocupado{--c:#4a7de0}.l3-pagado{--c:#8b6cf0}.l3-fuera{--c:#8a8f96}
+.l3-detalle{position:absolute;left:12px;bottom:12px;width:min(320px,calc(100% - 24px));background:var(--bg2);border:1px solid var(--border2);border-radius:12px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.l3-detalle[hidden]{display:none}
+.l3-det-top{display:flex;gap:9px;align-items:flex-start}
+.l3-det-top .l3-dot{margin-top:5px}
+.l3-det-top div{flex:1;min-width:0;display:flex;flex-direction:column}
+.l3-det-top small{color:var(--text2);font-size:12px}
+.l3-prox{list-style:none;margin:10px 0 0;padding:0;font-size:12px;display:flex;flex-direction:column;gap:4px}
+.l3-prox b{font-variant-numeric:tabular-nums;margin-right:8px}
+.l3-prox em{font-style:normal;color:#8b6cf0;font-size:11px}
+.l3-acc{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.l3-asig{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);margin-top:10px}
+.l3-asig select{flex:1;min-width:0}
+.l3-lado{display:flex;flex-direction:column;gap:10px;min-width:0}
+.l3-lista{display:flex;flex-direction:column;gap:6px}
+.l3-fila{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:9px 10px;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.l3-fila.sel{border-color:var(--p1)}
+.l3-fila span{flex:1;min-width:0;display:flex;flex-direction:column}
+.l3-fila small{font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l3-fila em{font-style:normal;font-size:10.5px;color:var(--text3)}
+.l3-sill{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}
+.l3-sill button{width:26px;height:26px;border-radius:7px;border:1px solid var(--border2);background:none;color:var(--text);cursor:pointer}
+.l3-sill button:first-of-type{margin-left:auto}
+.l3-ayuda{font-size:11px;color:var(--text3);line-height:1.5;margin:0}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
 <style>
@@ -1886,6 +1940,7 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
       <button onclick="agendaDia(1)" title="Día siguiente">›</button>
     </div>
     <button class="btn btn-ghost btn-sm" onclick="agendaHoy()">Hoy</button>
+    <div class="ag-vista" role="group" aria-label="Vista"><button type="button" data-v="agenda" class="on" onclick="L3D.mostrar(false)">Agenda</button><button type="button" data-v="local" onclick="L3D.mostrar(true)">Local en vivo</button></div>
     <select id="ag-profesional" onchange="renderAgenda()" style="max-width:180px"><option value="">Todos los profesionales</option></select>
     <button class="btn btn-ghost" id="ag-btn-reco" onclick="abrirRecordatorios()" style="margin-left:auto" title="Mandar por WhatsApp un recordatorio a cada cliente del día">📲 Recordatorios</button>
     <button class="btn btn-ghost fn-inventario" onclick="abrirVentaProducto()" title="Para quien solo compra productos, sin agendar">Vender productos</button>
@@ -1893,6 +1948,16 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
   </div>
   <div class="ag-leyenda" id="ag-leyenda"></div>
   <div class="cal-wrap"><div id="agenda-container"></div></div>
+  <section id="local3d" hidden>
+    <div class="l3-cab"><strong id="l3-reloj">Ahora</strong><div id="l3-resumen" class="l3-resumen"></div>
+      <div class="l3-ctrl"><button type="button" class="btn btn-ghost btn-sm" onclick="L3D.vista('reset')">Centrar</button><button type="button" class="btn btn-ghost btn-sm" onclick="L3D.vista('arriba')">Desde arriba</button></div></div>
+    <div class="l3-cuerpo">
+      <div id="l3-wrap" class="l3-wrap"><div class="l3-capa"></div><div id="l3-detalle" class="l3-detalle" hidden></div></div>
+      <aside class="l3-lado"><div id="l3-lista" class="l3-lista"></div>
+        <div class="l3-sill">Sillones en el local <button type="button" onclick="L3D.sillones(-1)" aria-label="Quitar sillón">−</button><button type="button" onclick="L3D.sillones(1)" aria-label="Agregar sillón">+</button></div>
+        <p class="l3-ayuda">Arrastra para girar, rueda o pellizca para acercar. Toca un sillón para ver quién está y cobrar o agendar ahí mismo.</p></aside>
+    </div>
+  </section>
   <div id="agenda-sinhora"></div>
   <div id="ag-ctx-menu" class="ag-ctx-menu" style="display:none"></div>
 </div>
@@ -9699,6 +9764,7 @@ function renderLeyendaOrigen(){
 }
 
 function renderAgenda(){
+  if(window.L3D&&L3D.on){ L3D.actualizar(); return; }
   renderLeyendaOrigen();
   const fecha=document.getElementById('ag-fecha').value||ahoraEnChile().fecha;
   document.getElementById('ag-fecha').value=fecha;

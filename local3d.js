@@ -1,0 +1,365 @@
+// Local en vivo: maqueta 3D del local con el estado de cada sillón según la
+// agenda de HOY (libre, llega alguien, ocupado, pagado, no disponible).
+//
+// Vive dentro de la Agenda (botón «Local en vivo»). Three.js se carga recién
+// cuando alguien abre la vista, así el panel no carga 600 KB que casi nunca usa.
+//
+// El plano es paramétrico: un local largo con la vitrina a la calle, los
+// sillones con espejo en arco contra una pared, la espera al frente en la otra,
+// y al fondo la recepción y el lavado. Es el local de Essentials (Talagante) y
+// sirve igual de base para cualquier barbería; lo que cambia por negocio es la
+// cantidad de sillones y qué profesional usa cada uno (plano_local en barberias,
+// con respaldo en este equipo si esa columna todavía no existe).
+(function(){
+  const THREE_URL='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
+  const COLOR={ libre:'#3fae76', llega:'#e0a040', ocupado:'#4a7de0', pagado:'#8b6cf0', fuera:'#8a8f96' };
+  const TEXTO={ libre:'Libre', llega:'Llega alguien', ocupado:'Ocupado', pagado:'Pagado', fuera:'No disponible' };
+  // Locales cuyo plano ya está levantado con fotos.
+  const BASES={ '1f97f706-4fcc-4965-a49c-9d29c2b94bbe':{ sillones:3 } };
+
+  const L3={ on:false, three:null, scene:null, cam:null, ren:null, wrap:null, sillas:[], etiquetas:[], sel:null,
+    az:-0.62, el:0.78, zoom:1, raf:0, timer:0, estados:{}, plano:null, cargando:null, dim:null };
+  window.L3D=L3;
+
+  // ─── Plano ───────────────────────────────────────────────────────────────
+  function claveLocal(){ return 'plano-local-'+(S.barberia&&S.barberia.id||''); }
+  function planoActual(){
+    const activos=(S.barberos||[]).filter(b=>b.activo!==false).map(b=>b.nombre);
+    let p=(S.barberia&&S.barberia.plano_local)||null;
+    if(!p){ try{ p=JSON.parse(localStorage.getItem(claveLocal())||'null'); }catch(e){ p=null; } }
+    const base=BASES[S.barberia&&S.barberia.id]||{};
+    const n=Math.max(1,Math.min(6,(p&&p.sillones)||base.sillones||activos.length||3));
+    const asig=[];
+    for(let i=0;i<n;i++){
+      const g=p&&Array.isArray(p.asignados)?p.asignados[i]:undefined;
+      asig.push(g!==undefined?g:null);
+    }
+    // Sin asignación guardada: los activos en orden, uno por sillón.
+    if(!p||!Array.isArray(p.asignados)) activos.slice(0,n).forEach((nm,i)=>asig[i]=nm);
+    return { sillones:n, asignados:asig };
+  }
+  async function guardarPlano(p){
+    L3.plano=p;
+    try{ localStorage.setItem(claveLocal(),JSON.stringify(p)); }catch(e){}
+    try{
+      const {error}=await sb.from('barberias').update({plano_local:p}).eq('id',S.barberia.id);
+      if(!error&&S.barberia) S.barberia.plano_local=p;
+    }catch(e){}
+  }
+
+  // ─── Estado en vivo ──────────────────────────────────────────────────────
+  const aMin=h=>{ const m=/^(\d{1,2}):(\d{2})/.exec(String(h||'')); return m?(+m[1])*60+(+m[2]):null; };
+  const aHora=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  const primer=t=>String(t||'').trim().split(/\s+/)[0]||'';
+  function durDe(x){
+    if(+x.duracion_min>0) return +x.duracion_min;
+    const s=(S.servicios||[]).find(v=>v.id===x.servicio||v.nombre===x.servicio);
+    return (s&&+s.duracion_min)||45;
+  }
+  function nombreVisita(v){ const c=(S.clientes||[]).find(x=>x.id===v.cliente_id); return c?((c.nombre||'')+' '+(c.apellido||'')).trim():'Cliente'; }
+  function estadoDe(nombre){
+    const ahora=ahoraEnChile(), hoy=ahora.fecha, now=ahora.minutos;
+    const prof=(S.barberos||[]).find(b=>b.nombre===nombre);
+    if(!prof) return { k:'fuera', t:'Sin profesional', sub:'Asígnale a alguien este sillón' };
+    if(prof.activo===false) return { k:'fuera', t:'No disponible', sub:'Profesional inactivo' };
+    const res=(S.reservas||[]).filter(r=>r.fecha===hoy&&r.hora&&(r.barbero_nombre||'')===nombre&&!['Cancelada','No asistió'].includes(r.estado));
+    const vis=(S.visitas||[]).filter(v=>v.fecha===hoy&&v.hora&&(v.barbero_nombre||'')===nombre&&v.estado!=='Cancelada'&&
+      !res.some(r=>r.procesado&&aMin(r.hora)===aMin(v.hora)));
+    const items=[...res.map(r=>({ini:aMin(r.hora),fin:aMin(r.hora)+durDe(r),quien:nomRes(r)||'Cliente',pagado:!!r.procesado,r})),
+                 ...vis.map(v=>({ini:aMin(v.hora),fin:aMin(v.hora)+durDe(v),quien:nombreVisita(v),pagado:true,v}))]
+      .filter(x=>x.ini!==null).sort((a,b)=>a.ini-b.ini);
+    const cur=items.find(x=>x.ini<=now&&now<x.fin);
+    const sig=items.find(x=>x.ini>now);
+    const out={ items, cur, sig, prof };
+    if(cur) return Object.assign(out, cur.pagado
+      ? { k:'pagado', t:'Pagado · libera '+aHora(cur.fin), sub:cur.quien }
+      : { k:'ocupado', t:'Ocupado hasta '+aHora(cur.fin), sub:cur.quien });
+    const hor=prof.sucursal_id&&typeof horarioDeSuc==='function'?horarioDeSuc(prof.sucursal_id):S.horario;
+    const banda=agendaBandas(hoy,hor,S.bloqueos,prof.id,now,now+1)[0];
+    if(banda) return Object.assign(out,{ k:'fuera', t:banda.texto, sub:sig?'Próxima '+aHora(sig.ini)+' · '+primer(sig.quien):'' });
+    if(sig&&sig.ini-now<=15) return Object.assign(out,{ k:'llega', t:'Llega a las '+aHora(sig.ini), sub:sig.quien });
+    return Object.assign(out,{ k:'libre', t:'Libre', sub:sig?'Próxima '+aHora(sig.ini)+' · '+primer(sig.quien):'Sin más horas hoy' });
+  }
+
+  // ─── Escena ──────────────────────────────────────────────────────────────
+  function cargarThree(){
+    if(window.THREE) return Promise.resolve(window.THREE);
+    if(L3.cargando) return L3.cargando;
+    L3.cargando=new Promise((ok,mal)=>{ const s=document.createElement('script'); s.src=THREE_URL; s.onload=()=>ok(window.THREE); s.onerror=()=>{ L3.cargando=null; mal(new Error('No se pudo cargar el 3D')); }; document.head.appendChild(s); });
+    return L3.cargando;
+  }
+  function texturaPiso(T){
+    const c=document.createElement('canvas'); c.width=512; c.height=512; const g=c.getContext('2d');
+    const tonos=['#d6d0c4','#cfc8bb','#dad5ca','#c9c2b4','#d2ccc0'];
+    const ancho=64;
+    for(let col=0;col<8;col++){
+      let y=-((col*97)%180);
+      while(y<512){ const largo=180+((col*53+y)%140); g.fillStyle=tonos[(col*3+Math.abs(Math.floor(y/37)))%tonos.length];
+        g.fillRect(col*ancho,y,ancho-2,largo-2); g.fillStyle='rgba(120,110,95,.08)';
+        for(let k=0;k<5;k++) g.fillRect(col*ancho+6+k*11,y+4,1,largo-10);
+        y+=largo; }
+    }
+    const t=new T.CanvasTexture(c); t.wrapS=t.wrapT=T.RepeatWrapping; t.colorSpace=T.SRGBColorSpace; t.anisotropy=4; return t;
+  }
+  function construir(){
+    const T=L3.three, n=L3.plano.sillones;
+    const W=4.6, PASO=2.4, Z0=2.2, Lr=Math.max(10.4, Z0+PASO*(n-1)+4.8);
+    L3.dim={W,L:Lr};
+    const scene=new T.Scene(); L3.scene=scene;
+    const mat={};
+    const M=(c,o={})=>{ const k=c+JSON.stringify(o); return mat[k]||(mat[k]=new T.MeshStandardMaterial(Object.assign({color:c,roughness:.8,metalness:0},o))); };
+    const caja=(w,h,d,c,x,y,z,o,padre)=>{ const m=new T.Mesh(new T.BoxGeometry(w,h,d),typeof c==='string'?M(c,o):c); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; (padre||scene).add(m); return m; };
+    const cil=(rt,rb,h,c,x,y,z,o,padre,seg)=>{ const m=new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg||28),typeof c==='string'?M(c,o):c); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; (padre||scene).add(m); return m; };
+
+    // Luz: cálida desde la vitrina, como en la tarde.
+    scene.add(new T.HemisphereLight('#f4f1ea','#5b5f55',1.05));
+    const sol=new T.DirectionalLight('#fff6e8',1.6); sol.position.set(W+5,9,-4); sol.castShadow=true;
+    sol.shadow.mapSize.set(1024,1024); const sc=sol.shadow.camera; sc.left=-9; sc.right=9; sc.top=9; sc.bottom=-9; sc.near=1; sc.far=30; sol.shadow.bias=-.0008; sol.shadow.radius=3;
+    sol.target.position.set(W/2,0,Lr/2); scene.add(sol,sol.target);
+
+    // Piso, zócalo y muros cortados a media altura (para ver adentro).
+    const tx=texturaPiso(T); tx.repeat.set(W/2.2,Lr/2.2);
+    const piso=new T.Mesh(new T.PlaneGeometry(W,Lr),new T.MeshStandardMaterial({map:tx,roughness:.9})); piso.rotation.x=-Math.PI/2; piso.position.set(W/2,0,Lr/2); piso.receiveShadow=true; scene.add(piso);
+    const muro='#a3a698', canto='#2b2e2a', H=.95;
+    caja(.12,H,Lr+.24,muro,-.06,H/2,Lr/2); caja(.12,.02,Lr+.24,canto,-.06,H+.01,Lr/2);
+    caja(.12,H,Lr+.24,muro,W+.06,H/2,Lr/2); caja(.12,.02,Lr+.24,canto,W+.06,H+.01,Lr/2);
+    // Muro del fondo con la puerta del baño.
+    const pX=2.55, pA=.82;
+    caja(pX,H,.12,muro,pX/2,H/2,Lr+.06); caja(W-pX-pA,H,.12,muro,pX+pA+(W-pX-pA)/2,H/2,Lr+.06);
+    caja(W+.24,.02,.12,canto,W/2,H+.01,Lr+.06);
+    caja(pA-.06,.04,.6,'#e8e6e0',pX+pA/2,.02,Lr+.32);
+    // Vitrina a la calle.
+    const vidrio=new T.MeshStandardMaterial({color:'#bcd6dc',transparent:true,opacity:.28,roughness:.05,metalness:.2});
+    caja(W,1.15,.04,vidrio,W/2,.575,-.02); caja(W+.24,.05,.07,'#1e201d',W/2,1.15,-.02); caja(W+.24,.05,.07,'#1e201d',W/2,.025,-.02);
+    caja(.06,1.15,.07,'#1e201d',W/2,.575,-.02);
+
+    // Sillones de corte contra la pared izquierda, mirando al espejo.
+    const arco=new T.Shape(); const aw=.42, ah=1.95;
+    arco.moveTo(-aw,0); arco.lineTo(aw,0); arco.lineTo(aw,ah-aw); arco.absarc(0,ah-aw,aw,0,Math.PI,false); arco.lineTo(-aw,0);
+    const geoArco=new T.ExtrudeGeometry(arco,{depth:.05,bevelEnabled:false});
+    const ins=new T.Shape(); const iw=.34, ih=1.84; ins.moveTo(-iw,.08); ins.lineTo(iw,.08); ins.lineTo(iw,ih-iw); ins.absarc(0,ih-iw,iw,0,Math.PI,false); ins.lineTo(-iw,.08);
+    const geoEsp=new T.ShapeGeometry(ins);
+    const capa=M('#3a3e44',{roughness:.95}), cromo=M('#cfd3d8',{metalness:.85,roughness:.25}), negro=M('#1d1f22',{roughness:.6});
+    L3.sillas=[];
+    for(let i=0;i<n;i++){
+      const z=Z0+i*PASO;
+      const panel=new T.Mesh(geoArco,M('#b6b9ad')); panel.rotation.y=Math.PI/2; panel.position.set(.02,0,z); panel.castShadow=true; scene.add(panel);
+      const esp=new T.Mesh(geoEsp,new T.MeshStandardMaterial({color:'#d9e1e2',metalness:.9,roughness:.12})); esp.rotation.y=Math.PI/2; esp.position.set(.075,0,z); scene.add(esp);
+      caja(.14,.03,.5,'#2a2c2e',.12,1.32,z+.75);
+      const g=new T.Group(); g.position.set(1.15,0,z); scene.add(g);
+      cil(.3,.32,.04,cromo,0,.02,0,null,g); cil(.05,.05,.42,cromo,0,.24,0,null,g);
+      caja(.5,.12,.5,negro,0,.5,0,null,g); caja(.1,.62,.5,negro,.24,.86,0,null,g);
+      caja(.5,.05,.08,negro,0,.68,.25,null,g); caja(.5,.05,.08,negro,0,.68,-.25,null,g);
+      caja(.06,.04,.34,cromo,-.42,.2,0,null,g);
+      // La capa del negocio encima, como en las fotos.
+      const cp=new T.Mesh(new T.BoxGeometry(.62,.72,.66),capa); cp.position.set(.03,.62,0); cp.castShadow=true; g.add(cp);
+      const cp2=new T.Mesh(new T.BoxGeometry(.16,.5,.62),capa); cp2.position.set(.26,1.06,0); cp2.castShadow=true; g.add(cp2);
+      // Aro de estado en el piso.
+      const aro=new T.Mesh(new T.RingGeometry(.52,.64,48),new T.MeshBasicMaterial({color:COLOR.libre,transparent:true,opacity:.95}));
+      aro.rotation.x=-Math.PI/2; aro.position.set(1.15,.012,z); scene.add(aro);
+      const halo=new T.Mesh(new T.CircleGeometry(.52,48),new T.MeshBasicMaterial({color:COLOR.libre,transparent:true,opacity:.18}));
+      halo.rotation.x=-Math.PI/2; halo.position.set(1.15,.011,z); scene.add(halo);
+      // Carro de herramientas.
+      const cx=.36, cz=z+.72; caja(.36,.04,.4,negro,cx,.82,cz); caja(.36,.04,.4,negro,cx,.5,cz); caja(.36,.04,.4,negro,cx,.18,cz);
+      [[-.16,-.18],[.16,-.18],[-.16,.18],[.16,.18]].forEach(([a,b])=>caja(.02,.82,.02,negro,cx+a,.43,cz+b));
+      caja(.08,.14,.08,'#c94b6d',cx-.08,.91,cz-.08); caja(.06,.18,.06,'#e8e4da',cx+.08,.93,cz+.06);
+      L3.sillas.push({ i, grupo:g, aro, halo, pos:new T.Vector3(1.15,1.55,z) });
+    }
+    // Plantas (monstera) entre los espejos y en la entrada.
+    const hoja=M('#3d7449',{roughness:.7}), hoja2=M('#4d8a57',{roughness:.7});
+    const planta=(x,z,alto)=>{ cil(.16,.12,.5,'#1c1d1f',x,.25,z,{roughness:.5}); for(let k=0;k<7;k++){ const a=k/7*Math.PI*2, r=.18+(k%3)*.06;
+      const h=new T.Mesh(new T.SphereGeometry(.2,10,8),k%2?hoja:hoja2); h.scale.set(1.1,.35,.75); h.position.set(x+Math.cos(a)*r,.55+alto*.5+(k%3)*.13,z+Math.sin(a)*r); h.rotation.set(.3,a,.4); h.castShadow=true; scene.add(h);} };
+    for(let i=0;i<n-1;i++) planta(.32,Z0+i*PASO+1.35,.6);
+    planta(.4,.45,.5);
+    caja(.36,.36,.36,'#b7b8b3',W-.32,.18,.4); caja(.36,.36,.36,'#b7b8b3',W-.32,.54,.4); planta(W-.32,.4,.9);
+
+    // Espera: sofá de tres cuerpos, mesita, perchero y sillón.
+    const tela=M('#7f838a',{roughness:1}), tela2=M('#8c9097',{roughness:1});
+    const sofa=(z0,largo)=>{ const x=W-.47; caja(.86,.38,largo,tela,x,.22,z0+largo/2); caja(.24,.46,largo,tela,x+.31,.62,z0+largo/2);
+      caja(.86,.5,.18,tela,x,.33,z0+.09); caja(.86,.5,.18,tela,x,.33,z0+largo-.09);
+      const cuerpos=Math.max(1,Math.round((largo-.36)/.66)); for(let k=0;k<cuerpos;k++){ const w=(largo-.36)/cuerpos; caja(.6,.1,w-.03,tela2,x-.08,.46,z0+.18+w*k+w/2); } };
+    sofa(1.0,2.3); cil(.2,.2,.04,'#2a2c2e',W-.45,.5,3.65); cil(.02,.02,.48,'#2a2c2e',W-.45,.25,3.65);
+    sofa(3.95,1.1);
+    const rx=W-.35, rz=5.45; caja(.03,1.5,.03,'#1d1f22',rx,.75,rz-.35); caja(.03,1.5,.03,'#1d1f22',rx,.75,rz+.35); caja(.03,.03,.74,'#1d1f22',rx,1.5,rz);
+    // Recepción: mesón negro en L con pasillo detrás, café y notebook.
+    const rz0=6.2, rz1=Math.min(Lr-1.1,rz0+3.6), mx=W-1.15;
+    caja(.42,1.05,rz1-rz0,negro,mx,.525,(rz0+rz1)/2); caja(1.37,1.05,.42,negro,W-.685,.525,rz0+.21);
+    caja(.5,.03,rz1-rz0-.4,'#2c2f33',mx,1.065,(rz0+rz1)/2+.2);
+    caja(.34,.02,.24,'#c9ccd0',mx+.05,1.09,rz0+1.6,{metalness:.6,roughness:.3}); caja(.34,.22,.02,'#2b3340',mx+.05,1.2,rz0+1.72);
+    caja(.42,.82,rz1-rz0-1,'#3a3c40',W-.24,.41,(rz0+rz1)/2+.5); caja(.2,.34,.2,'#222',W-.24,.99,rz0+1.3); caja(.16,.26,.18,'#d9d6d0',W-.24,.95,rz0+2);
+    cil(.2,.2,.08,'#2f5fae',W-.62,.62,rz0+2.4); cil(.03,.03,.58,'#222',W-.62,.3,rz0+2.4);
+    // Lavado al fondo, junto a la pared de los sillones.
+    const lz=Math.min(Lr-1.3,Z0+(n-1)*PASO+2.25);
+    caja(.5,.82,.6,'#f1f0ec',.3,.41,lz,{roughness:.4}); cil(.2,.14,.08,'#ffffff',.32,.85,lz,{roughness:.3});
+    caja(.7,.42,.56,'#1a1b1d',.95,.4,lz); caja(.6,.12,.56,'#1a1b1d',1.55,.32,lz); caja(.06,.06,.6,'#8a5a3a',.95,.66,lz-.3); caja(.06,.06,.6,'#8a5a3a',.95,.66,lz+.3);
+    caja(.06,.55,.95,'#151617',.05,1.85,lz-.95);
+
+    L3.zonas=[
+      { t:'Entrada', p:new T.Vector3(W/2,.05,-.35) },
+      { t:'Espera', p:new T.Vector3(W-.5,1.05,2.1) },
+      { t:'Recepción', p:new T.Vector3(W-.75,1.35,rz0+.2) },
+      { t:'Lavado', p:new T.Vector3(.9,1.05,lz) },
+      { t:'Baño', p:new T.Vector3(pX+pA/2,1.05,Lr+.1) },
+    ];
+  }
+
+  function camara(){
+    const T=L3.three, w=L3.wrap.clientWidth||600, h=L3.wrap.clientHeight||400, {W,L}=L3.dim;
+    const asp=w/h, alto=Math.max(L*.62,(L*.95)/asp)/L3.zoom;
+    if(!L3.cam) L3.cam=new T.OrthographicCamera(-1,1,1,-1,.1,100);
+    const c=L3.cam; c.left=-alto*asp/2; c.right=alto*asp/2; c.top=alto/2; c.bottom=-alto/2; c.updateProjectionMatrix();
+    const d=30, cx=W/2, cz=L/2;
+    c.position.set(cx+d*Math.cos(L3.el)*Math.sin(L3.az), d*Math.sin(L3.el), cz-d*Math.cos(L3.el)*Math.cos(L3.az));
+    c.lookAt(cx,0,cz);
+    L3.ren.setSize(w,h,false);
+  }
+
+  // ─── Etiquetas HTML sobre el 3D ──────────────────────────────────────────
+  function crearEtiquetas(){
+    const capa=L3.wrap.querySelector('.l3-capa'); capa.innerHTML='';
+    L3.etiquetas=[];
+    (L3.zonas||[]).forEach(z=>{ const el=document.createElement('span'); el.className='l3-zona'; el.textContent=z.t; capa.appendChild(el); L3.etiquetas.push({el,p:z.p}); });
+    L3.sillas.forEach(s=>{ const el=document.createElement('button'); el.type='button'; el.className='l3-chip'; el.onclick=()=>seleccionar(s.i); capa.appendChild(el); s.chip=el; L3.etiquetas.push({el,p:s.pos,silla:true}); });
+  }
+  function moverEtiquetas(){
+    const w=L3.wrap.clientWidth, h=L3.wrap.clientHeight, v=new L3.three.Vector3();
+    L3.etiquetas.forEach(e=>{ v.copy(e.p).project(L3.cam); e.el.style.transform=`translate(${((v.x+1)/2*w).toFixed(1)}px,${((1-v.y)/2*h).toFixed(1)}px) translate(-50%,-100%)`; });
+  }
+
+  // ─── Pintar estados ──────────────────────────────────────────────────────
+  function pintar(){
+    if(!L3.on) return;
+    const asig=L3.plano.asignados;
+    L3.estados={};
+    L3.sillas.forEach(s=>{
+      const nom=asig[s.i]; const e=nom?estadoDe(nom):{k:'fuera',t:'Sin profesional',sub:'Toca para asignar'};
+      L3.estados[s.i]=e;
+      s.aro.material.color.set(COLOR[e.k]); s.halo.material.color.set(COLOR[e.k]);
+      s.chip.className='l3-chip l3-'+e.k+(L3.sel===s.i?' sel':'');
+      s.chip.innerHTML=`<b>P${s.i+1}</b><span><strong>${escHtml(nom||'Sin asignar')}</strong><small>${escHtml(e.t)}</small>${e.sub?`<small class="l3-sub">${escHtml(e.sub)}</small>`:''}</span>`;
+    });
+    const ahora=ahoraEnChile();
+    const reloj=document.getElementById('l3-reloj'); if(reloj) reloj.textContent='Ahora · '+aHora(ahora.minutos);
+    // Lista al costado: todos los profesionales activos, tengan sillón o no.
+    const lista=document.getElementById('l3-lista'); if(lista){
+      const activos=(S.barberos||[]).filter(b=>b.activo!==false);
+      lista.innerHTML=activos.map(b=>{ const i=asig.indexOf(b.nombre); const e=estadoDe(b.nombre);
+        return `<button type="button" class="l3-fila${L3.sel!==null&&asig[L3.sel]===b.nombre?' sel':''}" onclick="${i>=0?`L3D.seleccionar(${i})`:`L3D.seleccionarProf('${escHtml(b.nombre).replace(/'/g,'&#39;')}')`}">
+          <i style="background:${COLOR[e.k]}"></i><span><strong>${escHtml(b.nombre)}</strong><small>${escHtml(e.t)}${e.sub?' · '+escHtml(e.sub):''}</small></span><em>${i>=0?'P'+(i+1):'Sin sillón'}</em></button>`; }).join('')||'<div class="empty">Agrega profesionales en Equipo.</div>';
+    }
+    const cuenta={}; Object.values(L3.estados).forEach(e=>cuenta[e.k]=(cuenta[e.k]||0)+1);
+    const res=document.getElementById('l3-resumen'); if(res) res.innerHTML=['libre','llega','ocupado','pagado','fuera'].filter(k=>cuenta[k]).map(k=>`<span><i style="background:${COLOR[k]}"></i>${cuenta[k]} ${TEXTO[k].toLowerCase()}</span>`).join('');
+    detalle();
+    pedirCuadro();
+  }
+  function detalle(){
+    const box=document.getElementById('l3-detalle'); if(!box) return;
+    if(L3.sel===null){ box.hidden=true; return; }
+    const i=L3.sel, nom=L3.plano.asignados[i], e=L3.estados[i]||{k:'fuera',t:''};
+    const hoy=ahoraEnChile();
+    const prox=(e.items||[]).filter(x=>x.fin>hoy.minutos).slice(0,4);
+    const opciones=['<option value="">Sin asignar</option>'].concat((S.barberos||[]).filter(b=>b.activo!==false).map(b=>`<option${b.nombre===nom?' selected':''}>${escHtml(b.nombre)}</option>`)).join('');
+    let acciones='';
+    if(e.cur&&e.cur.r&&!e.cur.r.procesado) acciones+=`<button class="btn btn-primary btn-sm" onclick="abrirCobro('${e.cur.r.id}')">Cobrar a ${escHtml(primer(e.cur.quien))}</button>`;
+    else if(e.k==='llega'&&e.sig&&e.sig.r&&!e.sig.r.procesado) acciones+=`<button class="btn btn-primary btn-sm" onclick="abrirCobro('${e.sig.r.id}')">Atender a ${escHtml(primer(e.sig.quien))}</button>`;
+    if(nom&&(e.k==='libre'||e.k==='pagado')) acciones+=`<button class="btn btn-ghost btn-sm" onclick="L3D.agendarAhora(${i})">Agendar aquí</button>`;
+    if(nom) acciones+=`<button class="btn btn-ghost btn-sm" onclick="L3D.verAgenda(${i})">Ver su agenda</button>`;
+    box.hidden=false;
+    box.innerHTML=`<div class="l3-det-top"><span class="l3-dot" style="background:${COLOR[e.k]}"></span><div><strong>Sillón ${i+1}${nom?' · '+escHtml(nom):''}</strong><small>${escHtml(e.t)}${e.sub?' · '+escHtml(e.sub):''}</small></div><button class="xbtn" onclick="L3D.seleccionar(null)" aria-label="Cerrar">×</button></div>
+      ${prox.length?`<ul class="l3-prox">${prox.map(x=>`<li><b>${aHora(x.ini)}</b>${escHtml(x.quien)}${x.pagado?' <em>pagado</em>':''}</li>`).join('')}</ul>`:''}
+      <div class="l3-acc">${acciones}</div>
+      <label class="l3-asig">Este sillón lo usa <select onchange="L3D.asignar(${i},this.value)">${opciones}</select></label>`;
+  }
+
+  // ─── Interacción ─────────────────────────────────────────────────────────
+  function seleccionar(i){ L3.sel=(i===L3.sel)?null:i; pintar(); }
+  L3.seleccionar=seleccionar;
+  L3.seleccionarProf=nombre=>{ const libre=L3.plano.asignados.indexOf(null); notify(libre>=0?`Toca el sillón ${libre+1} y elige a ${nombre}`:`${nombre} no tiene sillón: toca uno y cámbialo`,'warn'); if(libre>=0) seleccionar(libre); };
+  L3.asignar=async(i,nombre)=>{
+    const p={sillones:L3.plano.sillones,asignados:L3.plano.asignados.slice()};
+    const antes=p.asignados.indexOf(nombre); if(nombre&&antes>=0&&antes!==i) p.asignados[antes]=null;
+    p.asignados[i]=nombre||null; await guardarPlano(p); pintar();
+  };
+  L3.sillones=async(delta)=>{
+    const n=Math.max(1,Math.min(6,L3.plano.sillones+delta)); if(n===L3.plano.sillones) return;
+    const a=L3.plano.asignados.slice(0,n); while(a.length<n) a.push(null);
+    await guardarPlano({sillones:n,asignados:a}); L3.sel=null; reconstruir();
+  };
+  L3.agendarAhora=i=>{
+    const a=ahoraEnChile(), m=Math.ceil(a.minutos/15)*15;
+    crearReservaHora(a.fecha,aHora(m),L3.plano.asignados[i]);
+  };
+  L3.verAgenda=i=>{ document.getElementById('ag-profesional').value=L3.plano.asignados[i]||''; document.getElementById('ag-fecha').value=ahoraEnChile().fecha; L3.mostrar(false); };
+  L3.vista=modo=>{ if(modo==='reset'){ L3.az=-.62; L3.el=.78; L3.zoom=1; } else if(modo==='arriba'){ L3.el=1.5; L3.az=0; } camara(); pedirCuadro(); };
+
+  function eventos(){
+    const cv=L3.ren.domElement; let drag=null, movio=false; const ptrs=new Map(); let pinch=0;
+    cv.addEventListener('pointerdown',e=>{ ptrs.set(e.pointerId,e); cv.setPointerCapture(e.pointerId); drag={x:e.clientX,y:e.clientY,az:L3.az,el:L3.el}; movio=false; if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); } });
+    cv.addEventListener('pointermove',e=>{ if(!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,e);
+      if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); if(pinch){ L3.zoom=Math.max(.7,Math.min(2.6,L3.zoom*d/pinch)); pinch=d; camara(); pedirCuadro(); } movio=true; return; }
+      if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>4) movio=true;
+      L3.az=drag.az-dx*.008; L3.el=Math.max(.42,Math.min(1.5,drag.el+dy*.006)); camara(); pedirCuadro(); });
+    const fin=e=>{ ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=0;
+      if(drag&&!movio&&e.type==='pointerup') tocar(e); if(!ptrs.size) drag=null; };
+    cv.addEventListener('pointerup',fin); cv.addEventListener('pointercancel',fin);
+    cv.addEventListener('wheel',e=>{ e.preventDefault(); L3.zoom=Math.max(.7,Math.min(2.6,L3.zoom*(e.deltaY<0?1.1:.91))); camara(); pedirCuadro(); },{passive:false});
+    window.addEventListener('resize',()=>{ if(L3.on){ camara(); pedirCuadro(); } });
+  }
+  function tocar(e){
+    const T=L3.three, r=L3.ren.domElement.getBoundingClientRect();
+    const v=new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+    const rc=new T.Raycaster(); rc.setFromCamera(v,L3.cam);
+    const objs=[]; L3.sillas.forEach(s=>{ s.grupo.traverse(o=>{ if(o.isMesh){ o.userData.silla=s.i; objs.push(o);} }); s.halo.userData.silla=s.i; objs.push(s.halo); });
+    const hit=rc.intersectObjects(objs,false)[0];
+    if(hit) seleccionar(hit.object.userData.silla); else if(L3.sel!==null) seleccionar(L3.sel);
+  }
+
+  // ─── Cuadros ─────────────────────────────────────────────────────────────
+  // Se dibuja solo cuando algo cambia, más un pulso suave en los sillones
+  // ocupados mientras la vista está a la vista. Pestaña oculta = nada.
+  let pend=false;
+  function pedirCuadro(){ if(pend||!L3.on) return; pend=true; requestAnimationFrame(cuadro); }
+  function cuadro(t){
+    pend=false; if(!L3.on||!L3.ren) return;
+    let anima=false;
+    L3.sillas.forEach(s=>{ const k=(L3.estados[s.i]||{}).k; const sel=L3.sel===s.i;
+      const pulso=(k==='ocupado'||k==='llega')?.5+.5*Math.sin((t||0)/420):0;
+      s.halo.material.opacity=.14+pulso*.22+(sel?.22:0); s.aro.scale.setScalar(sel?1.12:1);
+      if(pulso) anima=true; });
+    L3.ren.render(L3.scene,L3.cam); moverEtiquetas();
+    if(anima&&!document.hidden&&!L3.quieto){ clearTimeout(L3.raf); L3.raf=setTimeout(pedirCuadro,66); }
+  }
+
+  function reconstruir(){
+    L3.plano=planoActual();
+    if(L3.scene){ L3.scene.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); }
+    construir(); camara(); crearEtiquetas(); pintar();
+  }
+
+  // ─── Entrada ─────────────────────────────────────────────────────────────
+  L3.mostrar=async function(on){
+    L3.on=!!on;
+    const caja=document.getElementById('local3d');
+    document.getElementById('p-agenda').classList.toggle('ag-modo-local',L3.on);
+    document.querySelectorAll('.ag-vista button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='local')===L3.on));
+    clearInterval(L3.timer);
+    if(!L3.on){ caja.hidden=true; renderAgenda(); return; }
+    caja.hidden=false;
+    L3.wrap=document.getElementById('l3-wrap');
+    if(!L3.ren){
+      L3.wrap.classList.add('cargando');
+      try{ L3.three=await cargarThree(); }
+      catch(e){ L3.wrap.classList.remove('cargando'); L3.wrap.querySelector('.l3-capa').innerHTML='<div class="empty" style="padding:40px">No se pudo cargar la vista 3D. Revisa tu conexión y vuelve a intentarlo.</div>'; return; }
+      const T=L3.three;
+      try{ L3.ren=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}); }
+      catch(e){ L3.wrap.classList.remove('cargando'); L3.wrap.querySelector('.l3-capa').innerHTML='<div class="empty" style="padding:40px">Este equipo no puede mostrar 3D. La lista de abajo igual muestra el estado de cada profesional.</div>'; L3.plano=planoActual(); L3.sillas=[]; pintar(); return; }
+      L3.ren.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); L3.ren.shadowMap.enabled=true; L3.ren.shadowMap.type=T.PCFSoftShadowMap;
+      L3.wrap.insertBefore(L3.ren.domElement,L3.wrap.firstChild); L3.wrap.classList.remove('cargando');
+      eventos(); reconstruir();
+    } else { camara(); pintar(); }
+    L3.timer=setInterval(()=>{ if(!document.hidden) pintar(); },30000);
+  };
+  L3.actualizar=()=>{ if(L3.on&&L3.ren) pintar(); };
+  L3.estadoDe=estadoDe; L3.planoActual=planoActual;
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) L3.actualizar(); });
+})();
