@@ -14,7 +14,7 @@ function datos(rol){ return {
  horario_negocio:[],
  visitas:[{id:'v1',barberia_id:BID,fecha:hoy,hora:hh(minCL-5),cliente_id:'c1',barbero_nombre:'Felipe',servicio:'Corte',valor:15000,estado:'Atendida'}],
  reservas:[
-  {id:'r1',barberia_id:BID,fecha:hoy,hora:hh(minCL-10),nombre_cliente:'Luis Soto',whatsapp_cliente:'+56911111111',barbero_nombre:'Mario',servicio:'Corte',estado:'Pendiente',procesado:false},
+  {id:'r1',barberia_id:BID,fecha:hoy,hora:hh(minCL-10),nombre_cliente:'Luis Soto',whatsapp_cliente:'+56911111111',barbero_nombre:'Mario',servicio:'Corte',estado:'En curso',procesado:false},
   {id:'r2',barberia_id:BID,fecha:hoy,hora:hh(minCL+10),nombre_cliente:'Pedro Rojas',whatsapp_cliente:'+56922222222',barbero_nombre:'Diego',servicio:'Corte',estado:'Pendiente',procesado:false}],
 };}
 const res=[]; const ok=(n,c,extra)=>{res.push((c?'OK    ':'FALLO ')+n+(c?'':'  -> '+JSON.stringify(extra)));};
@@ -62,14 +62,22 @@ async function sesion(rol,signupFalla){
  // Pixeles: el canvas dibujó algo
  const px=await p.evaluate(()=>{ const c=L3D.ren.domElement; const g=document.createElement('canvas'); g.width=c.width; g.height=c.height; const x=g.getContext('2d'); x.drawImage(c,0,0); const d=x.getImageData(0,0,g.width,g.height).data; let n=0; for(let i=3;i<d.length;i+=400) if(d[i]>0) n++; return n; });
  ok('El 3D se dibuja',px>200,px);
- const fig=await p.evaluate(()=>L3D.sillas.map(s=>s.barbero.visible));
- ok('Barbero y cliente aparecen solo en el sillón que está atendiendo',fig[0]===true&&fig[1]===false&&fig[2]===false,fig);
+ const fig=await p.evaluate(()=>({b:L3D.sillas.map(s=>s.barbero.g.visible),c:L3D.sillas.map(s=>s.cliente.visible),esp:L3D.asientos.filter(a=>a.g.visible).length}));
+ ok('Barberos en su sillón; cliente sentado solo donde se atiende; 1 esperando en el sofá',fig.b.every(Boolean)&&fig.c[0]&&!fig.c[1]&&!fig.c[2]&&fig.esp===1,fig);
  const ley=await p.evaluate(()=>document.querySelector('.l3-leyenda')?.innerText||'');
  ok('Leyenda de colores visible',/Libre/.test(ley)&&/Llega/.test(ley)&&/Ocupado/.test(ley)&&/Pagado/.test(ley)&&/No disponible/.test(ley),ley);
  // Tocar sillón -> detalle con Cobrar
  await p.click('.l3-chip >> nth=0'); await p.waitForTimeout(200);
  const d=await p.evaluate(()=>({h:document.getElementById('l3-detalle').hidden,t:document.getElementById('l3-detalle').innerText}));
  ok('Detalle del sillón con Cobrar a Luis',!d.h&&/Sillón 1/.test(d.t)&&/Cobrar a Luis/.test(d.t),d);
+ // Sin marcar «Llegó», a los 10 minutos pregunta; el botón Llegó lo pasa a ocupado
+ const q=await p.evaluate(()=>{ const r=S.reservas.find(x=>x.id==='r1'); r.estado='Pendiente'; const e=L3D.estadoDe('Mario'); return {k:e.k,t:e.t}; });
+ ok('Sin marcar, a los 10 min pregunta «¿Llegó?»',q.k==='llega'&&/¿Llegó\?/.test(q.t),q);
+ await p.evaluate(()=>{ L3D.seleccionar(null); L3D.seleccionar(0); }); await p.waitForTimeout(200);
+ const btns=await p.evaluate(()=>document.getElementById('l3-detalle').innerText);
+ ok('El detalle ofrece «Llegó» y «No vino»',/Llegó Luis/.test(btns)&&/No vino/.test(btns),btns);
+ await p.click('#l3-detalle button:has-text("Llegó")'); await p.waitForTimeout(400);
+ ok('Al marcar Llegó queda ocupado',await p.evaluate(()=>S.reservas.find(x=>x.id==='r1').estado==='En curso'&&L3D.estadoDe('Mario').k==='ocupado'));
  // Reasignar sillón 3 a Nico
  await p.selectOption('.l3-asig select','Nico'); await p.waitForTimeout(400);
  const a=await p.evaluate(()=>({asig:L3D.plano.asignados,chip:document.querySelectorAll('.l3-chip')[0].innerText}));

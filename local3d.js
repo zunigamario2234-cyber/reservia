@@ -68,12 +68,19 @@
     const items=[...res.map(r=>({ini:aMin(r.hora),fin:aMin(r.hora)+durDe(r),quien:nomRes(r)||'Cliente',pagado:!!r.procesado,r})),
                  ...vis.map(v=>({ini:aMin(v.hora),fin:aMin(v.hora)+durDe(v),quien:nombreVisita(v),pagado:true,v}))]
       .filter(x=>x.ini!==null).sort((a,b)=>a.ini-b.ini);
-    const cur=items.find(x=>x.ini<=now&&now<x.fin);
-    const sig=items.find(x=>x.ini>now);
+    // Alguien marcó «Llegó» (estado En curso): está ocupado, sea la hora que sea.
+    const enCurso=items.find(x=>x.r&&!x.pagado&&x.r.estado==='En curso');
+    const cur=enCurso||items.find(x=>x.ini<=now&&now<x.fin);
+    const sig=items.find(x=>x.ini>now&&x!==cur);
     const out={ items, cur, sig, prof };
-    if(cur) return Object.assign(out, cur.pagado
-      ? { k:'pagado', t:'Pagado · libera '+aHora(cur.fin), sub:cur.quien }
-      : { k:'ocupado', t:'Ocupado hasta '+aHora(cur.fin), sub:cur.quien });
+    if(cur&&cur.pagado) return Object.assign(out,{ k:'pagado', t:'Pagado · libera '+aHora(cur.fin), sub:cur.quien });
+    if(cur&&enCurso) return Object.assign(out,{ k:'ocupado', t:now<cur.fin?'Ocupado hasta '+aHora(cur.fin):'Atendiendo, ya pasó la hora', sub:cur.quien });
+    if(cur){
+      // Nadie marcó que llegó: los primeros 10 minutos se asume que sí; después
+      // se pregunta, para que recepción revise.
+      if(now-cur.ini>=10) return Object.assign(out,{ k:'llega', t:'¿Llegó? Cita de las '+aHora(cur.ini), sub:cur.quien, preguntar:true });
+      return Object.assign(out,{ k:'ocupado', t:'Ocupado hasta '+aHora(cur.fin), sub:cur.quien });
+    }
     const hor=prof.sucursal_id&&typeof horarioDeSuc==='function'?horarioDeSuc(prof.sucursal_id):S.horario;
     const banda=agendaBandas(hoy,hor,S.bloqueos,prof.id,now,now+1)[0];
     if(banda) return Object.assign(out,{ k:'fuera', t:banda.texto, sub:sig?'Próxima '+aHora(sig.ini)+' · '+primer(sig.quien):'' });
@@ -90,7 +97,7 @@
   }
   function texturaPiso(T){
     const c=document.createElement('canvas'); c.width=512; c.height=512; const g=c.getContext('2d');
-    const tonos=['#d6d0c4','#cfc8bb','#dad5ca','#c9c2b4','#d2ccc0'];
+    const tonos=['#c9c2b5','#c2bbad','#cdc7bb','#bcb5a6','#c5bfb2'];
     const ancho=64;
     for(let col=0;col<8;col++){
       let y=-((col*97)%180);
@@ -111,9 +118,29 @@
     const caja=(w,h,d,c,x,y,z,o,padre)=>{ const m=new T.Mesh(new T.BoxGeometry(w,h,d),typeof c==='string'?M(c,o):c); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; (padre||scene).add(m); return m; };
     const cil=(rt,rb,h,c,x,y,z,o,padre,seg)=>{ const m=new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg||28),typeof c==='string'?M(c,o):c); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; (padre||scene).add(m); return m; };
 
+    const POLERAS=['#ece9e2','#1f2a24','#8a9a86','#2b3a52','#b45a3c','#5d4b73'];
+    // Persona sencilla de formas redondas: de pie (barbero) o sentada (espera).
+    function persona(o){
+      const g=new T.Group(); const piel=M(o.piel||'#c79a78',{roughness:.65}), pol=M(o.polera,{roughness:.85}), pan=M('#26303b',{roughness:.9}), pelo=M('#1b1a19',{roughness:.8});
+      const add=(geo,mat,x,y,z,rx,ry,rz,padre)=>{ const m=new T.Mesh(geo,mat); m.position.set(x,y,z); if(rx||ry||rz) m.rotation.set(rx||0,ry||0,rz||0); m.castShadow=true; (padre||g).add(m); return m; };
+      const pie=new T.CapsuleGeometry(.07,.6,4,10), brazoG=new T.CapsuleGeometry(.05,.4,4,8);
+      if(o.sentado){ add(new T.CapsuleGeometry(.075,.36,4,8),pan,-.09,.5,.18,Math.PI/2); add(new T.CapsuleGeometry(.075,.36,4,8),pan,.09,.5,.18,Math.PI/2);
+        add(new T.CapsuleGeometry(.065,.3,4,8),pan,-.09,.27,.38); add(new T.CapsuleGeometry(.065,.3,4,8),pan,.09,.27,.38); }
+      else { add(pie,pan,-.09,.4,0); add(pie,pan,.09,.4,0); }
+      const yT=o.sentado?.84:1.02;
+      const torso=add(new T.CapsuleGeometry(.17,.38,4,14),pol,0,yT,0); torso.scale.set(1,1,.7);
+      const cab=add(new T.SphereGeometry(.115,18,14),piel,0,yT+.45,.02);
+      add(new T.SphereGeometry(.122,18,10,0,Math.PI*2,0,Math.PI/2.1),pelo,0,yT+.47,-.005);
+      const hombro=(dx)=>{ const h=new T.Group(); h.position.set(dx,yT+.2,0); g.add(h); add(brazoG,pol,0,-.2,.08,-.55,0,0,h); add(new T.SphereGeometry(.048,10,8),piel,0,-.38,.2,0,0,0,h); return h; };
+      return { g, cab, bI:hombro(-.22), bD:hombro(.22), torso, yT };
+    }
     // Luz: cálida desde la vitrina, como en la tarde.
-    scene.add(new T.HemisphereLight('#f4f1ea','#5b5f55',1.05));
-    const sol=new T.DirectionalLight('#fff6e8',1.6); sol.position.set(W+5,9,-4); sol.castShadow=true;
+    scene.add(new T.HemisphereLight('#f4f1ea','#5b5f55',.55));
+    // Reflejos: un "estudio" con paneles de luz, para que espejos y cromados brillen.
+    if(L3.ren){ try{ const est=new T.Scene(); est.background=new T.Color('#3a3d39');
+      [[0,6,0,10,.3,10],[-6,3,0,.3,3,8],[6,3,0,.3,3,8],[0,3,-6,8,3,.3]].forEach(([x,y,z,w,h,d],k)=>{ const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:k?'#d8d4cc':'#ffffff'})); m.position.set(x,y,z); est.add(m); });
+      const pm=new T.PMREMGenerator(L3.ren); scene.environment=pm.fromScene(est,.04).texture; pm.dispose(); }catch(e){} }
+    const sol=new T.DirectionalLight('#fff6e8',1.35); sol.position.set(W+5,9,-4); sol.castShadow=true;
     sol.shadow.mapSize.set(1024,1024); const sc=sol.shadow.camera; sc.left=-9; sc.right=9; sc.top=9; sc.bottom=-9; sc.near=1; sc.far=30; sol.shadow.bias=-.0008; sol.shadow.radius=3;
     sol.target.position.set(W/2,0,Lr/2); scene.add(sol,sol.target);
 
@@ -145,12 +172,20 @@
     const geoArco=new T.ExtrudeGeometry(arco,{depth:.05,bevelEnabled:false});
     const ins=new T.Shape(); const iw=.34, ih=1.84; ins.moveTo(-iw,.08); ins.lineTo(iw,.08); ins.lineTo(iw,ih-iw); ins.absarc(0,ih-iw,iw,0,Math.PI,false); ins.lineTo(-iw,.08);
     const geoEsp=new T.ShapeGeometry(ins);
+    const matEsp=new T.MeshStandardMaterial({color:'#e7eeee',metalness:1,roughness:.04});
+    const marcaCv=document.createElement('canvas'); marcaCv.width=512; marcaCv.height=112; { const g2=marcaCv.getContext('2d'); g2.clearRect(0,0,512,112); g2.fillStyle='rgba(40,44,42,.78)'; g2.font='600 64px Georgia, serif'; g2.textAlign='center'; g2.textBaseline='middle';
+      const nm=String((S.barberia&&S.barberia.nombre)||'').trim().split(/\s+/)[0].toUpperCase().slice(0,12); try{ g2.letterSpacing='8px'; }catch(e){} g2.fillText(nm,256,60); }
+    const texMarca=new T.CanvasTexture(marcaCv); texMarca.colorSpace=T.SRGBColorSpace;
+    const matMarca=new T.MeshBasicMaterial({map:texMarca,transparent:true,depthWrite:false});
     const capa=M('#3a3e44',{roughness:.95}), cromo=M('#cfd3d8',{metalness:.85,roughness:.25}), negro=M('#1d1f22',{roughness:.6});
     L3.sillas=[];
     for(let i=0;i<n;i++){
       const z=Z0+i*PASO;
       const panel=new T.Mesh(geoArco,M('#b6b9ad')); panel.rotation.y=Math.PI/2; panel.position.set(.02,0,z); panel.castShadow=true; scene.add(panel);
-      const esp=new T.Mesh(geoEsp,new T.MeshStandardMaterial({color:'#d9e1e2',metalness:.9,roughness:.12})); esp.rotation.y=Math.PI/2; esp.position.set(.075,0,z); scene.add(esp);
+      const esp=new T.Mesh(geoEsp,matEsp); esp.rotation.y=Math.PI/2; esp.position.set(.075,0,z); scene.add(esp);
+      const marca=new T.Mesh(new T.PlaneGeometry(.5,.11),matMarca); marca.rotation.y=Math.PI/2; marca.position.set(.081,1.55,z); scene.add(marca);
+      caja(.16,.025,.46,'#1d1f22',.1,1.95,z+.92);
+      [['#2c2c2c',.12],['#e9e4da',.16],['#3f6b4a',.1],['#c9a36b',.13]].forEach(([c,h],k)=>caja(.05,h,.05,c,.1,1.965+h/2,z+.74+k*.1,{roughness:.4}));
       caja(.14,.03,.5,'#2a2c2e',.12,1.32,z+.75);
       const g=new T.Group(); g.position.set(1.15,0,z); scene.add(g);
       cil(.3,.32,.04,cromo,0,.02,0,null,g); cil(.05,.05,.42,cromo,0,.24,0,null,g);
@@ -169,29 +204,29 @@
       const cx=.36, cz=z+.72; caja(.36,.04,.4,negro,cx,.82,cz); caja(.36,.04,.4,negro,cx,.5,cz); caja(.36,.04,.4,negro,cx,.18,cz);
       [[-.16,-.18],[.16,-.18],[-.16,.18],[.16,.18]].forEach(([a,b])=>caja(.02,.82,.02,negro,cx+a,.43,cz+b));
       caja(.08,.14,.08,'#c94b6d',cx-.08,.91,cz-.08); caja(.06,.18,.06,'#e8e4da',cx+.08,.93,cz+.06);
-      // Barbero de pie detrás del sillón y cliente sentado: aparecen solo
-      // mientras se está atendiendo.
-      const piel=M('#c79a78',{roughness:.7}), pelo=M('#1b1a19'), polera=M('#ece9e2',{roughness:.9}), pant=M('#2d3a4a',{roughness:.9});
-      const bb=new T.Group(); bb.position.set(1.15+.62,0,z+.1); bb.rotation.y=Math.PI/2; scene.add(bb);
-      const pierna=(dx)=>{ const m=new T.Mesh(new T.CapsuleGeometry(.075,.62,4,10),pant); m.position.set(dx,.4,0); m.castShadow=true; bb.add(m); };
-      pierna(-.09); pierna(.09);
-      const torso=new T.Mesh(new T.CapsuleGeometry(.17,.42,4,12),polera); torso.position.set(0,1.02,0); torso.scale.set(1,1,.72); torso.castShadow=true; bb.add(torso);
-      const cab=new T.Mesh(new T.SphereGeometry(.115,16,12),piel); cab.position.set(0,1.47,.02); cab.castShadow=true; bb.add(cab);
-      const gorro=new T.Mesh(new T.SphereGeometry(.12,16,10,0,Math.PI*2,0,Math.PI/2.1),pelo); gorro.position.set(0,1.49,0); bb.add(gorro);
-      const brazo=(dx)=>{ const h=new T.Group(); h.position.set(dx,1.22,0); bb.add(h);
-        const a=new T.Mesh(new T.CapsuleGeometry(.055,.42,4,8),polera); a.position.set(0,-.18,.1); a.rotation.x=-.75; a.castShadow=true; h.add(a);
-        const mano=new T.Mesh(new T.SphereGeometry(.05,10,8),piel); mano.position.set(0,-.33,.27); h.add(mano); return h; };
-      const bI=brazo(-.22), bD=brazo(.22);
+      // Barbero (cortando detrás del sillón o esperando al lado) y cliente sentado.
+      const bb=persona({polera:POLERAS[i%POLERAS.length]}); scene.add(bb.g);
       const cli=new T.Group(); cli.position.set(1.15,0,z); scene.add(cli);
-      const cc=new T.Mesh(new T.SphereGeometry(.11,16,12),piel); cc.position.set(-.02,1.12,0); cc.castShadow=true; cli.add(cc);
-      const cp3=new T.Mesh(new T.SphereGeometry(.115,16,10,0,Math.PI*2,0,Math.PI/2.2),M('#3b2a20')); cp3.position.set(-.02,1.14,0); cli.add(cp3);
-      bb.visible=cli.visible=false;
-      L3.sillas.push({ i, grupo:g, aro, halo, barbero:bb, brazos:[bI,bD], cliente:cli, pos:new T.Vector3(1.5,2.3,z) });
+      const cc=new T.Mesh(new T.SphereGeometry(.11,18,14),M('#d1a684',{roughness:.65})); cc.position.set(-.02,1.12,0); cc.castShadow=true; cli.add(cc);
+      const cp3=new T.Mesh(new T.SphereGeometry(.115,18,10,0,Math.PI*2,0,Math.PI/2.2),M('#3b2a20')); cp3.position.set(-.02,1.14,0); cli.add(cp3);
+      bb.g.visible=cli.visible=false;
+      L3.sillas.push({ i, z, grupo:g, aro, halo, barbero:bb, cliente:cli, pos:new T.Vector3(1.5,2.3,z) });
     }
+    // Luces LED lineales colgando, como las del local.
+    // Solo el brillo (sin la canaleta negra), para que desde arriba se lean como luz y no como palos.
+    const led=new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.92,toneMapped:false});
+    const halo2=new T.MeshBasicMaterial({color:'#dff1ff',transparent:true,opacity:.16,toneMapped:false,depthWrite:false});
+    for(let k=0;k<Math.floor(Lr/1.6);k++){ const zz=1+k*1.6; [W*.3,W*.7].forEach(xx=>{ const b=new T.Mesh(new T.BoxGeometry(1.15,.03,.06),led); b.position.set(xx,2.6,zz); scene.add(b);
+      const h=new T.Mesh(new T.BoxGeometry(1.3,.01,.26),halo2); h.position.set(xx,2.58,zz); scene.add(h); }); }
     // Plantas (monstera) entre los espejos y en la entrada.
-    const hoja=M('#3d7449',{roughness:.7}), hoja2=M('#4d8a57',{roughness:.7});
-    const planta=(x,z,alto)=>{ cil(.16,.12,.5,'#1c1d1f',x,.25,z,{roughness:.5}); for(let k=0;k<7;k++){ const a=k/7*Math.PI*2, r=.18+(k%3)*.06;
-      const h=new T.Mesh(new T.SphereGeometry(.2,10,8),k%2?hoja:hoja2); h.scale.set(1.1,.35,.75); h.position.set(x+Math.cos(a)*r,.55+alto*.5+(k%3)*.13,z+Math.sin(a)*r); h.rotation.set(.3,a,.4); h.castShadow=true; scene.add(h);} };
+    const hojaSh=new T.Shape(); hojaSh.moveTo(0,0); hojaSh.bezierCurveTo(.16,.04,.2,.22,.02,.36); hojaSh.bezierCurveTo(-.2,.22,-.16,.04,0,0);
+    const geoHoja=new T.ShapeGeometry(hojaSh,6);
+    const verdes=[M('#2f6b3e',{roughness:.6,side:T.DoubleSide}),M('#3f8150',{roughness:.6,side:T.DoubleSide}),M('#4f9460',{roughness:.6,side:T.DoubleSide})];
+    const planta=(x,z,alto)=>{ cil(.15,.11,.48,'#1c1d1f',x,.24,z,{roughness:.45}); const n2=9+Math.round(alto*4);
+      for(let k=0;k<n2;k++){ const a=k*2.399, h=.5+alto*(.3+.7*((k*37)%10)/10);
+        const tallo=new T.Mesh(new T.CylinderGeometry(.008,.01,h-.45,5),verdes[0]); tallo.position.set(x+Math.cos(a)*.05,.45+(h-.45)/2,z+Math.sin(a)*.05); tallo.rotation.set(Math.sin(a)*.25,0,-Math.cos(a)*.25); scene.add(tallo);
+        const hj=new T.Mesh(geoHoja,verdes[k%3]); hj.scale.setScalar(.9+((k*13)%5)*.12); hj.position.set(x+Math.cos(a)*(.12+h*.12),h,z+Math.sin(a)*(.12+h*.12));
+        hj.rotation.set(-1.0-((k*7)%4)*.12,-a+Math.PI/2,0,'YXZ'); hj.castShadow=true; scene.add(hj); } };
     for(let i=0;i<n-1;i++) planta(.32,Z0+i*PASO+1.35,.6);
     planta(.4,.45,.5);
     caja(.36,.36,.36,'#b7b8b3',W-.32,.18,.4); caja(.36,.36,.36,'#b7b8b3',W-.32,.54,.4); planta(W-.32,.4,.9);
@@ -203,6 +238,7 @@
       const cuerpos=Math.max(1,Math.round((largo-.36)/.66)); for(let k=0;k<cuerpos;k++){ const w=(largo-.36)/cuerpos; caja(.6,.1,w-.03,tela2,x-.08,.46,z0+.18+w*k+w/2); } };
     sofa(1.0,2.3); cil(.2,.2,.04,'#2a2c2e',W-.45,.5,3.65); cil(.02,.02,.48,'#2a2c2e',W-.45,.25,3.65);
     sofa(3.95,1.1);
+    L3.asientos=[[W-.5,1.55],[W-.5,2.25],[W-.5,2.95],[W-.5,4.5]].map(([x,z])=>{ const p=persona({sentado:true,polera:['#5b6f8c','#8c5b5b','#6d7f5e','#c7b48a'][Math.round(z)%4]}); p.g.position.set(x,0,z); p.g.rotation.y=-Math.PI/2; p.g.visible=false; scene.add(p.g); return p; });
     const rx=W-.35, rz=5.45; caja(.03,1.5,.03,'#1d1f22',rx,.75,rz-.35); caja(.03,1.5,.03,'#1d1f22',rx,.75,rz+.35); caja(.03,.03,.74,'#1d1f22',rx,1.5,rz);
     // Recepción: mesón negro en L con pasillo detrás, café y notebook.
     const rz0=6.2, rz1=Math.min(Lr-1.1,rz0+3.6), mx=W-1.15;
@@ -270,7 +306,11 @@
       const nom=asig[s.i]; const e=nom?estadoDe(nom):{k:'fuera',t:'Sin profesional',sub:'Toca para asignar'};
       L3.estados[s.i]=e;
       s.aro.material.color.set(COLOR[e.k]); s.halo.material.color.set(COLOR[e.k]);
-      if(s.barbero){ const at=e.k==='ocupado'; s.barbero.visible=s.cliente.visible=at; }
+      if(s.barbero){ const at=e.k==='ocupado', esta=nom&&e.k!=='fuera';
+        s.barbero.g.visible=!!esta; s.cliente.visible=at; s.cortando=at;
+        // Cortando: detrás del sillón mirándolo. Si no: de pie al lado, esperando.
+        if(at){ s.barbero.g.position.set(1.77,0,s.z+.1); s.barbero.g.rotation.y=-Math.PI/2; }
+        else { s.barbero.g.position.set(1.55,0,s.z-.72); s.barbero.g.rotation.y=-Math.PI/2-.9; } }
       s.chip.className='l3-chip l3-'+e.k+(L3.sel===s.i?' sel':'');
       s.chip.innerHTML=`<b>P${s.i+1}</b><span><strong>${escHtml(nom||'Sin asignar')}</strong><small>${escHtml(e.t)}</small>${e.sub?`<small class="l3-sub">${escHtml(e.sub)}</small>`:''}</span>`;
     });
@@ -283,6 +323,9 @@
         return `<button type="button" class="l3-fila${L3.sel!==null&&asig[L3.sel]===b.nombre?' sel':''}" onclick="${i>=0?`L3D.seleccionar(${i})`:`L3D.seleccionarProf('${escHtml(b.nombre).replace(/'/g,'&#39;')}')`}">
           <i style="background:${COLOR[e.k]}"></i><span><strong>${escHtml(b.nombre)}</strong><small>${escHtml(e.t)}${e.sub?' · '+escHtml(e.sub):''}</small></span><em>${i>=0?'P'+(i+1):'Sin sillón'}</em></button>`; }).join('')||'<div class="empty">Agrega profesionales en Equipo.</div>';
     }
+    // Clientes por llegar (o que llegaron y nadie marcó): sentados en la espera.
+    const esperando=Object.values(L3.estados).filter(e=>e.k==='llega').length;
+    (L3.asientos||[]).forEach((a,k)=>a.g.visible=k<esperando);
     const cuenta={}; Object.values(L3.estados).forEach(e=>cuenta[e.k]=(cuenta[e.k]||0)+1);
     const res=document.getElementById('l3-resumen'); if(res) res.innerHTML=['libre','llega','ocupado','pagado','fuera'].filter(k=>cuenta[k]).map(k=>`<span><i style="background:${COLOR[k]}"></i>${cuenta[k]} ${TEXTO[k].toLowerCase()}</span>`).join('');
     detalle();
@@ -296,8 +339,9 @@
     const prox=(e.items||[]).filter(x=>x.fin>hoy.minutos).slice(0,4);
     const opciones=['<option value="">Sin asignar</option>'].concat((S.barberos||[]).filter(b=>b.activo!==false).map(b=>`<option${b.nombre===nom?' selected':''}>${escHtml(b.nombre)}</option>`)).join('');
     let acciones='';
-    if(e.cur&&e.cur.r&&!e.cur.r.procesado) acciones+=`<button class="btn btn-primary btn-sm" onclick="abrirCobro('${e.cur.r.id}')">Cobrar a ${escHtml(primer(e.cur.quien))}</button>`;
-    else if(e.k==='llega'&&e.sig&&e.sig.r&&!e.sig.r.procesado) acciones+=`<button class="btn btn-primary btn-sm" onclick="abrirCobro('${e.sig.r.id}')">Atender a ${escHtml(primer(e.sig.quien))}</button>`;
+    const cita=(e.cur&&e.cur.r&&!e.cur.r.procesado&&e.cur.r.estado!=='En curso')?e.cur:(e.k==='llega'&&e.sig&&e.sig.r&&!e.sig.r.procesado?e.sig:null);
+    if(cita){ acciones+=`<button class="btn btn-primary btn-sm" onclick="L3D.marcar('${cita.r.id}','En curso')">Llegó ${escHtml(primer(cita.quien))}</button><button class="btn btn-ghost btn-sm" onclick="L3D.marcar('${cita.r.id}','No asistió')">No vino</button>`; }
+    if(e.cur&&e.cur.r&&!e.cur.r.procesado) acciones+=`<button class="btn ${cita?'btn-ghost':'btn-primary'} btn-sm" onclick="abrirCobro('${e.cur.r.id}')">Cobrar a ${escHtml(primer(e.cur.quien))}</button>`;
     if(nom&&(e.k==='libre'||e.k==='pagado')) acciones+=`<button class="btn btn-ghost btn-sm" onclick="L3D.agendarAhora(${i})">Agendar aquí</button>`;
     if(nom) acciones+=`<button class="btn btn-ghost btn-sm" onclick="L3D.verAgenda(${i})">Ver su agenda</button>`;
     box.hidden=false;
@@ -320,6 +364,12 @@
     const n=Math.max(1,Math.min(6,L3.plano.sillones+delta)); if(n===L3.plano.sillones) return;
     const a=L3.plano.asignados.slice(0,n); while(a.length<n) a.push(null);
     await guardarPlano({sillones:n,asignados:a}); L3.sel=null; reconstruir();
+  };
+  L3.marcar=async(id,estado)=>{
+    const r=(S.reservas||[]).find(x=>x.id===id); if(!r) return;
+    const {error}=await sb.from('reservas').update({estado}).eq('id',id).eq('procesado',false);
+    if(error){ notify(error.message,'err'); return; }
+    r.estado=estado; notify(estado==='En curso'?'Marcado: llegó ✓':'Marcado como No asistió'); pintar();
   };
   L3.agendarAhora=i=>{
     const a=ahoraEnChile(), m=Math.ceil(a.minutos/15)*15;
@@ -364,8 +414,12 @@
     L3.sillas.forEach(s=>{ const k=(L3.estados[s.i]||{}).k; const sel=L3.sel===s.i;
       const pulso=(k==='ocupado'||k==='llega')?.5+.5*Math.sin((t||0)/420):0;
       s.halo.material.opacity=.14+pulso*.22+(sel?.22:0); s.aro.scale.setScalar(sel?1.12:1);
-      if(s.barbero&&s.barbero.visible){ const f=(t||0)/260+s.i; s.brazos[1].rotation.x=Math.sin(f)*.28; s.brazos[0].rotation.x=Math.sin(f*.5)*.08; s.barbero.position.z=s.cliente.position.z+.1+Math.sin(f*.12)*.12; }
+      if(s.barbero&&s.barbero.g.visible){ const f=(t||0)/260+s.i*1.7, b=s.barbero;
+        if(s.cortando){ b.bD.rotation.x=-.5+Math.sin(f)*.3; b.bI.rotation.x=-.35+Math.sin(f*.5)*.1; b.g.position.z=s.z+.1+Math.sin(f*.11)*.14; b.cab.rotation.y=Math.sin(f*.2)*.25; }
+        else { b.bD.rotation.x=-.9; b.bI.rotation.x=0; b.cab.rotation.x=.35+Math.sin(f*.07)*.05; b.torso.scale.y=1+Math.sin(f*.3)*.012; }
+        anima=true; }
       if(pulso) anima=true; });
+    (L3.asientos||[]).forEach((a,k)=>{ if(a.g.visible){ a.cab.rotation.y=Math.sin((t||0)/1800+k*2)*.5; anima=true; } });
     L3.ren.render(L3.scene,L3.cam); moverEtiquetas();
     if(anima&&!document.hidden&&!L3.quieto){ clearTimeout(L3.raf); L3.raf=setTimeout(pedirCuadro,66); }
   }
@@ -401,7 +455,7 @@
         const T=L3.three;
         try{ L3.ren=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}); }
         catch(e){ L3.wrap.classList.remove('cargando'); L3.wrap.querySelector('.l3-capa').innerHTML='<div class="empty" style="padding:40px">Este equipo no puede mostrar 3D.</div>'; return; }
-        L3.ren.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); L3.ren.shadowMap.enabled=true; L3.ren.shadowMap.type=T.PCFSoftShadowMap;
+        L3.ren.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); L3.ren.shadowMap.enabled=true; L3.ren.shadowMap.type=T.PCFSoftShadowMap; L3.ren.toneMapping=T.ACESFilmicToneMapping; L3.ren.toneMappingExposure=.92;
         L3.wrap.insertBefore(L3.ren.domElement,L3.wrap.firstChild); L3.wrap.classList.remove('cargando');
         eventos(); reconstruir();
         clearInterval(L3.timer); L3.timer=setInterval(()=>{ if(!document.hidden) pintar(); },30000);
