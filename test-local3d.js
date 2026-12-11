@@ -94,6 +94,18 @@ async function sesion(rol,signupFalla){
  const ini=await p.evaluate(()=>({host:L3D.wrap.parentNode.id,chips:document.querySelectorAll('#l3-host-inicio .l3-chip').length,hoy:document.getElementById('vp-hoy').closest('.ini-tira')!==null,prox:!!document.querySelector('.ini-hero #ini-prox')}));
  ok('En Inicio el local va al lado de «Lo que viene» y Ventas de hoy abajo',ini.host==='l3-host-inicio'&&ini.chips===3&&ini.hoy&&ini.prox,ini);
  if(process.env.SHOT_DIR) await p.screenshot({path:process.env.SHOT_DIR+'/inicio-local.png'});
+ // Configuración → Local en 3D: describir el local cambia el 3D en vivo
+ await p.evaluate(()=>{ nav('config'); }); await p.waitForTimeout(300);
+ await p.click('#p-config .tab:has-text("Local en 3D")'); await p.waitForTimeout(1200);
+ const c0=await p.evaluate(()=>({host:L3D.wrap.parentNode.id,n1:document.getElementById('l3c-n1').value,fotos:document.querySelectorAll('.l3c-foto').length,sillas:L3D.sillas.length}));
+ ok('Configuración muestra 6 espacios de fotos y el 3D del local',c0.host==='l3-host-config'&&c0.fotos===6&&c0.n1==='3'&&c0.sillas===3,c0);
+ await p.selectOption('#l3c-lado','der'); await p.fill('#l3c-n1','4'); await p.selectOption('#l3c-pisos','2'); await p.fill('#l3c-n2','2'); await p.uncheck('#l3c-lavado'); await p.waitForTimeout(800);
+ const c1=await p.evaluate(()=>({sillas:L3D.sillas.length,zonas:L3D.zonas.map(z=>z.t),p2:!document.getElementById('l3c-p2-fila').hidden,dimW:L3D.dim.W}));
+ ok('Cambiar la descripción arma el 3D: 4+2 sillones, segundo piso, sin lavado',c1.sillas===6&&c1.p2&&c1.zonas.includes('2º piso')&&!c1.zonas.includes('Lavado')&&c1.dimW>8,c1);
+ if(process.env.SHOT_DIR) await p.screenshot({path:process.env.SHOT_DIR+'/config-local.png'});
+ await p.click('#l3c-guardar'); await p.waitForTimeout(600);
+ const c2=await p.evaluate(()=>({est:document.getElementById('l3c-estado').textContent,pl:S.barberia.plano_local||JSON.parse(localStorage.getItem('plano-local-'+S.barberia.id)||'null')}));
+ ok('Guardar deja el plano con la descripción',c2.pl&&c2.pl.sillones===4&&c2.pl.pisos===2&&c2.pl.sillones_p2===2&&c2.pl.lado==='der'&&c2.pl.lavado===false,c2);
  ok('Sin errores de página',!errs.length,errs);
  await b.close();
  console.log(res.join('\n')); process.exit(res.some(x=>x.startsWith('FALLO'))?1:0);

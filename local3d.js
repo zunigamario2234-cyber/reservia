@@ -23,29 +23,36 @@
 
   // ─── Plano ───────────────────────────────────────────────────────────────
   function claveLocal(){ return 'plano-local-'+(S.barberia&&S.barberia.id||''); }
+  // Plano guardado: cuántos sillones (por piso), quién usa cada uno y cómo es
+  // el local (medidas, lado de los sillones, qué zonas tiene, fotos).
+  const CAMPOS_LOCAL=['ancho','largo','lado','recepcion','lavado','espera','bano','pisos','sillones_p2','fotos','notas'];
   function planoActual(){
     const activos=(S.barberos||[]).filter(b=>b.activo!==false).map(b=>b.nombre);
-    let p=(S.barberia&&S.barberia.plano_local)||null;
+    let p=L3.borrador||(S.barberia&&S.barberia.plano_local)||null;
     if(!p){ try{ p=JSON.parse(localStorage.getItem(claveLocal())||'null'); }catch(e){ p=null; } }
+    p=p||{};
     const base=BASES[S.barberia&&S.barberia.id]||{};
-    const n=Math.max(1,Math.min(6,(p&&p.sillones)||base.sillones||activos.length||3));
-    const asig=[];
-    for(let i=0;i<n;i++){
-      const g=p&&Array.isArray(p.asignados)?p.asignados[i]:undefined;
-      asig.push(g!==undefined?g:null);
-    }
-    // Sin asignación guardada: los activos en orden, uno por sillón.
-    if(!p||!Array.isArray(p.asignados)) activos.slice(0,n).forEach((nm,i)=>asig[i]=nm);
-    return { sillones:n, asignados:asig };
+    const n1=Math.max(1,Math.min(8,p.sillones||base.sillones||activos.length||3));
+    const pisos=p.pisos===2?2:1, n2=pisos===2?Math.max(0,Math.min(8,+p.sillones_p2||0)):0;
+    const n=n1+n2, asig=[];
+    for(let i=0;i<n;i++){ const g=Array.isArray(p.asignados)?p.asignados[i]:undefined; asig.push(g!==undefined?g:null); }
+    if(!Array.isArray(p.asignados)) activos.slice(0,n).forEach((nm,i)=>asig[i]=nm);
+    const out={ sillones:n1, asignados:asig, n1, n2, pisos };
+    CAMPOS_LOCAL.forEach(k=>{ if(p[k]!==undefined) out[k]=p[k]; }); out.pisos=pisos; out.n1=n1; out.n2=n2;
+    return out;
   }
+  function planoParaGuardar(p){ const o={ sillones:p.sillones, asignados:p.asignados }; CAMPOS_LOCAL.forEach(k=>{ if(p[k]!==undefined) o[k]=p[k]; }); return o; }
   async function guardarPlano(p){
-    L3.plano=p;
+    p=planoParaGuardar(p);
     try{ localStorage.setItem(claveLocal(),JSON.stringify(p)); }catch(e){}
     try{
       const {error}=await sb.from('barberias').update({plano_local:p}).eq('id',S.barberia.id);
       if(!error&&S.barberia) S.barberia.plano_local=p;
-    }catch(e){}
+      L3.plano=planoActual();
+      return !error;
+    }catch(e){ L3.plano=planoActual(); return false; }
   }
+  L3.guardarPlano=guardarPlano; L3.planoParaGuardar=planoParaGuardar;
 
   // ─── Estado en vivo ──────────────────────────────────────────────────────
   const aMin=h=>{ const m=/^(\d{1,2}):(\d{2})/.exec(String(h||'')); return m?(+m[1])*60+(+m[2]):null; };
@@ -109,14 +116,13 @@
     const t=new T.CanvasTexture(c); t.wrapS=t.wrapT=T.RepeatWrapping; t.colorSpace=T.SRGBColorSpace; t.anisotropy=4; return t;
   }
   function construir(){
-    const T=L3.three, n=L3.plano.sillones;
-    const W=4.6, PASO=2.4, Z0=2.2, Lr=Math.max(10.4, Z0+PASO*(n-1)+4.8);
-    L3.dim={W,L:Lr};
+    const T=L3.three, pl=L3.plano;
     const scene=new T.Scene(); L3.scene=scene;
+    let raiz=scene;
     const mat={};
     const M=(c,o={})=>{ const k=c+JSON.stringify(o); return mat[k]||(mat[k]=new T.MeshStandardMaterial(Object.assign({color:c,roughness:.8,metalness:0},o))); };
-    const caja=(w,h,d,c,x,y,z,o,padre)=>{ const m=new T.Mesh(new T.BoxGeometry(w,h,d),typeof c==='string'?M(c,o):c); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; (padre||scene).add(m); return m; };
-    const cil=(rt,rb,h,c,x,y,z,o,padre,seg)=>{ const m=new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg||28),typeof c==='string'?M(c,o):c); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; (padre||scene).add(m); return m; };
+    const caja=(w,h,d,c,x,y,z,o,padre)=>{ const m=new T.Mesh(new T.BoxGeometry(w,h,d),typeof c==='string'?M(c,o):c); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; (padre||raiz).add(m); return m; };
+    const cil=(rt,rb,h,c,x,y,z,o,padre,seg)=>{ const m=new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg||28),typeof c==='string'?M(c,o):c); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; (padre||raiz).add(m); return m; };
 
     const POLERAS=['#ece9e2','#1f2a24','#8a9a86','#2b3a52','#b45a3c','#5d4b73'];
     // Persona sencilla de formas redondas: de pie (barbero) o sentada (espera).
@@ -134,19 +140,25 @@
       const hombro=(dx)=>{ const h=new T.Group(); h.position.set(dx,yT+.2,0); g.add(h); add(brazoG,pol,0,-.2,.08,-.55,0,0,h); add(new T.SphereGeometry(.048,10,8),piel,0,-.38,.2,0,0,0,h); return h; };
       return { g, cab, bI:hombro(-.22), bD:hombro(.22), torso, yT };
     }
-    // Luz: cálida desde la vitrina, como en la tarde.
-    scene.add(new T.HemisphereLight('#f4f1ea','#5b5f55',.55));
-    // Reflejos: un "estudio" con paneles de luz, para que espejos y cromados brillen.
-    if(L3.ren){ try{ const est=new T.Scene(); est.background=new T.Color('#3a3d39');
-      [[0,6,0,10,.3,10],[-6,3,0,.3,3,8],[6,3,0,.3,3,8],[0,3,-6,8,3,.3]].forEach(([x,y,z,w,h,d],k)=>{ const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:k?'#d8d4cc':'#ffffff'})); m.position.set(x,y,z); est.add(m); });
-      const pm=new T.PMREMGenerator(L3.ren); scene.environment=pm.fromScene(est,.04).texture; pm.dispose(); }catch(e){} }
-    const sol=new T.DirectionalLight('#fff6e8',1.35); sol.position.set(W+5,9,-4); sol.castShadow=true;
-    sol.shadow.mapSize.set(1024,1024); const sc=sol.shadow.camera; sc.left=-9; sc.right=9; sc.top=9; sc.bottom=-9; sc.near=1; sc.far=30; sol.shadow.bias=-.0008; sol.shadow.radius=3;
-    sol.target.position.set(W/2,0,Lr/2); scene.add(sol,sol.target);
-
+    // Medidas y piezas según cómo el dueño describió su local (Configuración →
+    // Local en 3D). Sin datos, el plano base (el de Essentials).
+    const W=Math.max(3.4,Math.min(9,+pl.ancho||4.6));
+    const fondo=(o)=>(o.lavado?2.3:1.2)+(o.bano?1.7:0);
+    const medir=(n,o)=>{ const largo=+pl.largo||0, back=fondo(o); let paso=2.4;
+      if(largo&&n>1) paso=Math.max(1.5,Math.min(2.4,(largo-2.2-back)/(n-1)));
+      return { PASO:paso, L:Math.max(largo||0,8,2.2+paso*Math.max(0,n-1)+back+.6) }; };
+    const o1={ n:pl.n1, i0:0, W, der:pl.lado==='der', vitrina:true, piso:1, recepcion:pl.recepcion!==false, lavado:pl.lavado!==false, espera:pl.espera!==false, bano:pl.bano!==false, escalera:pl.pisos===2 };
+    Object.assign(o1,medir(o1.n,o1));
+    L3.sillas=[]; L3.zonas=[]; L3.asientos=[];
+    // Una sala: el local largo con sillones contra una pared. lado 'der' la
+    // refleja (sillones a la derecha mirando desde la entrada).
+    function sala(ox,op){
+      const n=op.n, W=op.W, PASO=op.PASO, Z0=2.2, Lr=op.L, i0=op.i0;
+      raiz=new T.Group(); raiz.position.x=ox+(op.der?W:0); if(op.der) raiz.scale.x=-1; scene.add(raiz); raiz.updateMatrixWorld(true);
+      const mundo=(x,y,z)=>raiz.localToWorld(new T.Vector3(x,y,z));
     // Piso, zócalo y muros cortados a media altura (para ver adentro).
     const tx=texturaPiso(T); tx.repeat.set(W/2.2,Lr/2.2);
-    const piso=new T.Mesh(new T.PlaneGeometry(W,Lr),new T.MeshStandardMaterial({map:tx,roughness:.9})); piso.rotation.x=-Math.PI/2; piso.position.set(W/2,0,Lr/2); piso.receiveShadow=true; scene.add(piso);
+    const piso=new T.Mesh(new T.PlaneGeometry(W,Lr),new T.MeshStandardMaterial({map:tx,roughness:.9})); piso.rotation.x=-Math.PI/2; piso.position.set(W/2,0,Lr/2); piso.receiveShadow=true; raiz.add(piso);
     const muro='#a3a698', canto='#2b2e2a', H=.95;
     caja(.12,H,Lr+.24,muro,-.06,H/2,Lr/2); caja(.12,.02,Lr+.24,canto,-.06,H+.01,Lr/2);
     caja(.12,H,Lr+.24,muro,W+.06,H/2,Lr/2); caja(.12,.02,Lr+.24,canto,W+.06,H+.01,Lr/2);
@@ -154,17 +166,20 @@
     caja(W+.24,H,.12,muro,W/2,H/2,Lr+.06); caja(W+.24,.02,.12,canto,W/2,H+.01,Lr+.06);
     // Baño en la esquina del fondo, detrás del lavado, con la puerta mirando
     // a la recepción.
-    const bAn=1.55, bFo=1.7, bZ=Lr-bFo, pA=.8;
+    const bAn=1.55, bFo=1.7, bZ=op.bano?Lr-bFo:Lr, pA=.8;
+    if(op.bano){
     caja(bAn,H,.1,muro,bAn/2,H/2,bZ); caja(bAn+.1,.02,.1,canto,bAn/2,H+.01,bZ);
     const tramo=(bFo-pA)/2;
     caja(.1,H,tramo,muro,bAn,H/2,bZ+tramo/2); caja(.1,H,tramo,muro,bAn,H/2,Lr-tramo/2);
     caja(.1,.02,bFo,canto,bAn,H+.01,bZ+bFo/2);
     caja(.04,H*.92,pA-.04,'#e8e6e0',bAn+.32,H*.46,bZ+tramo+pA/2).rotation.y=-.9;
     caja(.4,.42,.55,'#f4f3ef',.3,.21,Lr-.5,{roughness:.35}); caja(.5,.85,.42,'#f4f3ef',.32,.43,bZ+.45,{roughness:.35});
-    // Vitrina a la calle.
-    const vidrio=new T.MeshStandardMaterial({color:'#bcd6dc',transparent:true,opacity:.28,roughness:.05,metalness:.2});
+    }
+    // Vitrina a la calle (solo en el primer piso; arriba, muro).
+    if(!op.vitrina){ caja(W+.24,H,.12,muro,W/2,H/2,-.06); caja(W+.24,.02,.12,canto,W/2,H+.01,-.06); }
+    else { const vidrio=new T.MeshStandardMaterial({color:'#bcd6dc',transparent:true,opacity:.28,roughness:.05,metalness:.2});
     caja(W,1.15,.04,vidrio,W/2,.575,-.02); caja(W+.24,.05,.07,'#1e201d',W/2,1.15,-.02); caja(W+.24,.05,.07,'#1e201d',W/2,.025,-.02);
-    caja(.06,1.15,.07,'#1e201d',W/2,.575,-.02);
+    caja(.06,1.15,.07,'#1e201d',W/2,.575,-.02); }
 
     // Sillones de corte contra la pared izquierda, mirando al espejo.
     const arco=new T.Shape(); const aw=.42, ah=1.95;
@@ -178,16 +193,15 @@
     const texMarca=new T.CanvasTexture(marcaCv); texMarca.colorSpace=T.SRGBColorSpace;
     const matMarca=new T.MeshBasicMaterial({map:texMarca,transparent:true,depthWrite:false});
     const capa=M('#3a3e44',{roughness:.95}), cromo=M('#cfd3d8',{metalness:.85,roughness:.25}), negro=M('#1d1f22',{roughness:.6});
-    L3.sillas=[];
-    for(let i=0;i<n;i++){
-      const z=Z0+i*PASO;
-      const panel=new T.Mesh(geoArco,M('#b6b9ad')); panel.rotation.y=Math.PI/2; panel.position.set(.02,0,z); panel.castShadow=true; scene.add(panel);
-      const esp=new T.Mesh(geoEsp,matEsp); esp.rotation.y=Math.PI/2; esp.position.set(.075,0,z); scene.add(esp);
-      const marca=new T.Mesh(new T.PlaneGeometry(.5,.11),matMarca); marca.rotation.y=Math.PI/2; marca.position.set(.081,1.55,z); scene.add(marca);
+    for(let j=0;j<n;j++){
+      const i=i0+j, z=Z0+j*PASO;
+      const panel=new T.Mesh(geoArco,M('#b6b9ad')); panel.rotation.y=Math.PI/2; panel.position.set(.02,0,z); panel.castShadow=true; raiz.add(panel);
+      const esp=new T.Mesh(geoEsp,matEsp); esp.rotation.y=Math.PI/2; esp.position.set(.075,0,z); raiz.add(esp);
+      const marca=new T.Mesh(new T.PlaneGeometry(.5,.11),matMarca); marca.rotation.y=Math.PI/2; marca.position.set(.081,1.55,z); raiz.add(marca);
       caja(.16,.025,.46,'#1d1f22',.1,1.95,z+.92);
       [['#2c2c2c',.12],['#e9e4da',.16],['#3f6b4a',.1],['#c9a36b',.13]].forEach(([c,h],k)=>caja(.05,h,.05,c,.1,1.965+h/2,z+.74+k*.1,{roughness:.4}));
       caja(.14,.03,.5,'#2a2c2e',.12,1.32,z+.75);
-      const g=new T.Group(); g.position.set(1.15,0,z); scene.add(g);
+      const g=new T.Group(); g.position.set(1.15,0,z); raiz.add(g);
       cil(.3,.32,.04,cromo,0,.02,0,null,g); cil(.05,.05,.42,cromo,0,.24,0,null,g);
       caja(.5,.12,.5,negro,0,.5,0,null,g); caja(.1,.62,.5,negro,.24,.86,0,null,g);
       caja(.5,.05,.08,negro,0,.68,.25,null,g); caja(.5,.05,.08,negro,0,.68,-.25,null,g);
@@ -197,37 +211,37 @@
       const cp2=new T.Mesh(new T.BoxGeometry(.16,.5,.62),capa); cp2.position.set(.26,1.06,0); cp2.castShadow=true; g.add(cp2);
       // Aro de estado en el piso.
       const aro=new T.Mesh(new T.RingGeometry(.52,.64,48),new T.MeshBasicMaterial({color:COLOR.libre,transparent:true,opacity:.95}));
-      aro.rotation.x=-Math.PI/2; aro.position.set(1.15,.012,z); scene.add(aro);
+      aro.rotation.x=-Math.PI/2; aro.position.set(1.15,.012,z); raiz.add(aro);
       const halo=new T.Mesh(new T.CircleGeometry(.52,48),new T.MeshBasicMaterial({color:COLOR.libre,transparent:true,opacity:.18}));
-      halo.rotation.x=-Math.PI/2; halo.position.set(1.15,.011,z); scene.add(halo);
+      halo.rotation.x=-Math.PI/2; halo.position.set(1.15,.011,z); raiz.add(halo);
       // Carro de herramientas.
       const cx=.36, cz=z+.72; caja(.36,.04,.4,negro,cx,.82,cz); caja(.36,.04,.4,negro,cx,.5,cz); caja(.36,.04,.4,negro,cx,.18,cz);
       [[-.16,-.18],[.16,-.18],[-.16,.18],[.16,.18]].forEach(([a,b])=>caja(.02,.82,.02,negro,cx+a,.43,cz+b));
       caja(.08,.14,.08,'#c94b6d',cx-.08,.91,cz-.08); caja(.06,.18,.06,'#e8e4da',cx+.08,.93,cz+.06);
       // Barbero (cortando detrás del sillón o esperando al lado) y cliente sentado.
-      const bb=persona({polera:POLERAS[i%POLERAS.length]}); scene.add(bb.g);
-      const cli=new T.Group(); cli.position.set(1.15,0,z); scene.add(cli);
+      const bb=persona({polera:POLERAS[i%POLERAS.length]}); raiz.add(bb.g);
+      const cli=new T.Group(); cli.position.set(1.15,0,z); raiz.add(cli);
       const cc=new T.Mesh(new T.SphereGeometry(.11,18,14),M('#d1a684',{roughness:.65})); cc.position.set(-.02,1.12,0); cc.castShadow=true; cli.add(cc);
       const cp3=new T.Mesh(new T.SphereGeometry(.115,18,10,0,Math.PI*2,0,Math.PI/2.2),M('#3b2a20')); cp3.position.set(-.02,1.14,0); cli.add(cp3);
       bb.g.visible=cli.visible=false;
-      L3.sillas.push({ i, z, grupo:g, aro, halo, barbero:bb, cliente:cli, pos:new T.Vector3(1.5,2.3,z) });
+      L3.sillas.push({ i, z, raiz, grupo:g, aro, halo, barbero:bb, cliente:cli, pos:mundo(1.5,2.3,z) });
     }
     // Luces LED lineales colgando, como las del local.
     // Solo el brillo (sin la canaleta negra), para que desde arriba se lean como luz y no como palos.
     const led=new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.92,toneMapped:false});
     const halo2=new T.MeshBasicMaterial({color:'#dff1ff',transparent:true,opacity:.16,toneMapped:false,depthWrite:false});
-    for(let k=0;k<Math.floor(Lr/1.6);k++){ const zz=1+k*1.6; [W*.3,W*.7].forEach(xx=>{ const b=new T.Mesh(new T.BoxGeometry(1.15,.03,.06),led); b.position.set(xx,2.6,zz); scene.add(b);
-      const h=new T.Mesh(new T.BoxGeometry(1.3,.01,.26),halo2); h.position.set(xx,2.58,zz); scene.add(h); }); }
+    for(let k=0;k<Math.floor(Lr/1.6);k++){ const zz=1+k*1.6; [W*.3,W*.7].forEach(xx=>{ const b=new T.Mesh(new T.BoxGeometry(1.15,.03,.06),led); b.position.set(xx,2.6,zz); raiz.add(b);
+      const h=new T.Mesh(new T.BoxGeometry(1.3,.01,.26),halo2); h.position.set(xx,2.58,zz); raiz.add(h); }); }
     // Plantas (monstera) entre los espejos y en la entrada.
     const hojaSh=new T.Shape(); hojaSh.moveTo(0,0); hojaSh.bezierCurveTo(.16,.04,.2,.22,.02,.36); hojaSh.bezierCurveTo(-.2,.22,-.16,.04,0,0);
     const geoHoja=new T.ShapeGeometry(hojaSh,6);
     const verdes=[M('#2f6b3e',{roughness:.6,side:T.DoubleSide}),M('#3f8150',{roughness:.6,side:T.DoubleSide}),M('#4f9460',{roughness:.6,side:T.DoubleSide})];
     const planta=(x,z,alto)=>{ cil(.15,.11,.48,'#1c1d1f',x,.24,z,{roughness:.45}); const n2=9+Math.round(alto*4);
       for(let k=0;k<n2;k++){ const a=k*2.399, h=.5+alto*(.3+.7*((k*37)%10)/10);
-        const tallo=new T.Mesh(new T.CylinderGeometry(.008,.01,h-.45,5),verdes[0]); tallo.position.set(x+Math.cos(a)*.05,.45+(h-.45)/2,z+Math.sin(a)*.05); tallo.rotation.set(Math.sin(a)*.25,0,-Math.cos(a)*.25); scene.add(tallo);
+        const tallo=new T.Mesh(new T.CylinderGeometry(.008,.01,h-.45,5),verdes[0]); tallo.position.set(x+Math.cos(a)*.05,.45+(h-.45)/2,z+Math.sin(a)*.05); tallo.rotation.set(Math.sin(a)*.25,0,-Math.cos(a)*.25); raiz.add(tallo);
         const hj=new T.Mesh(geoHoja,verdes[k%3]); hj.scale.setScalar(.9+((k*13)%5)*.12); hj.position.set(x+Math.cos(a)*(.12+h*.12),h,z+Math.sin(a)*(.12+h*.12));
-        hj.rotation.set(-1.0-((k*7)%4)*.12,-a+Math.PI/2,0,'YXZ'); hj.castShadow=true; scene.add(hj); } };
-    for(let i=0;i<n-1;i++) planta(.32,Z0+i*PASO+1.35,.6);
+        hj.rotation.set(-1.0-((k*7)%4)*.12,-a+Math.PI/2,0,'YXZ'); hj.castShadow=true; raiz.add(hj); } };
+    for(let j=0;j<n-1;j++) planta(.32,Z0+j*PASO+PASO*.56,.6);
     planta(.4,.45,.5);
     caja(.36,.36,.36,'#b7b8b3',W-.32,.18,.4); caja(.36,.36,.36,'#b7b8b3',W-.32,.54,.4); planta(W-.32,.4,.9);
 
@@ -236,30 +250,62 @@
     const sofa=(z0,largo)=>{ const x=W-.47; caja(.86,.38,largo,tela,x,.22,z0+largo/2); caja(.24,.46,largo,tela,x+.31,.62,z0+largo/2);
       caja(.86,.5,.18,tela,x,.33,z0+.09); caja(.86,.5,.18,tela,x,.33,z0+largo-.09);
       const cuerpos=Math.max(1,Math.round((largo-.36)/.66)); for(let k=0;k<cuerpos;k++){ const w=(largo-.36)/cuerpos; caja(.6,.1,w-.03,tela2,x-.08,.46,z0+.18+w*k+w/2); } };
+    if(op.espera){
     sofa(1.0,2.3); cil(.2,.2,.04,'#2a2c2e',W-.45,.5,3.65); cil(.02,.02,.48,'#2a2c2e',W-.45,.25,3.65);
     sofa(3.95,1.1);
-    L3.asientos=[[W-.5,1.55],[W-.5,2.25],[W-.5,2.95],[W-.5,4.5]].map(([x,z])=>{ const p=persona({sentado:true,polera:['#5b6f8c','#8c5b5b','#6d7f5e','#c7b48a'][Math.round(z)%4]}); p.g.position.set(x,0,z); p.g.rotation.y=-Math.PI/2; p.g.visible=false; scene.add(p.g); return p; });
+    L3.asientos=L3.asientos.concat([[W-.5,1.55],[W-.5,2.25],[W-.5,2.95],[W-.5,4.5]].map(([x,z])=>{ const p=persona({sentado:true,polera:['#5b6f8c','#8c5b5b','#6d7f5e','#c7b48a'][Math.round(z)%4]}); p.g.position.set(x,0,z); p.g.rotation.y=-Math.PI/2; p.g.visible=false; raiz.add(p.g); return p; }));
     const rx=W-.35, rz=5.45; caja(.03,1.5,.03,'#1d1f22',rx,.75,rz-.35); caja(.03,1.5,.03,'#1d1f22',rx,.75,rz+.35); caja(.03,.03,.74,'#1d1f22',rx,1.5,rz);
+    }
     // Recepción: mesón negro en L con pasillo detrás, café y notebook.
-    const rz0=6.2, rz1=Math.min(Lr-1.1,rz0+3.6), mx=W-1.15;
+    const rz0=Math.min(6.2,Lr*.5), rz1=Math.min(Lr-1.1,rz0+3.6), mx=W-1.15;
+    if(op.recepcion){
     caja(.42,1.05,rz1-rz0,negro,mx,.525,(rz0+rz1)/2); caja(1.37,1.05,.42,negro,W-.685,.525,rz0+.21);
     caja(.5,.03,rz1-rz0-.4,'#2c2f33',mx,1.065,(rz0+rz1)/2+.2);
     caja(.34,.02,.24,'#c9ccd0',mx+.05,1.09,rz0+1.6,{metalness:.6,roughness:.3}); caja(.34,.22,.02,'#2b3340',mx+.05,1.2,rz0+1.72);
     caja(.42,.82,rz1-rz0-1,'#3a3c40',W-.24,.41,(rz0+rz1)/2+.5); caja(.2,.34,.2,'#222',W-.24,.99,rz0+1.3); caja(.16,.26,.18,'#d9d6d0',W-.24,.95,rz0+2);
     cil(.2,.2,.08,'#2f5fae',W-.62,.62,rz0+2.4); cil(.03,.03,.58,'#222',W-.62,.3,rz0+2.4);
+    }
     // Lavado al fondo, junto a la pared de los sillones.
     const lz=Math.min(bZ-.55,Z0+(n-1)*PASO+2.25);
+    if(op.lavado){
     caja(.5,.82,.6,'#f1f0ec',.3,.41,lz,{roughness:.4}); cil(.2,.14,.08,'#ffffff',.32,.85,lz,{roughness:.3});
     caja(.7,.42,.56,'#1a1b1d',.95,.4,lz); caja(.6,.12,.56,'#1a1b1d',1.55,.32,lz); caja(.06,.06,.6,'#8a5a3a',.95,.66,lz-.3); caja(.06,.06,.6,'#8a5a3a',.95,.66,lz+.3);
     caja(.06,.55,.95,'#151617',.05,1.85,lz-.95);
+    }
+    // Escalera al segundo piso.
+    if(op.escalera){ for(let k=0;k<8;k++) caja(.9,.12*(k+1),.28,'#8d8f86',W-.55,.06*(k+1),Lr-.4-k*.28); }
 
-    L3.zonas=[
-      { t:'Entrada', p:new T.Vector3(W/2,.05,-.35) },
-      { t:'Espera', p:new T.Vector3(W-.5,1.05,2.1) },
-      { t:'Recepción', p:new T.Vector3(W-.75,1.35,rz0+.2) },
-      { t:'Lavado', p:new T.Vector3(.9,1.05,lz) },
-      { t:'Baño', p:new T.Vector3(bAn/2,1.05,bZ+bFo/2) },
-    ];
+    const z=[];
+    if(op.vitrina) z.push({ t:'Entrada', p:mundo(W/2,.05,-.35) });
+    if(op.piso===2) z.push({ t:'2º piso', p:mundo(W/2,1.2,-.3) });
+    if(op.espera) z.push({ t:'Espera', p:mundo(W-.5,1.05,2.1) });
+    if(op.recepcion) z.push({ t:'Recepción', p:mundo(W-.75,1.35,rz0+.2) });
+    if(op.lavado) z.push({ t:'Lavado', p:mundo(.9,1.05,lz) });
+    if(op.bano) z.push({ t:'Baño', p:mundo(bAn/2,1.05,bZ+bFo/2) });
+    if(op.escalera) z.push({ t:'Escalera', p:mundo(W-.55,1.2,Lr-1.4) });
+    L3.zonas=L3.zonas.concat(z);
+  }
+    sala(0,o1);
+    let anchoTotal=W, Lmax=o1.L;
+    if(pl.pisos===2&&pl.n2>0){
+      const o2={ n:pl.n2, i0:pl.n1, W, der:o1.der, vitrina:false, piso:2, recepcion:false, lavado:false, espera:false, bano:false, escalera:false };
+      Object.assign(o2,medir(o2.n,o2)); o2.L=Math.max(o2.L,6);
+      sala(W+1.6,o2); anchoTotal=W*2+1.6; Lmax=Math.max(Lmax,o2.L);
+    }
+    raiz=scene;
+    L3.dim={W:anchoTotal,L:Lmax};
+    { const W=anchoTotal, Lr=Lmax;
+    // Luz: cálida desde la vitrina, como en la tarde.
+    scene.add(new T.HemisphereLight('#f4f1ea','#5b5f55',.55));
+    // Reflejos: un "estudio" con paneles de luz, para que espejos y cromados brillen.
+    if(L3.ren){ try{ const est=new T.Scene(); est.background=new T.Color('#3a3d39');
+      [[0,6,0,10,.3,10],[-6,3,0,.3,3,8],[6,3,0,.3,3,8],[0,3,-6,8,3,.3]].forEach(([x,y,z,w,h,d],k)=>{ const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:k?'#d8d4cc':'#ffffff'})); m.position.set(x,y,z); est.add(m); });
+      const pm=new T.PMREMGenerator(L3.ren); scene.environment=pm.fromScene(est,.04).texture; pm.dispose(); }catch(e){} }
+    const sol=new T.DirectionalLight('#fff6e8',1.35); sol.position.set(W/2+7,9,-4); sol.castShadow=true;
+    sol.shadow.mapSize.set(1024,1024); const sc=sol.shadow.camera; sc.left=-Math.max(9,W); sc.right=Math.max(9,W); sc.top=Math.max(9,Lr); sc.bottom=-Math.max(9,Lr); sc.near=1; sc.far=30; sol.shadow.bias=-.0008; sol.shadow.radius=3;
+    sol.target.position.set(W/2,0,Lr/2); scene.add(sol,sol.target);
+
+    }
   }
 
   function camara(){
@@ -356,14 +402,16 @@
   L3.seleccionar=seleccionar;
   L3.seleccionarProf=nombre=>{ const libre=L3.plano.asignados.indexOf(null); notify(libre>=0?`Toca el sillón ${libre+1} y elige a ${nombre}`:`${nombre} no tiene sillón: toca uno y cámbialo`,'warn'); if(libre>=0) seleccionar(libre); };
   L3.asignar=async(i,nombre)=>{
-    const p={sillones:L3.plano.sillones,asignados:L3.plano.asignados.slice()};
+    const p=Object.assign({},L3.plano,{asignados:L3.plano.asignados.slice()});
     const antes=p.asignados.indexOf(nombre); if(nombre&&antes>=0&&antes!==i) p.asignados[antes]=null;
     p.asignados[i]=nombre||null; await guardarPlano(p); pintar();
   };
   L3.sillones=async(delta)=>{
-    const n=Math.max(1,Math.min(6,L3.plano.sillones+delta)); if(n===L3.plano.sillones) return;
-    const a=L3.plano.asignados.slice(0,n); while(a.length<n) a.push(null);
-    await guardarPlano({sillones:n,asignados:a}); L3.sel=null; reconstruir();
+    const n=Math.max(1,Math.min(8,L3.plano.sillones+delta)); if(n===L3.plano.sillones) return;
+    // Los del segundo piso van al final de la lista: se corren junto con el cambio.
+    const a1=L3.plano.asignados.slice(0,L3.plano.n1), a2=L3.plano.asignados.slice(L3.plano.n1);
+    const a=a1.slice(0,n); while(a.length<n) a.push(null);
+    await guardarPlano(Object.assign({},L3.plano,{sillones:n,asignados:a.concat(a2)})); L3.sel=null; reconstruir();
   };
   L3.marcar=async(id,estado)=>{
     const r=(S.reservas||[]).find(x=>x.id===id); if(!r) return;
@@ -424,8 +472,9 @@
     if(anima&&!document.hidden&&!L3.quieto){ clearTimeout(L3.raf); L3.raf=setTimeout(pedirCuadro,66); }
   }
 
+  function firmaPlano(p){ return JSON.stringify([p.n1,p.n2,p.ancho,p.largo,p.lado,p.recepcion,p.lavado,p.espera,p.bano,p.pisos]); }
   function reconstruir(){
-    L3.plano=planoActual();
+    L3.plano=planoActual(); L3.firma=firmaPlano(L3.plano);
     if(L3.scene){ L3.scene.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); }
     construir(); camara(); crearEtiquetas(); pintar();
   }
@@ -462,9 +511,10 @@
       })();
       await L3.iniciando; L3.iniciando=null; return;
     }
-    const nuevo=planoActual(); if(!L3.plano||nuevo.sillones!==L3.plano.sillones) reconstruir(); else { L3.plano=nuevo; camara(); pintar(); }
+    const nuevo=planoActual(); if(!L3.plano||L3.firma!==firmaPlano(nuevo)) reconstruir(); else { L3.plano=nuevo; camara(); pintar(); }
   }
   L3.mostrar=async function(on){
+    L3.borrador=null;
     L3.grande=L3.on=!!on;
     const caja=document.getElementById('local3d');
     document.getElementById('p-agenda').classList.toggle('ag-modo-local',L3.grande);
@@ -475,7 +525,8 @@
   };
   // Al costado de la agenda, en pantallas anchas.
   L3.enAgenda=()=>{ const h=document.getElementById('l3-host-agenda'); if(L3.grande||!h||!h.offsetParent) return; montar(h,true); };
-  L3.enInicio=()=>{ const h=document.getElementById('l3-host-inicio'); if(!h||!h.offsetParent) return; montar(h,true); };
+  L3.enConfig=()=>{ const h=document.getElementById('l3-host-config'); if(!h||!h.offsetParent) return; montar(h,true); };
+  L3.enInicio=()=>{ if(L3.borrador){ L3.borrador=null; } const h=document.getElementById('l3-host-inicio'); if(!h||!h.offsetParent) return; montar(h,true); };
   L3.actualizar=()=>{ if(visible()) pintar(); };
   L3.estadoDe=estadoDe; L3.planoActual=planoActual;
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) L3.actualizar(); });

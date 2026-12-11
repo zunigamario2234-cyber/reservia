@@ -133,6 +133,34 @@
 @media(max-width:900px){#p-dashboard .ini-hero{grid-template-columns:1fr}#p-dashboard .ini-tira{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){#p-dashboard .ini-tira{grid-template-columns:1fr}}
 .main{min-width:0}
+
+/* Configuración: Local en 3D */
+.l3c-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:start}
+@media(max-width:1000px){.l3c-grid{grid-template-columns:1fr}}
+.l3c-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.l3c-ayuda{font-size:12.5px;color:var(--text2);line-height:1.55;margin:0 0 12px}
+.l3c-fotos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.l3c-foto{position:relative;aspect-ratio:16/10;border-radius:10px;border:1px dashed var(--border2);background:var(--bg3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;overflow:hidden;text-align:center;padding:8px;font-size:12px;color:var(--text2);max-width:100%}
+.l3c-foto input{display:none}
+.l3c-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.l3c-foto.con{border-style:solid}
+.l3c-foto .l3c-etq{position:relative;z-index:1}
+.l3c-foto.con .l3c-etq{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;border-radius:6px;padding:2px 7px;font-size:11px}
+.l3c-foto .l3c-quitar{position:absolute;top:6px;right:6px;z-index:2;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
+.l3c-foto.subiendo::after{content:"Subiendo…";position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff}
+.l3c-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.l3c-form>label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--text2)}
+.l3c-form>label>span{display:flex;align-items:center;gap:6px;color:var(--text3)}
+.l3c-form>label input,.l3c-form>label select{flex:1;min-width:0}
+.l3c-form small{font-size:11px;color:var(--text3)}
+.l3c-form label[hidden]{display:none}
+.l3c-checks{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 16px}
+.l3c-checks label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text);cursor:pointer}
+.l3c-checks input{width:auto}
+.l3c-notas{grid-column:1/-1}
+.l3c-prev{position:sticky;top:12px}
+.l3c-prev #l3-host-config{height:min(62vh,520px)}
+.l3c-estado{font-size:12px;color:var(--text3)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
 <style>
@@ -1677,6 +1705,44 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     <div class="tab vip-only" onclick="switchTab(this,'cfg-alz')">Alianzas</div>
     <div class="tab vip-only" onclick="switchTab(this,'cfg-vip')">Club VIP</div>
     <div class="tab" onclick="switchTab(this,'cfg-int')" style="display:none">Integraciones</div>
+    <div class="tab" onclick="switchTab(this,'cfg-l3d');l3cfgAbrir()">Local en 3D</div>
+  </div>
+  <div id="cfg-l3d" style="display:none">
+    <div class="l3c-grid">
+      <div class="l3c-col">
+        <div class="card">
+          <div class="card-hdr"><span class="card-title">Fotos del local</span></div>
+          <p class="l3c-ayuda">Párate en cada esquina y saca una foto hacia el centro, que se vea todo el espacio. Con estas fotos afinamos el modelo para que se parezca a tu local.</p>
+          <div class="l3c-fotos" id="l3c-fotos"></div>
+        </div>
+        <div class="card">
+          <div class="card-hdr"><span class="card-title">Cómo es tu local</span></div>
+          <div class="l3c-form">
+            <label>Largo aproximado<span><input type="number" id="l3c-largo" min="4" max="40" step="0.5" placeholder="12"> m</span></label>
+            <label>Ancho aproximado<span><input type="number" id="l3c-ancho" min="3" max="9" step="0.5" placeholder="4.6"> m</span></label>
+            <label>Sillones de corte<span><input type="number" id="l3c-n1" min="1" max="8" step="1"></span></label>
+            <label>Los sillones están a la<span><select id="l3c-lado"><option value="izq">Izquierda</option><option value="der">Derecha</option></select></span><small>Mirando desde la entrada</small></label>
+            <div class="l3c-checks">
+              <label><input type="checkbox" id="l3c-recepcion"> Recepción</label>
+              <label><input type="checkbox" id="l3c-espera"> Sala de espera</label>
+              <label><input type="checkbox" id="l3c-lavado"> Lavado</label>
+              <label><input type="checkbox" id="l3c-bano"> Baño</label>
+            </div>
+            <label>Pisos<span><select id="l3c-pisos"><option value="1">Un piso</option><option value="2">Dos pisos</option></select></span></label>
+            <label id="l3c-p2-fila" hidden>Sillones en el segundo piso<span><input type="number" id="l3c-n2" min="0" max="8" step="1"></span></label>
+            <label class="l3c-notas">¿Algo más que debamos saber?<textarea id="l3c-notas" rows="3" maxlength="500" placeholder="Ej: terraza atrás, sala de colorimetría, la escalera está al fondo"></textarea></label>
+          </div>
+        </div>
+      </div>
+      <div class="card l3c-prev">
+        <div class="card-hdr"><span class="card-title">Así se ve</span><span class="l3c-estado" id="l3c-estado"></span></div>
+        <div class="l3-host" id="l3-host-config"></div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+          <button class="btn btn-primary" id="l3c-guardar" onclick="l3cfgGuardar()">Guardar local</button>
+          <button class="btn btn-ghost" onclick="l3cfgAbrir(true)">Deshacer cambios</button>
+        </div>
+      </div>
+    </div>
   </div>
   <div id="cfg-neg">
     <!-- LOGO Y COLORES -->
@@ -8493,6 +8559,78 @@ function recoEnviar(id){
   RECO.enviados.add(r.id); recoGuardar(); recoPintar();
 }
 function recoEnviarSiguiente(){ const r=recoSiguiente(); if(r) recoEnviar(r.id); }
+
+// ── Configuración → Local en 3D ────────────────────────────────────────────
+// El dueño sube fotos desde las esquinas y describe su local; el 3D se arma
+// en vivo con eso (L3D.borrador) y se guarda en barberias.plano_local.
+const L3C_FOTOS=[['esq-ent-izq','Esquina de la entrada, izquierda'],['esq-ent-der','Esquina de la entrada, derecha'],['esq-fon-izq','Esquina del fondo, izquierda'],['esq-fon-der','Esquina del fondo, derecha'],['extra-1','Otra foto (opcional)'],['extra-2','Otra foto (opcional)']];
+let L3C=null;
+function l3cfgLeer(){
+  const v=id=>document.getElementById(id), num=(id,def)=>{ const n=parseFloat(String(v(id).value).replace(',','.')); return isFinite(n)?n:def; };
+  const pisos=+v('l3c-pisos').value===2?2:1;
+  v('l3c-p2-fila').hidden=pisos!==2;
+  Object.assign(L3C,{ largo:num('l3c-largo',null), ancho:num('l3c-ancho',null), sillones:Math.max(1,Math.min(8,Math.round(num('l3c-n1',3)))),
+    lado:v('l3c-lado').value, recepcion:v('l3c-recepcion').checked, espera:v('l3c-espera').checked, lavado:v('l3c-lavado').checked, bano:v('l3c-bano').checked,
+    pisos, sillones_p2:pisos===2?Math.max(0,Math.min(8,Math.round(num('l3c-n2',2)))):0, notas:v('l3c-notas').value.trim().slice(0,500) });
+  if(L3C.largo===null) delete L3C.largo; if(L3C.ancho===null) delete L3C.ancho;
+}
+function l3cfgPrevia(){
+  if(!window.L3D) return;
+  l3cfgLeer();
+  const n=L3C.sillones+L3C.sillones_p2, a=(L3C.asignados||[]).slice(0,n); while(a.length<n) a.push(null); L3C.asignados=a;
+  L3D.borrador=Object.assign({},L3C);
+  document.getElementById('l3c-estado').textContent='Sin guardar';
+  L3D.enConfig();
+}
+function l3cfgFotos(){
+  const box=document.getElementById('l3c-fotos'); const f=L3C.fotos||{};
+  box.innerHTML=L3C_FOTOS.map(([k,t])=>f[k]
+    ? `<label class="l3c-foto con"><img src="${escHtml(f[k])}" alt="${escHtml(t)}"><span class="l3c-etq">${escHtml(t)}</span><button type="button" class="l3c-quitar" onclick="event.preventDefault();l3cfgQuitarFoto('${k}')" aria-label="Quitar foto">×</button><input type="file" accept="image/*" onchange="l3cfgSubirFoto('${k}',this)"></label>`
+    : `<label class="l3c-foto"><span style="font-size:20px">📷</span><span class="l3c-etq">${escHtml(t)}</span><input type="file" accept="image/*" onchange="l3cfgSubirFoto('${k}',this)"></label>`).join('');
+}
+async function l3cfgReducir(file){
+  // Fotos de celular pesan 3-6 MB: se achican a 1600 px de lado.
+  try{
+    const bmp=await createImageBitmap(file); const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas'); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.85));
+  }catch(e){ return file; }
+}
+async function l3cfgSubirFoto(k,inp){
+  const file=inp.files&&inp.files[0]; if(!file) return;
+  const lab=inp.closest('.l3c-foto'); lab.classList.add('subiendo');
+  const blob=await l3cfgReducir(file);
+  const fname=`local/${S.barberia.id}/${k}-${Date.now()}.jpg`;
+  const {error}=await sb.storage.from('fotos').upload(fname,blob,{upsert:true,contentType:'image/jpeg'});
+  lab.classList.remove('subiendo');
+  if(error){ notify('No se pudo subir la foto: '+error.message,'err'); return; }
+  const {data}=sb.storage.from('fotos').getPublicUrl(fname);
+  L3C.fotos=Object.assign({},L3C.fotos||{},{[k]:data.publicUrl});
+  l3cfgFotos(); document.getElementById('l3c-estado').textContent='Sin guardar';
+}
+function l3cfgQuitarFoto(k){ const f=Object.assign({},L3C.fotos||{}); delete f[k]; L3C.fotos=f; l3cfgFotos(); document.getElementById('l3c-estado').textContent='Sin guardar'; }
+function l3cfgAbrir(deshacer){
+  if(!window.L3D){ setTimeout(()=>l3cfgAbrir(deshacer),300); return; }
+  if(!L3C||deshacer){ L3D.borrador=null; L3C=JSON.parse(JSON.stringify(L3D.planoActual())); }
+  const v=id=>document.getElementById(id);
+  v('l3c-largo').value=L3C.largo||''; v('l3c-ancho').value=L3C.ancho||''; v('l3c-n1').value=L3C.sillones;
+  v('l3c-lado').value=L3C.lado==='der'?'der':'izq';
+  v('l3c-recepcion').checked=L3C.recepcion!==false; v('l3c-espera').checked=L3C.espera!==false; v('l3c-lavado').checked=L3C.lavado!==false; v('l3c-bano').checked=L3C.bano!==false;
+  v('l3c-pisos').value=String(L3C.pisos===2?2:1); v('l3c-n2').value=L3C.sillones_p2||2; v('l3c-notas').value=L3C.notas||'';
+  if(!v('l3c-largo').dataset.ok){ ['l3c-largo','l3c-ancho','l3c-n1','l3c-lado','l3c-recepcion','l3c-espera','l3c-lavado','l3c-bano','l3c-pisos','l3c-n2'].forEach(id=>{ v(id).addEventListener('input',l3cfgPrevia); v(id).addEventListener('change',l3cfgPrevia); }); v('l3c-notas').addEventListener('input',()=>{ v('l3c-estado').textContent='Sin guardar'; }); v('l3c-largo').dataset.ok='1'; }
+  l3cfgFotos(); l3cfgPrevia(); v('l3c-estado').textContent=deshacer?'Sin cambios':'';
+}
+async function l3cfgGuardar(){
+  l3cfgLeer();
+  const btn=document.getElementById('l3c-guardar'); btn.disabled=true; btn.textContent='Guardando…';
+  const ok=await L3D.guardarPlano(Object.assign({},L3C));
+  L3D.borrador=null; L3C=JSON.parse(JSON.stringify(L3D.planoActual()));
+  btn.disabled=false; btn.textContent='Guardar local';
+  document.getElementById('l3c-estado').textContent=ok?'Guardado ✓':'Guardado solo en este equipo';
+  notify(ok?'Local guardado ✓':'No se pudo guardar en tu cuenta; quedó en este equipo',ok?undefined:'warn');
+  L3D.enConfig();
+}
 function enviarConfirm(id){
   const r=S.reservas.find(x=>x.id===id); if(!r)return;
   if(!r.whatsapp_cliente){ notify('Esta reserva no tiene WhatsApp','warn'); return; }
