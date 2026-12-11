@@ -116,12 +116,14 @@ textarea{resize:vertical;min-height:72px}
       </div>
       <label class="lbl" for="f-msg">Mensaje (opcional)</label>
       <textarea id="f-msg" maxlength="280" placeholder="Feliz Navidad, te lo mereces 🎄"></textarea>
-      <label class="lbl" for="f-correo">Tu correo</label>
-      <input type="email" id="f-correo" maxlength="120" placeholder="nombre@correo.cl" autocomplete="email">
+      <label class="lbl" for="f-correo">Tu correo (opcional)</label>
+      <input type="email" id="f-correo" maxlength="120" placeholder="Si no tienes, te la mandamos por WhatsApp" autocomplete="email">
       <label class="lbl" for="f-wsp">Tu WhatsApp</label>
       <input type="tel" id="f-wsp" maxlength="20" placeholder="+56 9 1234 5678" autocomplete="tel">
       <label class="lbl" for="f-para-correo">Correo de quien la recibe (opcional, si no, te llega a ti)</label>
       <input type="email" id="f-para-correo" maxlength="120" placeholder="Le llega directo a su correo">
+      <label class="lbl" for="f-para-wsp">WhatsApp de quien la recibe (opcional)</label>
+      <input type="tel" id="f-para-wsp" maxlength="20" placeholder="Para mandársela por WhatsApp">
       <div class="total"><span class="sub">Total a transferir</span><b id="total">$0</b></div>
       <div class="aviso err" id="err1"></div>
       <button class="btn" id="btn-crear">Continuar al pago</button>
@@ -227,12 +229,12 @@ $('btn-crear').onclick = async () => {
   const v = id => $(id).value.trim();
   if (!SEL.servicio) return err('err1', 'Elige el servicio que quieres regalar.');
   if (!v('f-de') || !v('f-para')) return err('err1', 'Escribe tu nombre y el de quien recibe la gift card.');
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('f-correo'))) return err('err1', 'Escribe tu correo: ahí te llega la gift card.');
-  if (v('f-wsp').replace(/\D/g, '').length < 8) return err('err1', 'Escribe tu WhatsApp por si hay que contactarte.');
+  if (v('f-correo') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('f-correo'))) return err('err1', 'Ese correo no es válido. Corrígelo o déjalo vacío para recibirla por WhatsApp.');
+  if (v('f-wsp').replace(/\D/g, '').length < 8) return err('err1', 'Escribe tu WhatsApp: ahí te contactamos y te podemos mandar la gift card.');
   if (v('f-para-correo') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('f-para-correo'))) return err('err1', 'El correo de quien recibe no es válido.');
   const btn = $('btn-crear'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Creando…';
   const { data, error } = await sb.rpc('crear_gift_online', { p_barberia_id: NEG.id, p_servicio: SEL.servicio.nombre, p_de: v('f-de'), p_para: v('f-para'), p_mensaje: v('f-msg'),
-    p_comprador_correo: v('f-correo'), p_comprador_whatsapp: v('f-wsp'), p_para_correo: v('f-para-correo') || null, p_para_whatsapp: null, p_diseno: SEL.diseno });
+    p_comprador_correo: v('f-correo'), p_comprador_whatsapp: v('f-wsp'), p_para_correo: v('f-para-correo') || null, p_para_whatsapp: v('f-para-wsp') || null, p_diseno: SEL.diseno });
   btn.disabled = false; btn.textContent = 'Continuar al pago';
   if (error || !data) return err('err1', (error && error.message) || 'No pudimos crear la gift card. Intenta de nuevo.');
   GID = data.id; GTOK = data.token;
@@ -263,7 +265,7 @@ async function cargarCompra() {
   ver('pagar');
 }
 function pintarEspera() {
-  $('es-texto').textContent = `${G.negocio} va a revisar la transferencia. Cuando la confirme, te llega la gift card a tu correo${G.para ? ` para que se la des a ${G.para}` : ''}. Puedes cerrar esta página.`;
+  $('es-texto').textContent = `${G.negocio} va a revisar la transferencia. Cuando la confirme, te mandamos la gift card por correo o WhatsApp${G.para ? ` para que se la des a ${G.para}` : ''}. Puedes cerrar esta página.`;
   ver('espera');
 }
 
