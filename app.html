@@ -80,6 +80,10 @@
 .l3-chip .l3-sub{color:#7a807a}
 .l3-chip.sel{outline:2px solid var(--c);outline-offset:1px}
 .l3-libre{--c:#3fae76}.l3-llega{--c:#e0a040}.l3-ocupado{--c:#4a7de0}.l3-pagado{--c:#8b6cf0}.l3-fuera{--c:#8a8f96}
+.l3-leyenda{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--text2);pointer-events:none}
+.l3-leyenda span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.l3-leyenda i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+.l3-wrap.compacto .l3-leyenda{font-size:10px;gap:3px 9px;top:8px;left:8px}
 .l3-detalle{position:absolute;left:12px;bottom:12px;width:min(320px,calc(100% - 24px));background:var(--bg2);border:1px solid var(--border2);border-radius:12px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .l3-detalle[hidden]{display:none}
 .l3-det-top{display:flex;gap:9px;align-items:flex-start}

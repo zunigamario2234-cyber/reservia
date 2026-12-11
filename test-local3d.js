@@ -62,6 +62,8 @@ async function sesion(rol,signupFalla){
  // Pixeles: el canvas dibujó algo
  const px=await p.evaluate(()=>{ const c=L3D.ren.domElement; const g=document.createElement('canvas'); g.width=c.width; g.height=c.height; const x=g.getContext('2d'); x.drawImage(c,0,0); const d=x.getImageData(0,0,g.width,g.height).data; let n=0; for(let i=3;i<d.length;i+=400) if(d[i]>0) n++; return n; });
  ok('El 3D se dibuja',px>200,px);
+ const ley=await p.evaluate(()=>document.querySelector('.l3-leyenda')?.innerText||'');
+ ok('Leyenda de colores visible',/Libre/.test(ley)&&/Llega/.test(ley)&&/Ocupado/.test(ley)&&/Pagado/.test(ley)&&/No disponible/.test(ley),ley);
  // Tocar sillón -> detalle con Cobrar
  await p.click('.l3-chip >> nth=0'); await p.waitForTimeout(200);
  const d=await p.evaluate(()=>({h:document.getElementById('l3-detalle').hidden,t:document.getElementById('l3-detalle').innerText}));

@@ -362,7 +362,10 @@
   // lado de «Lo que viene»), el costado de la Agenda o la vista grande.
   function crearWrap(){
     const w=document.createElement('div'); w.className='l3-wrap';
-    w.innerHTML='<div class="l3-capa"></div><div id="l3-detalle" class="l3-detalle" hidden></div>';
+    // Leyenda fija de colores: el dueño aprende de una mirada qué significa cada aro.
+    const ley=[['libre','Libre'],['llega','Llega alguien (15 min)'],['ocupado','Ocupado, atendiendo'],['pagado','Pagado, por terminar'],['fuera','No disponible']]
+      .map(([k,t])=>`<span title="${TEXTO[k]}"><i style="background:${COLOR[k]}"></i>${t}</span>`).join('');
+    w.innerHTML='<div class="l3-capa"></div><div class="l3-leyenda" aria-label="Qué significa cada color">'+ley+'</div><div id="l3-detalle" class="l3-detalle" hidden></div>';
     return w;
   }
   async function montar(host,compacto){
