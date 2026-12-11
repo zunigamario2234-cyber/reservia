@@ -103,6 +103,12 @@
 .l3-sill button{width:26px;height:26px;border-radius:7px;border:1px solid var(--border2);background:none;color:var(--text);cursor:pointer}
 .l3-sill button:first-of-type{margin-left:auto}
 .l3-ayuda{font-size:11px;color:var(--text3);line-height:1.5;margin:0}
+
+.ge-op{display:flex;gap:10px;align-items:flex-start;padding:10px 0 6px;cursor:pointer}
+.ge-op input{margin-top:3px;width:auto}
+.ge-op span{display:flex;flex-direction:column}
+.ge-op small{font-size:11.5px;color:var(--text3)}
+.ge-campo{margin:0 0 6px 26px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
 <style>
@@ -2315,10 +2321,27 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
       <div id="gift-resumen" style="font-size:12px;color:var(--text2);line-height:1.6;margin:10px 0"></div>
       <div style="font-size:12px;color:var(--text3);line-height:1.6;margin-bottom:12px">Anota este código en la tarjeta, física o digital. Al cobrar, ingrésalo en el cobro y la venta queda registrada como gift card.</div>
       <div class="modal-footer" style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-primary" onclick="copiarGiftCodigo()">Copiar código</button>
+        <button class="btn btn-primary" onclick="closeM('m-gift');giftAbrirEnvio(GIFT_RECIEN,false)">Enviar por correo o WhatsApp</button>
+        <button class="btn btn-ghost" onclick="copiarGiftCodigo()">Copiar código</button>
         <button class="btn btn-ghost" onclick="abrirNuevaGift()">Crear otra</button>
         <button class="btn btn-ghost" onclick="closeM('m-gift')">Cerrar</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Cómo enviar una gift card: correo, WhatsApp o los dos -->
+<div class="overlay" id="m-gift-envio">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-hdr"><span class="modal-title" id="ge-titulo">Enviar gift card</span><button class="xbtn" onclick="closeM('m-gift-envio')">×</button></div>
+    <div id="ge-resumen" style="font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:12px"></div>
+    <label class="ge-op"><input type="checkbox" id="ge-correo-on"><span><strong>Por correo</strong><small>Le llega con el diseño y el link para abrirla</small></span></label>
+    <div class="fg ge-campo"><input id="ge-correo" type="email" maxlength="120" placeholder="correo@ejemplo.cl"></div>
+    <label class="ge-op"><input type="checkbox" id="ge-wsp-on"><span><strong>Por WhatsApp</strong><small>Se abre WhatsApp con el mensaje y el link, listo para enviar</small></span></label>
+    <div class="fg ge-campo"><input id="ge-wsp" type="tel" maxlength="20" placeholder="+56 9 1234 5678"><small style="font-size:11px;color:var(--text3)">Si lo dejas vacío, eliges el contacto en WhatsApp.</small></div>
+    <div class="modal-footer" style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn btn-primary" id="ge-btn" onclick="giftEnvioAceptar()">Enviar</button>
+      <button class="btn btn-ghost" onclick="closeM('m-gift-envio')">Cancelar</button>
     </div>
   </div>
 </div>
@@ -6714,14 +6737,14 @@ function pintarGiftPorConfirmar(){
   const sinPago=(S.gifts||[]).filter(g=>g.estado==='Pendiente pago').length;
   if(!pc.length){ el.innerHTML=sinPago?`<div style="font-size:12px;color:var(--text3);margin:0 0 12px">${sinPago} ${sinPago===1?'compra online espera':'compras online esperan'} que el cliente suba el comprobante.</div>`:''; return; }
   el.innerHTML=`<div class="card" style="margin-bottom:14px;border-color:var(--p1)"><div class="card-hdr"><span class="card-title">🎁 Por confirmar (${pc.length})</span></div>
-    <div style="font-size:12px;color:var(--text2);margin-bottom:6px">Revisa en tu banco que llegó la transferencia. Al confirmar, la gift card se envía sola por correo.</div>`+
+    <div style="font-size:12px;color:var(--text2);margin-bottom:6px">Revisa en tu banco que llegó la transferencia. Al confirmar eliges si se la mandas por correo, por WhatsApp o por los dos.</div>`+
     pc.map(g=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-top:0.5px solid var(--border2)">
       <div style="min-width:0"><div><strong>${esc(g.servicio)}</strong> · ${fmt(g.valor)}</div>
       <div style="font-size:12px;color:var(--text2)">De ${esc(g.de_nombre)} para ${esc(g.para_nombre)} · ${esc(g.comprador_correo||'')}${g.comprador_whatsapp?' · '+esc(g.comprador_whatsapp):''}</div>
       <div style="font-size:11px;color:var(--text3)">${new Date(g.created_at).toLocaleString('es-CL',{timeZone:'America/Santiago',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
         <button class="btn btn-ghost btn-sm" onclick="giftVerComprobante('${g.id}')">Ver comprobante</button>
-        <button class="btn btn-primary btn-sm" onclick="giftConfirmar('${g.id}',this)">Confirmar</button>
+        <button class="btn btn-primary btn-sm" onclick="giftAbrirEnvio('${g.id}',true)">Confirmar</button>
         <button class="btn btn-danger btn-sm" onclick="giftRechazar('${g.id}')">Rechazar</button></div></div>`).join('')+'</div>';
 }
 async function giftVerComprobante(id){
@@ -6756,6 +6779,65 @@ async function giftRechazar(id){
 async function giftReenviar(id){
   try{ const j=await giftApi({accion:'enviar',id}); await loadGiftCards(); renderGiftCards(); notify(j.enviados?'Gift card enviada por correo ✓':'No tiene correo: mándala por WhatsApp'); }
   catch(e){ notify(e.message,'err'); }
+}
+// ─── Enviar gift card: correo, WhatsApp o los dos ─────────────────────────
+// Sirve para confirmar una compra online (confirmar=true) y para mandar o
+// reenviar una gift card ya activa, incluidas las creadas en el panel. WhatsApp
+// no tiene API acá: se abre el chat con el mensaje y el link del sobre.
+let GIFT_RECIEN=null, GIFT_ENVIO=null;
+function giftAbrirEnvio(id,confirmar){
+  const g=(S.gifts||[]).find(x=>x.id===id); if(!g){ notify('No encontramos esa gift card','err'); return; }
+  GIFT_ENVIO={id,confirmar};
+  const correo=g.para_correo||g.comprador_correo||'', wsp=g.para_whatsapp||g.comprador_whatsapp||'';
+  document.getElementById('ge-titulo').textContent=confirmar?'Confirmar y enviar':'Enviar gift card';
+  document.getElementById('ge-resumen').innerHTML=`<strong>${escHtml(g.servicio||'')}</strong> · ${fmt(g.valor||0)}`+
+    (g.para_nombre?`<br>Para ${escHtml(g.para_nombre)}`:'')+(g.de_nombre?` · de ${escHtml(g.de_nombre)}`:'')+
+    (confirmar?'<br><span style="color:var(--text3)">Revisa en tu banco que llegó la transferencia antes de confirmar.</span>':'');
+  document.getElementById('ge-correo').value=correo;
+  document.getElementById('ge-wsp').value=wsp;
+  document.getElementById('ge-correo-on').checked=!!correo;
+  document.getElementById('ge-wsp-on').checked=!correo;
+  document.getElementById('ge-btn').textContent=confirmar?'Confirmar y enviar':'Enviar';
+  document.getElementById('ge-btn').disabled=false;
+  openM('m-gift-envio');
+}
+function giftMensajeWsp(g,link){
+  const neg=S.barberia?.nombre||'';
+  return g.de_nombre&&g.para_nombre
+    ? `¡Hola! 🎁 ${g.de_nombre} te regaló una gift card de ${neg}: ${g.servicio}. Ábrela acá: ${link}\n\nPara usarla, reserva tu hora y muestra el código al pagar.`
+    : `¡Hola! 🎁 Tu gift card de ${neg} (${g.servicio}) está lista. Ábrela acá: ${link}\n\nPara usarla, reserva tu hora y muestra el código al pagar.`;
+}
+async function giftEnvioAceptar(){
+  const st=GIFT_ENVIO; if(!st) return;
+  const g=(S.gifts||[]).find(x=>x.id===st.id); if(!g) return;
+  const porCorreo=document.getElementById('ge-correo-on').checked, porWsp=document.getElementById('ge-wsp-on').checked;
+  const correo=document.getElementById('ge-correo').value.trim(), wsp=document.getElementById('ge-wsp').value.trim();
+  if(!porCorreo&&!porWsp){ notify('Elige correo, WhatsApp o los dos','warn'); return; }
+  if(porCorreo&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)){ notify('Escribe un correo válido o desmarca «Por correo»','warn'); return; }
+  // La pestaña de WhatsApp se abre ya, con el clic: si se abre después de
+  // esperar al servidor, el navegador la bloquea como pop-up.
+  const w=porWsp?window.open('about:blank','_blank'):null;
+  const btn=document.getElementById('ge-btn'); btn.disabled=true; btn.textContent='Enviando…';
+  try{
+    if(st.confirmar){ const {error}=await sb.rpc('gift_confirmar',{p_id:st.id}); if(error) throw new Error(error.message); st.confirmar=false; st.confirmo=true; document.getElementById('ge-titulo').textContent='Confirmada · enviar'; }
+    const actual=(g.para_correo||g.comprador_correo||'').toLowerCase();
+    const datos={accion:'enviar',id:st.id};
+    if(!porCorreo) datos.canal='link'; else if(correo.toLowerCase()!==actual) datos.correo=correo;
+    const j=await giftApi(datos);
+    if(porWsp){
+      const n=waNumero(wsp), msg=giftMensajeWsp(g,j.link);
+      const url=n?'https://wa.me/'+n+'?text='+encodeURIComponent(msg):waSinNumero(msg);
+      if(w) w.location=url; else window.open(url,'_blank');
+    }
+    closeM('m-gift-envio');
+    await loadGiftCards(); renderGiftCards();
+    notify((st.confirmo?'Confirmada y ':'')+(porCorreo&&porWsp?'enviada por correo y WhatsApp ✓':porCorreo?'enviada por correo ✓':'lista para enviar por WhatsApp ✓'));
+  }catch(e){
+    if(w) w.close();
+    btn.disabled=false; btn.textContent=st.confirmar?'Confirmar y enviar':'Enviar';
+    notify(st.confirmo?'Quedó confirmada, pero no se pudo enviar: '+e.message+'. Vuelve a apretar Enviar.':e.message,'err');
+    if(st.confirmo){ await loadGiftCards(); renderGiftCards(); }
+  }
 }
 // WhatsApp al que compró, con el link del sobre. Sin API de WhatsApp: abre el chat listo para enviar.
 function giftWhatsapp(id){
@@ -6801,8 +6883,7 @@ function renderGiftCards(){
       <td data-label="Creada">${g.created_at?new Date(g.created_at).toLocaleDateString('es-CL',{timeZone:'America/Santiago'}):''}</td>
       <td style="white-space:nowrap">
         ${GIFT_PEND.includes(g.estado)||g.estado==='Rechazada'?'':`<button class="btn btn-ghost btn-sm" onclick="copiarAlPortapapeles('${esc(g.codigo)}')">Copiar</button>`}
-        ${g.estado==='Activa'&&(g.comprador_correo||g.para_correo)?`<button class="btn btn-ghost btn-sm" onclick="giftReenviar('${g.id}')" title="${g.enviada_at?'Enviada '+new Date(g.enviada_at).toLocaleDateString('es-CL'):'Enviar por correo'}">${g.enviada_at?'Reenviar':'Enviar'}</button>`:''}
-        ${g.estado==='Activa'&&g.token?`<button class="btn btn-ghost btn-sm" onclick="giftWhatsapp('${g.id}')">WhatsApp</button>`:''}
+        ${g.estado==='Activa'?`<button class="btn btn-ghost btn-sm" onclick="giftAbrirEnvio('${g.id}',false)" title="${g.enviada_at?'Enviada '+new Date(g.enviada_at).toLocaleDateString('es-CL'):'Enviar por correo o WhatsApp'}">${g.enviada_at?'Reenviar':'Enviar'}</button>`:''}
         ${g.estado==='Activa'?`<button class="btn btn-danger btn-sm" onclick="anularGift('${g.id}')">Anular</button>`:''}
       </td></tr>`;
   }).join('');
@@ -6830,6 +6911,7 @@ async function crearGiftCard(){
   btn.disabled=false; btn.textContent='Generar código';
   if(error||!data){ notify((error&&error.message)||'No se pudo crear la gift card','err'); return; }
   const g=Array.isArray(data)?data[0]:data;
+  GIFT_RECIEN=g.id;
   await loadGiftCards(); renderGiftCards();
   document.getElementById('gift-codigo').textContent=g.codigo;
   document.getElementById('gift-resumen').innerHTML=

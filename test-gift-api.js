@@ -31,5 +31,11 @@ const call=(body,auth)=>new Promise(r=>{ const res={status(c){this.c=c;return th
  ok('Envía a quien recibe y a quien compró',a.c===200&&a.o.enviados===2&&correos.length===2,a);
  ok('Link al sobre y mensaje escapado',correos.every(c=>c.html.includes('/regalo.html?g='+GID+'&t='+TOK))&&correos[0].html.includes('&lt;b&gt;Navidad'),correos[0]&&correos[0].html.slice(0,100));
  ok('Marca enviada_at',patches.some(p=>p.enviada_at),patches);
+ correos.length=0; a=await call({accion:'enviar',id:GID,canal:'link'},'Bearer bueno');
+ ok('Solo link (para WhatsApp): no manda correos y devuelve el link',a.c===200&&a.o.enviados===0&&correos.length===0&&/regalo\.html\?g=/.test(a.o.link),a);
+ correos.length=0; a=await call({accion:'enviar',id:GID,correo:'otra@x.cl'},'Bearer bueno');
+ ok('Correo elegido por el dueño: va solo a ese',a.c===200&&a.o.enviados===1&&correos.length===1&&String(correos[0].to)==='otra@x.cl',{a,c:correos.map(x=>x.to)});
+ a=await call({accion:'enviar',id:GID,correo:'malo'},'Bearer bueno');
+ ok('Correo inválido se rechaza',a.c===400,a);
  console.log(res.join('\n')); console.log(res.filter(x=>x.startsWith('FALLO')).length+' fallos de '+res.length);
 })();

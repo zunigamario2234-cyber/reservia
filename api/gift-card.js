@@ -15,7 +15,7 @@ const { SUPABASE_URL, supabaseGet, supabasePatch, enviarEmail, emailShell, escap
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 class Falla extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const money = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
-const CAMPOS = 'id,barberia_id,codigo,servicio,valor,estado,para_nombre,de_nombre,mensaje,vence,token,diseno,comprador_correo,para_correo,comprador_whatsapp,origen';
+const CAMPOS = 'id,barberia_id,codigo,servicio,valor,estado,para_nombre,de_nombre,mensaje,vence,token,diseno,comprador_correo,para_correo,comprador_whatsapp,para_whatsapp,origen';
 
 async function usuario(req) {
   const h = (req.headers && (req.headers.authorization || req.headers.Authorization)) || '';
@@ -129,9 +129,20 @@ async function enviar(req, body) {
   const n = (await negocioParaEmail(`id=eq.${g.barberia_id}`, 'nombre,email,email_contacto,logo_url'))[0] || { nombre: 'Reservia' };
   const link = `${base(req)}/regalo.html?g=${g.id}&t=${g.token}`;
   const correoNegocio = n.email_contacto || n.email || undefined;
+  // canal 'link': solo se asegura el link (para mandarlo por WhatsApp), sin correos.
+  // correo: el dueño eligió a qué correo mandarla (p. ej. una gift card creada en
+  // el panel, que no trae correos).
   const destinos = [];
-  if (g.para_correo) destinos.push([g.para_correo, 'recibe']);
-  if (g.comprador_correo && g.comprador_correo !== g.para_correo) destinos.push([g.comprador_correo, 'compra']);
+  const otro = String(body.correo || '').trim().toLowerCase();
+  if (body.canal === 'link') { /* sin correos */ }
+  else if (otro) {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(otro) || otro.length > 120) throw new Falla(400, 'Ese correo no es válido.');
+    destinos.push([otro, otro === g.comprador_correo ? 'compra' : 'recibe']);
+    if (!g.para_correo && otro !== g.comprador_correo) await supabasePatch(`gift_cards?id=eq.${g.id}`, { para_correo: otro });
+  } else {
+    if (g.para_correo) destinos.push([g.para_correo, 'recibe']);
+    if (g.comprador_correo && g.comprador_correo !== g.para_correo) destinos.push([g.comprador_correo, 'compra']);
+  }
   for (const [to, quien] of destinos) {
     await enviarEmail({
       to, replyTo: correoNegocio,

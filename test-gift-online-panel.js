@@ -64,9 +64,15 @@ async function sesion(rol,signupFalla){
  const r1=await p.evaluate(()=>({pc:document.getElementById('gift-por-confirmar').textContent,act:document.getElementById('go-activo').checked,link:document.getElementById('go-link').value,tabla:document.getElementById('t-gift').textContent}));
  ok('Configuración cargada y link de venta',r1.act&&/regalar\.html\?/.test(r1.link),r1);
  ok('Lista "Por confirmar" con la compra de Camila',/Por confirmar \(1\)/.test(r1.pc)&&/Camila/.test(r1.pc),r1.pc);
- ok('Tabla: estados nuevos y Reenviar/WhatsApp en la activa',/Pendiente pago/.test(r1.tabla)&&/Reenviar/.test(r1.tabla)&&/WhatsApp/.test(r1.tabla),r1.tabla);
+ ok('Tabla: estados nuevos y Reenviar en la activa',/Pendiente pago/.test(r1.tabla)&&/Reenviar/.test(r1.tabla),r1.tabla);
  if(SHOT) await p.screenshot({path:SHOT+'/gift-panel.png',fullPage:true});
- await p.evaluate(()=>giftConfirmar('g1')); await p.waitForTimeout(600);
+ // Confirmar abre la elección: correo y/o WhatsApp
+ await p.click('#gift-por-confirmar button:has-text("Confirmar")'); await p.waitForTimeout(200);
+ const ch=await p.evaluate(()=>({open:document.getElementById('m-gift-envio').classList.contains('open'),c:document.getElementById('ge-correo-on').checked,cv:document.getElementById('ge-correo').value,w:document.getElementById('ge-wsp').value,b:document.getElementById('ge-btn').textContent}));
+ ok('Confirmar pregunta cómo enviarla (correo marcado, WhatsApp con su número)',ch.open&&ch.c&&/@/.test(ch.cv)&&ch.w.replace(/\D/g,'').length>=8&&/Confirmar y enviar/.test(ch.b),ch);
+ await p.check('#ge-wsp-on'); await p.click('#ge-btn'); await p.waitForTimeout(700);
+ const wa=await p.evaluate(()=>window.__opened.slice());
+ ok('Con WhatsApp marcado abre el chat con el link del sobre',wa.some(u=>/about:blank/.test(u))||wa.some(u=>/wa\.me/.test(u)),wa);
  ok('Confirmar llama gift_confirmar y envía el correo',rpcs.some(x=>x.n==='gift_confirmar'&&x.body.p_id==='g1')&&api.some(x=>x.accion==='enviar'&&x.id==='g1'),{rpcs:rpcs.map(x=>x.n),api});
  await p.evaluate(()=>{ document.getElementById('go-ncuenta').value=''; }); await p.evaluate(()=>guardarGiftOnline());
  ok('No guarda activado sin número de cuenta',ups.length===0,ups);

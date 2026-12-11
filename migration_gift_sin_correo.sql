@@ -1,0 +1,11 @@
+-- Gift cards online sin correo: quien compra puede pedir recibirla solo por
+-- WhatsApp. Hoy gift_crear_online exige un correo válido (ver
+-- migration_gift_online.sql); con esto el correo pasa a ser opcional siempre
+-- que deje un WhatsApp. Pendiente de aplicar cuando se reconecte Supabase.
+-- (Se aplica reemplazando la validación del correo dentro de gift_crear_online por:)
+--   if nullif(btrim(coalesce(p_comprador_correo,'')),'') is not null
+--      and btrim(p_comprador_correo) !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'Escribe un correo válido'; end if;
+--   if nullif(btrim(coalesce(p_comprador_correo,'')),'') is null
+--      and length(regexp_replace(coalesce(p_comprador_whatsapp,''),'\D','','g')) < 8 then
+--     raise exception 'Déjanos tu correo o tu WhatsApp para enviarte la gift card'; end if;
+-- y guardando lower(nullif(btrim(p_comprador_correo),'')) en comprador_correo.
