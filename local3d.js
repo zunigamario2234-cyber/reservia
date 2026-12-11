@@ -17,7 +17,7 @@
   // Locales cuyo plano ya está levantado con fotos.
   const BASES={ '1f97f706-4fcc-4965-a49c-9d29c2b94bbe':{ sillones:3 } };
 
-  const L3={ on:false, three:null, scene:null, cam:null, ren:null, wrap:null, sillas:[], etiquetas:[], sel:null,
+  const L3={ on:false, grande:false, compacto:false, host:null, three:null, scene:null, cam:null, ren:null, wrap:null, sillas:[], etiquetas:[], sel:null,
     az:-0.62, el:0.78, zoom:1, raf:0, timer:0, estados:{}, plano:null, cargando:null, dim:null };
   window.L3D=L3;
 
@@ -123,11 +123,17 @@
     const muro='#a3a698', canto='#2b2e2a', H=.95;
     caja(.12,H,Lr+.24,muro,-.06,H/2,Lr/2); caja(.12,.02,Lr+.24,canto,-.06,H+.01,Lr/2);
     caja(.12,H,Lr+.24,muro,W+.06,H/2,Lr/2); caja(.12,.02,Lr+.24,canto,W+.06,H+.01,Lr/2);
-    // Muro del fondo con la puerta del baño.
-    const pX=2.55, pA=.82;
-    caja(pX,H,.12,muro,pX/2,H/2,Lr+.06); caja(W-pX-pA,H,.12,muro,pX+pA+(W-pX-pA)/2,H/2,Lr+.06);
-    caja(W+.24,.02,.12,canto,W/2,H+.01,Lr+.06);
-    caja(pA-.06,.04,.6,'#e8e6e0',pX+pA/2,.02,Lr+.32);
+    // Muro del fondo.
+    caja(W+.24,H,.12,muro,W/2,H/2,Lr+.06); caja(W+.24,.02,.12,canto,W/2,H+.01,Lr+.06);
+    // Baño en la esquina del fondo, detrás del lavado, con la puerta mirando
+    // a la recepción.
+    const bAn=1.55, bFo=1.7, bZ=Lr-bFo, pA=.8;
+    caja(bAn,H,.1,muro,bAn/2,H/2,bZ); caja(bAn+.1,.02,.1,canto,bAn/2,H+.01,bZ);
+    const tramo=(bFo-pA)/2;
+    caja(.1,H,tramo,muro,bAn,H/2,bZ+tramo/2); caja(.1,H,tramo,muro,bAn,H/2,Lr-tramo/2);
+    caja(.1,.02,bFo,canto,bAn,H+.01,bZ+bFo/2);
+    caja(.04,H*.92,pA-.04,'#e8e6e0',bAn+.32,H*.46,bZ+tramo+pA/2).rotation.y=-.9;
+    caja(.4,.42,.55,'#f4f3ef',.3,.21,Lr-.5,{roughness:.35}); caja(.5,.85,.42,'#f4f3ef',.32,.43,bZ+.45,{roughness:.35});
     // Vitrina a la calle.
     const vidrio=new T.MeshStandardMaterial({color:'#bcd6dc',transparent:true,opacity:.28,roughness:.05,metalness:.2});
     caja(W,1.15,.04,vidrio,W/2,.575,-.02); caja(W+.24,.05,.07,'#1e201d',W/2,1.15,-.02); caja(W+.24,.05,.07,'#1e201d',W/2,.025,-.02);
@@ -189,7 +195,7 @@
     caja(.42,.82,rz1-rz0-1,'#3a3c40',W-.24,.41,(rz0+rz1)/2+.5); caja(.2,.34,.2,'#222',W-.24,.99,rz0+1.3); caja(.16,.26,.18,'#d9d6d0',W-.24,.95,rz0+2);
     cil(.2,.2,.08,'#2f5fae',W-.62,.62,rz0+2.4); cil(.03,.03,.58,'#222',W-.62,.3,rz0+2.4);
     // Lavado al fondo, junto a la pared de los sillones.
-    const lz=Math.min(Lr-1.3,Z0+(n-1)*PASO+2.25);
+    const lz=Math.min(bZ-.55,Z0+(n-1)*PASO+2.25);
     caja(.5,.82,.6,'#f1f0ec',.3,.41,lz,{roughness:.4}); cil(.2,.14,.08,'#ffffff',.32,.85,lz,{roughness:.3});
     caja(.7,.42,.56,'#1a1b1d',.95,.4,lz); caja(.6,.12,.56,'#1a1b1d',1.55,.32,lz); caja(.06,.06,.6,'#8a5a3a',.95,.66,lz-.3); caja(.06,.06,.6,'#8a5a3a',.95,.66,lz+.3);
     caja(.06,.55,.95,'#151617',.05,1.85,lz-.95);
@@ -199,18 +205,29 @@
       { t:'Espera', p:new T.Vector3(W-.5,1.05,2.1) },
       { t:'Recepción', p:new T.Vector3(W-.75,1.35,rz0+.2) },
       { t:'Lavado', p:new T.Vector3(.9,1.05,lz) },
-      { t:'Baño', p:new T.Vector3(pX+pA/2,1.05,Lr+.1) },
+      { t:'Baño', p:new T.Vector3(bAn/2,1.05,bZ+bFo/2) },
     ];
   }
 
   function camara(){
     const T=L3.three, w=L3.wrap.clientWidth||600, h=L3.wrap.clientHeight||400, {W,L}=L3.dim;
-    const asp=w/h, alto=Math.max(L*.62,(L*.95)/asp)/L3.zoom;
     if(!L3.cam) L3.cam=new T.OrthographicCamera(-1,1,1,-1,.1,100);
-    const c=L3.cam; c.left=-alto*asp/2; c.right=alto*asp/2; c.top=alto/2; c.bottom=-alto/2; c.updateProjectionMatrix();
-    const d=30, cx=W/2, cz=L/2;
+    // Mientras nadie lo gire, el local se acomoda al recuadro: a lo largo en
+    // los anchos (Inicio, vista grande) y de frente en los altos (Agenda).
+    if(!L3.girado) L3.az=(w/h>1.15)?-1.18:-.42;
+    const c=L3.cam, d=30, cx=W/2, cz=L/2;
     c.position.set(cx+d*Math.cos(L3.el)*Math.sin(L3.az), d*Math.sin(L3.el), cz-d*Math.cos(L3.el)*Math.cos(L3.az));
-    c.lookAt(cx,0,cz);
+    c.lookAt(cx,0,cz); c.updateMatrixWorld();
+    // Encuadre: las esquinas del local (con la altura de los espejos) caben
+    // justo en el recuadro, sea ancho como en la vista grande o angosto como
+    // en Inicio.
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; const v=new T.Vector3();
+    [0,W].forEach(x=>[-.3,L+.15].forEach(z=>[0,1.2].forEach(y=>{ v.set(x,y,z).applyMatrix4(c.matrixWorldInverse); x0=Math.min(x0,v.x); x1=Math.max(x1,v.x); y0=Math.min(y0,v.y); y1=Math.max(y1,v.y); })));
+    const asp=w/h, mx=(x0+x1)/2, my=(y0+y1)/2;
+    let ancho=(x1-x0)*1.1, alto=(y1-y0)*1.18;
+    if(ancho/alto>asp) alto=ancho/asp; else ancho=alto*asp;
+    ancho/=L3.zoom; alto/=L3.zoom;
+    c.left=mx-ancho/2; c.right=mx+ancho/2; c.top=my+alto/2; c.bottom=my-alto/2; c.updateProjectionMatrix();
     L3.ren.setSize(w,h,false);
   }
 
@@ -227,8 +244,9 @@
   }
 
   // ─── Pintar estados ──────────────────────────────────────────────────────
+  function visible(){ return !!(L3.ren&&L3.wrap&&L3.wrap.isConnected&&L3.wrap.offsetParent); }
   function pintar(){
-    if(!L3.on) return;
+    if(!visible()) return;
     const asig=L3.plano.asignados;
     L3.estados={};
     L3.sillas.forEach(s=>{
@@ -289,8 +307,9 @@
     const a=ahoraEnChile(), m=Math.ceil(a.minutos/15)*15;
     crearReservaHora(a.fecha,aHora(m),L3.plano.asignados[i]);
   };
-  L3.verAgenda=i=>{ document.getElementById('ag-profesional').value=L3.plano.asignados[i]||''; document.getElementById('ag-fecha').value=ahoraEnChile().fecha; L3.mostrar(false); };
-  L3.vista=modo=>{ if(modo==='reset'){ L3.az=-.62; L3.el=.78; L3.zoom=1; } else if(modo==='arriba'){ L3.el=1.5; L3.az=0; } camara(); pedirCuadro(); };
+  L3.verAgenda=i=>{ const nom=L3.plano.asignados[i]||''; if(!document.getElementById('p-agenda').classList.contains('active')) nav('agenda');
+    document.getElementById('ag-profesional').value=nom; document.getElementById('ag-fecha').value=ahoraEnChile().fecha; L3.mostrar(false); };
+  L3.vista=modo=>{ if(modo==='reset'){ L3.girado=false; L3.el=.78; L3.zoom=1; } else if(modo==='arriba'){ L3.el=1.5; } camara(); pedirCuadro(); };
 
   function eventos(){
     const cv=L3.ren.domElement; let drag=null, movio=false; const ptrs=new Map(); let pinch=0;
@@ -298,12 +317,14 @@
     cv.addEventListener('pointermove',e=>{ if(!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,e);
       if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); if(pinch){ L3.zoom=Math.max(.7,Math.min(2.6,L3.zoom*d/pinch)); pinch=d; camara(); pedirCuadro(); } movio=true; return; }
       if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>4) movio=true;
-      L3.az=drag.az-dx*.008; L3.el=Math.max(.42,Math.min(1.5,drag.el+dy*.006)); camara(); pedirCuadro(); });
+      L3.girado=true; L3.az=drag.az-dx*.008; L3.el=Math.max(.42,Math.min(1.5,drag.el+dy*.006)); camara(); pedirCuadro(); });
     const fin=e=>{ ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=0;
       if(drag&&!movio&&e.type==='pointerup') tocar(e); if(!ptrs.size) drag=null; };
     cv.addEventListener('pointerup',fin); cv.addEventListener('pointercancel',fin);
     cv.addEventListener('wheel',e=>{ e.preventDefault(); L3.zoom=Math.max(.7,Math.min(2.6,L3.zoom*(e.deltaY<0?1.1:.91))); camara(); pedirCuadro(); },{passive:false});
-    window.addEventListener('resize',()=>{ if(L3.on){ camara(); pedirCuadro(); } });
+    window.addEventListener('resize',()=>{ if(visible()){ camara(); pedirCuadro(); } });
+    // El recuadro cambia de tamaño al mudarse entre Inicio, Agenda y la vista grande.
+    if(window.ResizeObserver) new ResizeObserver(()=>{ if(visible()){ camara(); pedirCuadro(); } }).observe(L3.wrap);
   }
   function tocar(e){
     const T=L3.three, r=L3.ren.domElement.getBoundingClientRect();
@@ -318,9 +339,9 @@
   // Se dibuja solo cuando algo cambia, más un pulso suave en los sillones
   // ocupados mientras la vista está a la vista. Pestaña oculta = nada.
   let pend=false;
-  function pedirCuadro(){ if(pend||!L3.on) return; pend=true; requestAnimationFrame(cuadro); }
+  function pedirCuadro(){ if(pend||!visible()) return; pend=true; requestAnimationFrame(cuadro); }
   function cuadro(t){
-    pend=false; if(!L3.on||!L3.ren) return;
+    pend=false; if(!visible()) return;
     let anima=false;
     L3.sillas.forEach(s=>{ const k=(L3.estados[s.i]||{}).k; const sel=L3.sel===s.i;
       const pulso=(k==='ocupado'||k==='llega')?.5+.5*Math.sin((t||0)/420):0;
@@ -337,29 +358,49 @@
   }
 
   // ─── Entrada ─────────────────────────────────────────────────────────────
-  L3.mostrar=async function(on){
-    L3.on=!!on;
-    const caja=document.getElementById('local3d');
-    document.getElementById('p-agenda').classList.toggle('ag-modo-local',L3.on);
-    document.querySelectorAll('.ag-vista button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='local')===L3.on));
-    clearInterval(L3.timer);
-    if(!L3.on){ caja.hidden=true; renderAgenda(); return; }
-    caja.hidden=false;
-    L3.wrap=document.getElementById('l3-wrap');
+  // Un solo lienzo 3D que se muda al lugar que está a la vista: Inicio (al
+  // lado de «Lo que viene»), el costado de la Agenda o la vista grande.
+  function crearWrap(){
+    const w=document.createElement('div'); w.className='l3-wrap';
+    w.innerHTML='<div class="l3-capa"></div><div id="l3-detalle" class="l3-detalle" hidden></div>';
+    return w;
+  }
+  async function montar(host,compacto){
+    if(!host) return;
+    if(!L3.wrap) L3.wrap=crearWrap();
+    if(L3.wrap.parentNode!==host) host.appendChild(L3.wrap);
+    L3.host=host; L3.compacto=!!compacto; L3.wrap.classList.toggle('compacto',L3.compacto);
     if(!L3.ren){
-      L3.wrap.classList.add('cargando');
-      try{ L3.three=await cargarThree(); }
-      catch(e){ L3.wrap.classList.remove('cargando'); L3.wrap.querySelector('.l3-capa').innerHTML='<div class="empty" style="padding:40px">No se pudo cargar la vista 3D. Revisa tu conexión y vuelve a intentarlo.</div>'; return; }
-      const T=L3.three;
-      try{ L3.ren=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}); }
-      catch(e){ L3.wrap.classList.remove('cargando'); L3.wrap.querySelector('.l3-capa').innerHTML='<div class="empty" style="padding:40px">Este equipo no puede mostrar 3D. La lista de abajo igual muestra el estado de cada profesional.</div>'; L3.plano=planoActual(); L3.sillas=[]; pintar(); return; }
-      L3.ren.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); L3.ren.shadowMap.enabled=true; L3.ren.shadowMap.type=T.PCFSoftShadowMap;
-      L3.wrap.insertBefore(L3.ren.domElement,L3.wrap.firstChild); L3.wrap.classList.remove('cargando');
-      eventos(); reconstruir();
-    } else { camara(); pintar(); }
-    L3.timer=setInterval(()=>{ if(!document.hidden) pintar(); },30000);
+      if(L3.iniciando) return L3.iniciando;
+      L3.iniciando=(async()=>{
+        L3.wrap.classList.add('cargando');
+        try{ L3.three=await cargarThree(); }
+        catch(e){ L3.wrap.classList.remove('cargando'); L3.wrap.querySelector('.l3-capa').innerHTML='<div class="empty" style="padding:40px">No se pudo cargar la vista 3D. Revisa tu conexión y vuelve a intentarlo.</div>'; L3.iniciando=null; return; }
+        const T=L3.three;
+        try{ L3.ren=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}); }
+        catch(e){ L3.wrap.classList.remove('cargando'); L3.wrap.querySelector('.l3-capa').innerHTML='<div class="empty" style="padding:40px">Este equipo no puede mostrar 3D.</div>'; return; }
+        L3.ren.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); L3.ren.shadowMap.enabled=true; L3.ren.shadowMap.type=T.PCFSoftShadowMap;
+        L3.wrap.insertBefore(L3.ren.domElement,L3.wrap.firstChild); L3.wrap.classList.remove('cargando');
+        eventos(); reconstruir();
+        clearInterval(L3.timer); L3.timer=setInterval(()=>{ if(!document.hidden) pintar(); },30000);
+      })();
+      await L3.iniciando; L3.iniciando=null; return;
+    }
+    const nuevo=planoActual(); if(!L3.plano||nuevo.sillones!==L3.plano.sillones) reconstruir(); else { L3.plano=nuevo; camara(); pintar(); }
+  }
+  L3.mostrar=async function(on){
+    L3.grande=L3.on=!!on;
+    const caja=document.getElementById('local3d');
+    document.getElementById('p-agenda').classList.toggle('ag-modo-local',L3.grande);
+    document.querySelectorAll('.ag-vista button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='local')===L3.grande));
+    if(!L3.grande){ caja.hidden=true; renderAgenda(); return; }
+    caja.hidden=false;
+    await montar(document.getElementById('l3-host-grande'),false);
   };
-  L3.actualizar=()=>{ if(L3.on&&L3.ren) pintar(); };
+  // Al costado de la agenda, en pantallas anchas.
+  L3.enAgenda=()=>{ const h=document.getElementById('l3-host-agenda'); if(L3.grande||!h||!h.offsetParent) return; montar(h,true); };
+  L3.enInicio=()=>{ const h=document.getElementById('l3-host-inicio'); if(!h||!h.offsetParent) return; montar(h,true); };
+  L3.actualizar=()=>{ if(visible()) pintar(); };
   L3.estadoDe=estadoDe; L3.planoActual=planoActual;
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) L3.actualizar(); });
 })();

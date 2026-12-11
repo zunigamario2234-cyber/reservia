@@ -109,6 +109,33 @@
 .ge-op span{display:flex;flex-direction:column}
 .ge-op small{font-size:11.5px;color:var(--text3)}
 .ge-campo{margin:0 0 6px 26px}
+
+/* Local en vivo en Inicio y al costado de la Agenda */
+#p-dashboard .ini-hero{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.ini-local{display:flex;flex-direction:column;min-width:0}
+.ini-local .l3-host{height:400px}
+@media(max-width:900px){.ini-local .l3-host{height:340px}}
+.l3-host{position:relative;min-width:0}
+.l3-host>.l3-wrap{height:100%}
+.l3-host-grande>.l3-wrap{height:min(68vh,640px)}
+.l3-wrap.compacto{min-height:300px;height:100%}
+.l3-wrap.compacto .l3-chip{padding:3px 7px 3px 3px;gap:5px;max-width:150px}
+.l3-wrap.compacto .l3-chip strong{font-size:11px}
+.l3-wrap.compacto .l3-chip small{font-size:10px}
+.l3-wrap.compacto .l3-chip .l3-sub{display:none}
+.l3-wrap.compacto .l3-zona{font-size:8.5px;padding:2px 5px}
+#p-dashboard .ini-tira{grid-template-columns:repeat(4,1fr)}
+.ini-tira-hoy b.mc-val{font-size:30px}
+@media(max-width:900px){#p-dashboard .ini-hero{grid-template-columns:1fr}#p-dashboard .ini-tira{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){#p-dashboard .ini-tira{grid-template-columns:1fr}}
+.main{min-width:0}
+.ag-cuerpo{display:flex;gap:14px;align-items:stretch}
+.ag-cuerpo>.cal-wrap{flex:0 1 auto;min-width:0;max-width:100%}
+.ag-local{display:none;flex:1 1 380px;min-width:340px;flex-direction:column;gap:8px}
+.ag-local-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--text2)}
+.ag-local .l3-host{position:sticky;top:12px;height:min(72vh,620px)}
+@media(min-width:1280px){.ag-local{display:flex}}
+#p-agenda.ag-modo-local .ag-local{display:none!important}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
 <style>
@@ -1111,11 +1138,9 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
 <!-- DASHBOARD -->
 <div id="p-dashboard" class="page active">
   <section class="ini-hero">
-    <div class="ini-hoy">
-      <div class="ini-fecha" id="ini-fecha"></div>
-      <div class="ini-label">Ventas de hoy</div>
-      <div class="ini-monto mc-val" id="vp-hoy">—</div>
-      <div class="ini-sub" id="vp-hoy-sub">—</div>
+    <div class="ini-local">
+      <div class="ini-prox-h"><span id="ini-fecha"></span><button class="ini-link" onclick="nav('agenda');L3D.mostrar(true)">Ver en grande</button></div>
+      <div class="l3-host" id="l3-host-inicio"></div>
     </div>
     <div class="ini-prox">
       <div class="ini-prox-h"><span>Lo que viene hoy</span><button class="ini-link" onclick="nav('agenda')">Ver agenda</button></div>
@@ -1123,6 +1148,7 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     </div>
   </section>
   <div class="ini-tira" id="d-ventas-periodos">
+    <div class="ini-tira-hoy"><span>Ventas de hoy</span><b class="mc-val" id="vp-hoy">—</b><small id="vp-hoy-sub">—</small></div>
     <div><span>Ventas de la semana</span><b class="mc-val" id="vp-semana">—</b><small id="vp-semana-sub">—</small></div>
     <div><span>Ventas del mes</span><b class="mc-val" id="vp-mes">—</b><small id="vp-mes-sub">—</small></div>
     <div><span>Ventas del año</span><b class="mc-val" id="vp-anio">—</b><small id="vp-anio-sub">—</small></div>
@@ -1953,12 +1979,13 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     <button class="btn btn-primary" onclick="openM('m-reserva')">+ Nueva reserva</button>
   </div>
   <div class="ag-leyenda" id="ag-leyenda"></div>
-  <div class="cal-wrap"><div id="agenda-container"></div></div>
+  <div class="ag-cuerpo"><div class="cal-wrap"><div id="agenda-container"></div></div>
+    <aside class="ag-local"><div class="ag-local-h"><span>Local en vivo</span><button class="ini-link" onclick="L3D.mostrar(true)">Ver en grande</button></div><div class="l3-host" id="l3-host-agenda"></div></aside></div>
   <section id="local3d" hidden>
     <div class="l3-cab"><strong id="l3-reloj">Ahora</strong><div id="l3-resumen" class="l3-resumen"></div>
       <div class="l3-ctrl"><button type="button" class="btn btn-ghost btn-sm" onclick="L3D.vista('reset')">Centrar</button><button type="button" class="btn btn-ghost btn-sm" onclick="L3D.vista('arriba')">Desde arriba</button></div></div>
     <div class="l3-cuerpo">
-      <div id="l3-wrap" class="l3-wrap"><div class="l3-capa"></div><div id="l3-detalle" class="l3-detalle" hidden></div></div>
+      <div class="l3-host l3-host-grande" id="l3-host-grande"></div>
       <aside class="l3-lado"><div id="l3-lista" class="l3-lista"></div>
         <div class="l3-sill">Sillones en el local <button type="button" onclick="L3D.sillones(-1)" aria-label="Quitar sillón">−</button><button type="button" onclick="L3D.sillones(1)" aria-label="Agregar sillón">+</button></div>
         <p class="l3-ayuda">Arrastra para girar, rueda o pellizca para acercar. Toca un sillón para ver quién está y cobrar o agendar ahí mismo.</p></aside>
@@ -7720,6 +7747,7 @@ function renderVentasPeriodos(){
 // Inicio: fecha, próximas citas de hoy y pendientes (solo los que tienen algo).
 function iniHoy(nAlertas){
   const ach=ahoraEnChile(), hoyS=ach.fecha, ahoraHM=String(Math.floor(ach.minutos/60)).padStart(2,'0')+':'+String(ach.minutos%60).padStart(2,'0');
+  if(window.L3D) setTimeout(()=>{ L3D.enInicio(); L3D.actualizar(); },0);
   const f=document.getElementById('ini-fecha');
   if(f){ const t=new Date(hoyS+'T12:00:00').toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'}); f.textContent=t.charAt(0).toUpperCase()+t.slice(1); }
   const el=document.getElementById('ini-prox');
@@ -9846,7 +9874,8 @@ function renderLeyendaOrigen(){
 }
 
 function renderAgenda(){
-  if(window.L3D&&L3D.on){ L3D.actualizar(); return; }
+  if(window.L3D&&L3D.grande){ L3D.actualizar(); return; }
+  if(window.L3D) setTimeout(()=>{ L3D.enAgenda(); L3D.actualizar(); },0);
   renderLeyendaOrigen();
   const fecha=document.getElementById('ag-fecha').value||ahoraEnChile().fecha;
   document.getElementById('ag-fecha').value=fecha;

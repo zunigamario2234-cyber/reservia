@@ -53,8 +53,8 @@ async function sesion(rol,signupFalla){
  await p.click('.ag-vista button[data-v="local"]');
  await p.waitForFunction(()=>window.L3D&&L3D.ren&&document.querySelectorAll('.l3-chip').length>0,null,{timeout:20000}).catch(()=>{});
  await p.waitForTimeout(800);
- const r=await p.evaluate(()=>({n:document.querySelectorAll('.l3-chip').length,chips:[...document.querySelectorAll('.l3-chip')].map(c=>c.className+' | '+c.innerText.replace(/\s+/g,' ')),cal:getComputedStyle(document.querySelector('.cal-wrap')).display,lista:document.getElementById('l3-lista').innerText.replace(/\s+/g,' ')}));
- ok('Essentials sale con 3 sillones y se oculta el calendario',r.n===3&&r.cal==='none',r);
+ const r=await p.evaluate(()=>({host:L3D.wrap.parentNode.id,n:document.querySelectorAll('.l3-chip').length,chips:[...document.querySelectorAll('.l3-chip')].map(c=>c.className+' | '+c.innerText.replace(/\s+/g,' ')),cal:getComputedStyle(document.querySelector('.cal-wrap')).display,lista:document.getElementById('l3-lista').innerText.replace(/\s+/g,' ')}));
+ ok('Essentials sale con 3 sillones y se oculta el calendario',r.n===3&&r.cal==='none'&&r.host==='l3-host-grande',r);
  ok('Sillón de Mario: ocupado hasta, con el cliente',/l3-ocupado/.test(r.chips[0])&&/Mario/.test(r.chips[0])&&/Ocupado hasta/.test(r.chips[0])&&/Luis/.test(r.chips[0]),r.chips[0]);
  ok('Sillón de Felipe: pagado',/l3-pagado/.test(r.chips[1])&&/Pagado/.test(r.chips[1]),r.chips[1]);
  ok('Sillón de Diego: llega alguien en 10 min',/l3-llega/.test(r.chips[2])&&/Pedro/.test(r.chips[2]),r.chips[2]);
@@ -74,6 +74,15 @@ async function sesion(rol,signupFalla){
  // Volver a la agenda
  await p.click('.ag-vista button[data-v="agenda"]'); await p.waitForTimeout(300);
  ok('Vuelve a la agenda normal',await p.evaluate(()=>getComputedStyle(document.querySelector('.cal-wrap')).display!=='none'&&document.getElementById('local3d').hidden));
+ // Al costado de la agenda (pantalla ancha) y en Inicio
+ await p.waitForTimeout(400);
+ const lado=await p.evaluate(()=>({host:L3D.wrap.parentNode.id,vis:!!document.getElementById('l3-host-agenda').offsetParent,w:document.getElementById('l3-host-agenda').clientWidth,cal:document.querySelector('.cal-wrap').clientWidth}));
+ ok('En la agenda queda al costado de los profesionales',lado.host==='l3-host-agenda'&&lado.vis&&lado.w>=340,lado);
+ if(process.env.SHOT_DIR) await p.screenshot({path:process.env.SHOT_DIR+'/agenda-local.png'});
+ await p.evaluate(()=>nav('dashboard')); await p.waitForTimeout(900);
+ const ini=await p.evaluate(()=>({host:L3D.wrap.parentNode.id,chips:document.querySelectorAll('#l3-host-inicio .l3-chip').length,hoy:document.getElementById('vp-hoy').closest('.ini-tira')!==null,prox:!!document.querySelector('.ini-hero #ini-prox')}));
+ ok('En Inicio el local va al lado de «Lo que viene» y Ventas de hoy abajo',ini.host==='l3-host-inicio'&&ini.chips===3&&ini.hoy&&ini.prox,ini);
+ if(process.env.SHOT_DIR) await p.screenshot({path:process.env.SHOT_DIR+'/inicio-local.png'});
  ok('Sin errores de página',!errs.length,errs);
  await b.close();
  console.log(res.join('\n')); process.exit(res.some(x=>x.startsWith('FALLO'))?1:0);
