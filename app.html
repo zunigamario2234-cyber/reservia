@@ -2398,7 +2398,9 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
       <div class="fg"><label>Servicio *</label><select id="gift-servicio"></select></div>
       <div class="fr"><div class="fg"><label>Para (quien la recibe)</label><input id="gift-para" type="text" placeholder="Opcional"></div><div class="fg"><label>De (quien la compra)</label><input id="gift-de" type="text" placeholder="Opcional"></div></div>
       <div class="fr"><div class="fg"><label>Vence (opcional)</label><input id="gift-vence" type="date"></div><div class="fg"></div></div>
-      <div class="fg"><label>Notas</label><textarea id="gift-notas" rows="2" placeholder="Opcional"></textarea></div>
+      <div class="fg"><label>Mensaje en la tarjeta</label><textarea id="gift-mensaje" rows="2" maxlength="280" placeholder="Opcional. Ej: Para que llegues impecable a las fiestas"></textarea></div>
+      <div class="fg"><label>Diseño</label><select id="gift-diseno"><option value="clasica">Del local</option><option value="navidad">Navidad</option><option value="anio_nuevo">Año nuevo</option></select></div>
+      <div class="fg"><label>Notas internas</label><textarea id="gift-notas" rows="2" placeholder="Opcional, no las ve el cliente"></textarea></div>
       <div class="modal-footer" style="display:flex;gap:8px;margin-top:8px">
         <button class="btn btn-primary" id="gift-btn" onclick="crearGiftCard()">Generar código</button>
         <button class="btn btn-ghost" onclick="closeM('m-gift')">Cancelar</button>
@@ -6982,7 +6984,7 @@ function abrirNuevaGift(){
   document.getElementById('gift-listo').style.display='none';
   const svs=(S.servicios||[]);
   sel('gift-servicio',svs.map(x=>({v:x.nombre,t:x.nombre+' — '+fmt(x.precio)})),true);
-  ['gift-para','gift-de','gift-vence','gift-notas'].forEach(i=>{document.getElementById(i).value='';});
+  ['gift-para','gift-de','gift-vence','gift-notas','gift-mensaje'].forEach(i=>{document.getElementById(i).value='';});
   openM('m-gift');
 }
 async function crearGiftCard(){
@@ -7001,6 +7003,9 @@ async function crearGiftCard(){
   if(error||!data){ notify((error&&error.message)||'No se pudo crear la gift card','err'); return; }
   const g=Array.isArray(data)?data[0]:data;
   GIFT_RECIEN=g.id;
+  { const msg=(document.getElementById('gift-mensaje')?.value||'').trim().slice(0,280), dis=document.getElementById('gift-diseno')?.value||'clasica';
+    const {error:e2}=await sb.from('gift_cards').update({mensaje:msg||null,diseno:dis}).eq('id',g.id);
+    if(e2) notify('La gift card se creó, pero no se guardó el mensaje: '+e2.message,'warn'); }
   await loadGiftCards(); renderGiftCards();
   document.getElementById('gift-codigo').textContent=g.codigo;
   document.getElementById('gift-resumen').innerHTML=

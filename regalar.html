@@ -77,7 +77,8 @@ textarea{resize:vertical;min-height:72px}
 .dis.on{border-color:var(--acento)}
 .m-navidad{background:linear-gradient(135deg,#185a45,#0a2a20)}
 .m-anio_nuevo{background:linear-gradient(135deg,#232a5c,#0b0e24)}
-.m-clasica{background:linear-gradient(135deg,var(--acento),#111)}
+.m-clasica{background:linear-gradient(135deg,#3d3e3a,#232421);box-shadow:inset -14px 0 0 -12px var(--acento)}
+.m-clasica span{font-family:Georgia,serif;font-size:12px;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .total{display:flex;justify-content:space-between;align-items:baseline;margin-top:16px;padding-top:14px;border-top:0.5px solid var(--borde)}
 .total b{font-size:24px;color:var(--texto-fuerte)}
 .pasos{display:flex;gap:6px;margin-bottom:14px}
@@ -108,7 +109,7 @@ textarea{resize:vertical;min-height:72px}
       <div class="disenos" id="disenos">
         <button type="button" class="dis" data-d="navidad"><div class="mini m-navidad"><span>🎄</span>GIFT CARD</div><small>Navidad</small></button>
         <button type="button" class="dis" data-d="anio_nuevo"><div class="mini m-anio_nuevo"><span>✨</span>GIFT CARD</div><small>Año nuevo</small></button>
-        <button type="button" class="dis" data-d="clasica"><div class="mini m-clasica"><span>🎁</span>GIFT CARD</div><small>Clásica</small></button>
+        <button type="button" class="dis" data-d="clasica"><div class="mini m-clasica"><span id="mini-neg">Tu local</span>GIFT CARD</div><small>Del local</small></button>
       </div>
       <div class="fila2">
         <div><label class="lbl" for="f-de">De</label><input type="text" id="f-de" maxlength="60" placeholder="Tu nombre" autocomplete="name"></div>
@@ -208,6 +209,7 @@ async function negocio() {
 
 function pintarArmar() {
   $('hero').innerHTML = (NEG.logo_url && /^https?:\/\//.test(NEG.logo_url) ? `<img src="${esc(NEG.logo_url)}" alt="">` : '') + `<div><b>${esc(NEG.nombre)}</b><small>Gift cards</small></div>`;
+  if ($('mini-neg')) $('mini-neg').textContent = NEG.nombre;
   $('servs').innerHTML = INFO.servicios.map((s, i) => `<button type="button" class="serv" data-i="${i}"><div><b>${esc(s.nombre)}</b>${s.descripcion ? `<small>${esc(s.descripcion)}</small>` : ''}</div><span class="pr">${money(s.precio)}</span></button>`).join('');
   $('servs').querySelectorAll('.serv').forEach(b => b.onclick = () => { SEL.servicio = INFO.servicios[+b.dataset.i]; pintarSel(); });
   $('disenos').querySelectorAll('.dis').forEach(b => b.onclick = () => { SEL.diseno = b.dataset.d; pintarSel(); });

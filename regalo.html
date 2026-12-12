@@ -16,7 +16,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--fondo:#0d3b2e;--fondo2:#082a20;--sobre:#b3262f;--sobre2:#8e1c25;--sello:#d9b45a;--card1:#123f31;--card2:#0a2a20;--oro:#e6c36a;--tinta:#fff8ea;--suave:rgba(255,248,234,.72)}
 body.anio_nuevo{--fondo:#10142b;--fondo2:#070914;--sobre:#1d2450;--sobre2:#141a3b;--sello:#e6c36a;--card1:#1a1f45;--card2:#0b0e24;--oro:#f0d48a}
-body.clasica{--fondo:#15151c;--fondo2:#0b0b10;--sobre:var(--marca,#5b5bd6);--sobre2:color-mix(in srgb,var(--marca,#5b5bd6) 75%,#000);--sello:#f2f2f2;--card1:color-mix(in srgb,var(--marca,#5b5bd6) 70%,#000);--card2:#0e0e14;--oro:#f4f4f4}
+body.clasica{--fondo:color-mix(in srgb,var(--marca,#7b8d76) 38%,#1b1c1a);--fondo2:#121311;--sobre:var(--marca,#7b8d76);--sobre2:color-mix(in srgb,var(--marca,#7b8d76) 72%,#000);--sello:#efede6;--card1:#3d3e3a;--card2:#232421;--oro:#efede6}
 html,body{height:100%}
 body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(120% 90% at 50% 0%,var(--fondo),var(--fondo2));color:var(--tinta);overflow-x:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100%;padding:calc(env(safe-area-inset-top,0px) + 24px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px))}
 #copos{position:fixed;inset:0;pointer-events:none;z-index:0}
@@ -64,6 +64,20 @@ body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial
 .c-gift{font-size:11px;letter-spacing:.08em;color:var(--oro);font-weight:700}
 .c-serv{font-family:"Instrument Serif",Georgia,serif;font-size:clamp(24px,7vw,32px);line-height:1;margin-top:auto;color:var(--oro)}
 .c-para{font-size:13px;color:var(--suave);margin-top:6px}
+.c-marca{font-family:"Instrument Serif",Georgia,serif;font-size:clamp(20px,5.8vw,26px);letter-spacing:.12em;text-transform:uppercase;line-height:1;min-width:0;max-width:64%}
+.c-marca b{font-weight:400;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-marca small{display:block;font-family:system-ui,sans-serif;font-size:9px;font-weight:600;letter-spacing:.5em;margin-top:6px;opacity:.7;white-space:nowrap;overflow:hidden}
+body.clasica .c-gift{white-space:nowrap;font-size:9.5px;letter-spacing:.24em;font-weight:600;opacity:.75}
+.c-cinta{position:absolute;top:0;bottom:0;right:31%;width:2px;background:linear-gradient(180deg,transparent,var(--cinta,var(--oro)) 18%,var(--cinta,var(--oro)) 82%,transparent);opacity:.55}
+body.clasica .c-deco{display:none}
+body.clasica{--cinta:color-mix(in srgb,var(--marca,#7b8d76) 70%,#fff)}
+body.clasica .c-serv{font-style:italic;color:#efede6;max-width:64%}
+body.clasica .c-para{max-width:64%}
+body.clasica .cara{box-shadow:0 24px 50px -18px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.08)}
+body.clasica .sello{font-family:"Instrument Serif",Georgia,serif;font-size:30px;color:#2a2b28}
+/* El mensaje de quien regala, en un papel aparte: se lee completo. */
+.papel{position:relative;margin:4px auto 18px;width:min(340px,92%);background:#f3f1ea;color:#34352f;border-radius:5px;padding:16px 18px 14px;transform:rotate(-1.5deg);box-shadow:0 18px 30px -18px rgba(0,0,0,.6);text-align:left;font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-size:21px;line-height:1.3}
+.papel small{display:block;font-family:system-ui,sans-serif;font-style:normal;font-size:12px;letter-spacing:.06em;color:#7d8073;margin-top:8px}
 .c-deco{position:absolute;right:-14px;top:22%;font-size:84px;opacity:.12;transform:rotate(12deg);pointer-events:none}
 .d-cod{font-family:ui-monospace,Menlo,monospace;font-size:clamp(17px,5vw,21px);letter-spacing:.12em;font-weight:700;color:var(--oro);margin-top:2px}
 .d-lbl{font-size:10px;color:var(--suave);letter-spacing:.06em}
@@ -100,7 +114,7 @@ const fecha = iso => { if (!iso) return ''; const [y, m, d] = String(iso).slice(
 const qs = new URLSearchParams(location.search);
 const ID = qs.get('g'), TOKEN = qs.get('t');
 const DECO = { navidad: '🎄', anio_nuevo: '✨', clasica: '🎁' };
-const SELLO = { navidad: '❄️', anio_nuevo: '🥂', clasica: '🎁' };
+const SELLO = { navidad: '❄️', anio_nuevo: '🥂', clasica: '' };
 
 function nieve(tipo) {
   const cv = $('copos'), ctx = cv.getContext('2d');
@@ -148,7 +162,8 @@ async function init() {
       <div class="pz espalda"></div>
       <div class="tarjeta" id="tarjeta" aria-live="polite">
         <div class="cara frente">
-          <div class="c-top"><div class="c-neg">${logo}<span>${esc(g.negocio)}</span></div><div class="c-gift">GIFT CARD</div></div>
+          ${tipo === 'clasica' ? '<div class="c-cinta"></div>' : ''}
+          <div class="c-top">${tipo === 'clasica' ? `<div class="c-marca">${(() => { const w = String(g.negocio || '').trim().split(/\s+/); return `<b>${esc(w[0] || '')}</b>${w.length > 1 ? `<small>${esc(w.slice(1).join(' '))}</small>` : ''}`; })()}</div>` : `<div class="c-neg">${logo}<span>${esc(g.negocio)}</span></div>`}<div class="c-gift">GIFT CARD</div></div>
           <div class="c-deco">${DECO[tipo]}</div>
           <div class="c-serv">${esc(g.servicio)}</div>
           <div class="c-para">Para ${esc(g.para)} · de ${esc(g.de)}</div>
@@ -162,10 +177,11 @@ async function init() {
       </div>
       <div class="pz bolsillo"></div>
       <div class="solapa"></div>
-      <div class="sello">${SELLO[tipo]}</div>
+      <div class="sello">${SELLO[tipo] || esc(String(g.negocio || '').trim().charAt(0).toUpperCase())}</div>
       <div class="toca">Toca el sobre para abrirlo</div>
     </div>
     <div class="info">
+      ${g.mensaje ? `<div class="papel">“${esc(g.mensaje)}”<small>— ${esc(g.de || '')}</small></div>` : ''}
       <div class="gira">Toca la tarjeta para darla vuelta</div>
       <div class="btns">
         ${g.estado === 'Canjeada' ? '' : `<a class="btn pri" href="${reservar}">Reservar mi hora</a>`}

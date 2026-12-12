@@ -37,5 +37,11 @@ const G=(o={})=>({estado:'Activa',servicio:'Corte Essentials',valor:15000,de:'Ca
  await p.click('#escena'); await p.waitForTimeout(3800);
  if(SHOT) await p.screenshot({path:SHOT+'/regalo-5-anio-nuevo.png'});
  ok('Año nuevo sin errores',errs.length===0,errs); await p.close();
+ ({p,errs}=await abrir(G({diseno:'clasica',color_marca:'#7B8D76',mensaje:'Para que llegues impecable a las fiestas'})));
+ await p.click('#escena'); await p.waitForTimeout(3800);
+ const cl=await p.evaluate(()=>({marca:document.querySelector('.c-marca')?.textContent,papel:document.querySelector('.papel')?.innerText,sello:document.querySelector('.sello')?.textContent}));
+ ok('Diseño del local: nombre del negocio en la tarjeta, mensaje en papel aparte, sello con la inicial',cl.marca.toLowerCase()==='essentialsstudio'&&/impecable/.test(cl.papel)&&/Camila/.test(cl.papel)&&cl.sello==='E',cl);
+ if(SHOT) await p.screenshot({path:SHOT+'/regalo-6-local.png'});
+ ok('Del local sin errores',errs.length===0,errs); await p.close();
  console.log(res.join('\n')); console.log(res.filter(x=>x.startsWith('FALLO')).length+' fallos de '+res.length); await b.close();
 })();
