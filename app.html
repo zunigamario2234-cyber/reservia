@@ -161,6 +161,12 @@
 .l3c-prev{position:sticky;top:12px}
 .l3c-prev #l3-host-config{height:min(62vh,520px)}
 .l3c-estado{font-size:12px;color:var(--text3)}
+
+.r-ajustes-ayuda{font-size:11.5px;color:var(--text3);margin:-6px 0 12px;line-height:1.45}
+.r-tope{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:10px;margin:0 0 12px;background:rgba(224,160,64,.12);border:1px solid rgba(224,160,64,.45);font-size:12.5px;line-height:1.45}
+.r-tope[hidden]{display:none}
+.r-tope strong{color:#e0a040}
+.r-tope .btn{align-self:flex-start;background:#e0a040;color:#1d1a14;border:0;font-weight:600}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
 <style>
@@ -2367,7 +2373,11 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
       <div id="r-ficha-nota" style="display:none;font-size:12px;line-height:1.5;margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--bg2);border-left:3px solid var(--p1)"></div>
     </div>
     <div class="fr"><div class="fg"><label>Fecha *</label><input id="r-fecha" type="date"></div><div class="fg"><label>Hora *</label><input id="r-hora" type="time"></div></div>
-    <div class="fr"><div class="fg"><label>Servicio</label><select id="r-servicio"><option value="">Seleccionar...</option></select></div><div class="fg"><label>Profesional</label><select id="r-profesional"><option value="">Seleccionar...</option></select></div></div>
+    <div class="fr"><div class="fg"><label>Servicio</label><select id="r-servicio" onchange="reservaAjustesPintar()"><option value="">Seleccionar...</option></select></div><div class="fg"><label>Profesional</label><select id="r-profesional"><option value="">Seleccionar...</option></select></div></div>
+    <!-- Ajustes de esta reserva: si se dejan vacíos, valen los del servicio. -->
+    <div class="fr r-ajustes"><div class="fg"><label>Duración (min)</label><input id="r-duracion" type="number" min="5" max="600" step="5" inputmode="numeric" oninput="reservaTopeReset()"></div><div class="fg"><label>Valor</label><input id="r-precio" type="number" min="0" step="500" inputmode="numeric"></div></div>
+    <div class="r-ajustes-ayuda" id="r-ajustes-ayuda"></div>
+    <div class="r-tope" id="r-tope" hidden><strong>Se topa con otra hora</strong><span id="r-tope-txt"></span><button type="button" class="btn btn-sm" onclick="reservaAgendarEncima()">Agendar igual, encima</button></div>
     <div class="fg"><label>Estado</label><select id="r-estado"><option>Pendiente</option><option>Pendiente de abono</option><option>Confirmada</option><option>En curso</option><option>Atendida</option><option>No asistió</option><option>Cancelada</option></select></div>
     <div class="fr fn-familia"><div class="fg"><label>¿Es para otra persona? (opcional)</label><input id="r-para-nombre" type="text" list="r-para-lista" maxlength="60" placeholder="Ej: Tomás, si es para su hijo" onfocus="reservaParaLista()"><datalist id="r-para-lista"></datalist></div>
       <div class="fg"><label>Es su…</label><select id="r-para-rel"><option>Hijo</option><option>Hija</option><option>Nieto</option><option>Nieta</option><option>Pareja</option><option>Otro</option></select></div></div>
@@ -4073,6 +4083,8 @@ function initModal(id){
     document.getElementById('r-para-nombre').value='';
     document.getElementById('r-para-rel').value='Hijo';
     document.getElementById('r-estado').value='Pendiente';
+    document.getElementById('r-duracion').value=''; document.getElementById('r-precio').value='';
+    RES_TOPE=false; RES_TOPE_PREV=false; document.getElementById('r-tope').hidden=true;
     reservaFichaActualizar();
     sel('r-profesional',S.barberos.map(b=>({v:b.nombre,t:b.nombre})),true);
     sel('r-servicio',S.servicios.map(s=>({v:s.nombre,t:s.nombre})),true);
@@ -4618,6 +4630,13 @@ async function guardarReserva(){
     para_nombre:document.getElementById('r-para-nombre').value.trim().slice(0,60)||null,
     para_parentesco:document.getElementById('r-para-nombre').value.trim()?document.getElementById('r-para-rel').value:null
   };
+  // Duración y valor propios de esta reserva (vacío = los del servicio).
+  { const d=parseInt(document.getElementById('r-duracion').value,10), pr=parseFloat(document.getElementById('r-precio').value);
+    if(document.getElementById('r-duracion').value!==''&&!(d>=5&&d<=600)){notify('La duración va de 5 a 600 minutos','warn');return;}
+    const sv=resolveServicioPrecio(payload.servicio).sv;
+    payload.duracion_min=(d>=5&&d<=600&&d!==(sv?.duracion_min||null))?d:null;
+    payload.precio=(isFinite(pr)&&pr>=0&&pr!==Number(sv?.precio??-1))?Math.round(pr):null;
+    payload.permitir_tope=RES_TOPE||RES_TOPE_PREV; }
   let error,reservaId=null;
   if(id){
     ({error}=await sb.from('reservas').update(payload).eq('id',id));
@@ -4629,7 +4648,17 @@ async function guardarReserva(){
     const res=await sb.from('reservas').insert({barberia_id:S.barberia.id,...payload,fuente:'Manual'}).select().single();
     error=res.error;reservaId=res.data?.id;
   }
-  if(error){notify(error.message,'err');return;}
+  if(error){
+    // Choque con otra hora del mismo profesional: el equipo puede decidir
+    // agendarla encima igual (ellos conocen sus tiempos).
+    if(/ya está ocupado/i.test(error.message)&&!RES_TOPE){
+      const m=/a las (\d{1,2}:\d{2})/.exec(error.message);
+      document.getElementById('r-tope-txt').textContent=`${prof} ya tiene una hora${m?' a las '+m[1]:''} que se cruza con esta. Si sabes que alcanzas, la puedes dejar encima.`;
+      document.getElementById('r-tope').hidden=false; document.getElementById('r-tope').scrollIntoView({block:'nearest',behavior:'smooth'});
+      return;
+    }
+    notify(error.message,'err');return;
+  }
   // Solo en el alta y solo con ficha identificada. En la pestaña de cliente
   // nuevo no corresponde: esa ficha se acaba de crear con el correo adentro.
   const avisoFicha=(!id&&cid&&em)?await completarEmailFicha(cid,w,em):'';
@@ -5765,7 +5794,8 @@ function cobroLineaDesde(r){
   return {
     reservaId:r.id, nombre:nomRes(r), servicio:resolveServicioInfo(r.servicio).nombre,
     servicioRaw:r.servicio||'', profesional:r.barbero_nombre||'', fecha:r.fecha, hora:r.hora,
-    lista:sv?.precio||0, sinPrecio:!sv, matchNormalizado:como==='normalizado', matchNombre:sv?.nombre||''
+    // Valor ajustado en la reserva manda sobre el de lista.
+    lista:(r.precio!=null&&r.precio!=='')?Number(r.precio):(sv?.precio||0), sinPrecio:!sv&&(r.precio==null||r.precio===''), matchNormalizado:como==='normalizado', matchNombre:sv?.nombre||''
   };
 }
 
@@ -9593,7 +9623,7 @@ let _eqIdx=null;
 function _eqIndiceOcupado(){
   if(_eqIdx) return _eqIdx;
   const r={}, v={};
-  (S.reservas||[]).forEach(x=>{ if(!x.fecha||!x.barbero_nombre||_EQ_FUERA.includes(x.estado)) return; const k=x.barbero_nombre+'|'+x.fecha; r[k]=(r[k]||0)+resolveServicioInfo(x.servicio).dur; });
+  (S.reservas||[]).forEach(x=>{ if(!x.fecha||!x.barbero_nombre||_EQ_FUERA.includes(x.estado)) return; const k=x.barbero_nombre+'|'+x.fecha; r[k]=(r[k]||0)+durDe(x); });
   (S.visitas||[]).forEach(x=>{ if(!x.fecha||!x.barbero_nombre||_EQ_FUERA.includes(x.estado)) return; const k=x.barbero_nombre+'|'+x.fecha; v[k]=(v[k]||0)+resolveServicioInfo(x.servicio).dur; });
   _eqIdx={r,v}; setTimeout(()=>{_eqIdx=null;},0);
   return _eqIdx;
@@ -9901,6 +9931,23 @@ function agendaHoy(){
   renderAgenda();
 }
 
+
+// ── Ajustes de la reserva: duración, valor y agendar encima ────────────────
+let RES_TOPE=false, RES_TOPE_PREV=false;
+function reservaAjustesPintar(){
+  const sv=resolveServicioPrecio(document.getElementById('r-servicio').value).sv;
+  const d=document.getElementById('r-duracion'), p=document.getElementById('r-precio');
+  d.placeholder=sv?.duracion_min?String(sv.duracion_min):'30';
+  p.placeholder=sv?String(sv.precio||0):'0';
+  document.getElementById('r-ajustes-ayuda').textContent=sv
+    ? `Del servicio: ${sv.duracion_min||30} min y ${fmt(sv.precio||0)}. Cámbialos solo para esta reserva si hace falta.`
+    : 'Si los dejas vacíos, se usan la duración y el valor del servicio.';
+  reservaTopeReset();
+}
+function reservaTopeReset(){ if(!RES_TOPE){ const t=document.getElementById('r-tope'); if(t) t.hidden=true; } }
+function reservaAgendarEncima(){ RES_TOPE=true; document.getElementById('r-tope').hidden=true; guardarReserva().finally(()=>{ RES_TOPE=false; }); }
+// Duración real de una reserva o visita: la propia si se ajustó, si no la del servicio.
+function durDe(x){ return (+x?.duracion_min>0)?+x.duracion_min:resolveServicioInfo(x?.servicio).dur; }
 function resolveServicioInfo(servicioRaw){
   let s=null;
   if(servicioRaw) s=S.servicios.find(x=>x.id===servicioRaw)||S.servicios.find(x=>x.nombre===servicioRaw);
@@ -10085,7 +10132,7 @@ function renderAgenda(){
   const colsHtml=cols.map((barb,i)=>{
     const items=conHora.filter(x=>(x.barbero_nombre||'Sin asignar')===barb);
     const blocks=items.map(it=>{
-      const info=resolveServicioInfo(it.servicio);
+      const info=Object.assign({},resolveServicioInfo(it.servicio),{dur:durDe(it)});
       const [hh,mm]=it.hora.split(':').map(Number);
       let startMin=hh*60+mm-AG_START_HOUR*60;
       startMin=Math.max(0,Math.min(startMin,totalMin-5));
@@ -10224,6 +10271,9 @@ function abrirEditarReserva(id){
   document.getElementById('r-estado').value=r.estado||'Pendiente';
   const selS=document.getElementById('r-servicio'); if(r.servicio)selS.value=r.servicio;
   const selP=document.getElementById('r-profesional'); if(r.barbero_nombre)selP.value=r.barbero_nombre;
+  document.getElementById('r-duracion').value=r.duracion_min||''; document.getElementById('r-precio').value=(r.precio??'')===''?'':Number(r.precio);
+  RES_TOPE=false; RES_TOPE_PREV=!!r.permitir_tope; document.getElementById('r-tope').hidden=true;
+  reservaAjustesPintar();
   document.getElementById('rm-tabs').style.display='none';
   document.getElementById('r-btn-eliminar').style.display=esRecepcion()?'none':'';
   document.getElementById('r-procesado').value=r.procesado?'1':'0';
