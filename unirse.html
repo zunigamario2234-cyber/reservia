@@ -11,6 +11,7 @@
      que sí conviene guardar es club.html, y a esa se llega al terminar. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
+<script src="/consentimiento.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 /* TEMA POR LOGO (Entrega 2, opción A) — toda la página, no solo el acento.
@@ -269,8 +270,10 @@ function pintarFormulario(){
         <input type="date" id="f-cumple">
         <div class="ayuda">Lo usamos para saludarte y darte un beneficio en tu mes.</div>
       </div>
+      <div id="cons-club"></div>
       <button class="btn btn-primary" id="btn-unirme" onclick="unirme()">Unirme al Club VIP</button>
     </div>`;
+  Consentimiento.montar('cons-club',{promos:'del negocio'});
 
   // Eco en vivo del número normalizado: la persona confirma que es el suyo
   // antes de enviar, en vez de descubrir el error cuando ya quedó guardado.
@@ -323,6 +326,7 @@ async function unirme(){
 
   if(!nombre){ al.textContent='Escribe tu nombre.'; al.style.display=''; return; }
   if(!wspNorm){ al.textContent='Revisa tu WhatsApp: son 8 dígitos después del 9.'; al.style.display=''; return; }
+  if(!Consentimiento.validar('cons-club')) return;
 
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Uniéndote…';
   try{
@@ -340,6 +344,7 @@ async function unirme(){
     if(error) throw error;
     // returns table(...) llega como arreglo de filas.
     const fila = Array.isArray(data) ? data[0] : data;
+    await Consentimiento.registrar(sb,'cons-club',{formulario:'club',barberiaId:BARBERIA_ID,referenciaId:fila&&fila.cliente_id,nombre:nombre,telefono:wspNorm});
     const destino = decidirDestino(fila && fila.estado, fila && fila.cliente_id);
 
     if(destino === 'club'){

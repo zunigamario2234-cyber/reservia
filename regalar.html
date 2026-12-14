@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
+<script src="/consentimiento.js"></script>
 <script src="tema.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -126,6 +127,8 @@ textarea{resize:vertical;min-height:72px}
       <label class="lbl" for="f-para-wsp">WhatsApp de quien la recibe (opcional)</label>
       <input type="tel" id="f-para-wsp" maxlength="20" placeholder="Para mandársela por WhatsApp">
       <div class="total"><span class="sub">Total a transferir</span><b id="total">$0</b></div>
+      <div id="cons-gift"></div>
+      <div class="nota" style="margin:6px 0 10px">Antes de pagar, revisa la <a href="/reembolsos.html" target="_blank" rel="noopener">política de reembolso</a>: tienes 10 días para arrepentirte si la gift card no se ha usado.</div>
       <div class="aviso err" id="err1"></div>
       <button class="btn" id="btn-crear">Continuar al pago</button>
       <div class="nota" id="nota-vence"></div>
@@ -176,6 +179,7 @@ textarea{resize:vertical;min-height:72px}
 {
 if (typeof SUPABASE_URL === 'undefined') { document.getElementById('cargando').textContent = 'No se pudo cargar la página. Intenta de nuevo en unos minutos.'; throw new Error('supabase-config.js no cargó'); }
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+Consentimiento.montar('cons-gift',{promos:'del negocio'});
 const qs = new URLSearchParams(location.search);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const $ = id => document.getElementById(id);
@@ -234,12 +238,14 @@ $('btn-crear').onclick = async () => {
   if (v('f-correo') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('f-correo'))) return err('err1', 'Ese correo no es válido. Corrígelo o déjalo vacío para recibirla por WhatsApp.');
   if (v('f-wsp').replace(/\D/g, '').length < 8) return err('err1', 'Escribe tu WhatsApp: ahí te contactamos y te podemos mandar la gift card.');
   if (v('f-para-correo') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('f-para-correo'))) return err('err1', 'El correo de quien recibe no es válido.');
+  if (!Consentimiento.validar('cons-gift')) return;
   const btn = $('btn-crear'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Creando…';
   const { data, error } = await sb.rpc('crear_gift_online', { p_barberia_id: NEG.id, p_servicio: SEL.servicio.nombre, p_de: v('f-de'), p_para: v('f-para'), p_mensaje: v('f-msg'),
     p_comprador_correo: v('f-correo'), p_comprador_whatsapp: v('f-wsp'), p_para_correo: v('f-para-correo') || null, p_para_whatsapp: v('f-para-wsp') || null, p_diseno: SEL.diseno });
   btn.disabled = false; btn.textContent = 'Continuar al pago';
   if (error || !data) return err('err1', (error && error.message) || 'No pudimos crear la gift card. Intenta de nuevo.');
   GID = data.id; GTOK = data.token;
+  Consentimiento.registrar(sb, 'cons-gift', { formulario: 'gift_card', barberiaId: NEG.id, referenciaId: GID, nombre: v('f-de'), correo: v('f-correo'), telefono: v('f-wsp') });
   const u = new URL(location.href); u.searchParams.set('g', GID); u.searchParams.set('t', GTOK); history.replaceState(null, '', u);
   await cargarCompra();
 };

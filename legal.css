@@ -1,0 +1,30 @@
+@font-face{font-family:'Hanken Grotesk';src:url('/fuentes/HankenGrotesk-latin.woff2') format('woff2');font-weight:400 800;font-display:swap}
+@font-face{font-family:'Bricolage Grotesque';src:url('/fuentes/BricolageGrotesque-latin.woff2') format('woff2');font-weight:200 800;font-display:swap}
+:root{--papel:#EEEEEA;--hoja:#FAFAF8;--tinta:#1A1B1D;--tinta-2:#55595F;--linea:#D2D2CC}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Hanken Grotesk',system-ui,-apple-system,sans-serif;background:var(--papel);color:var(--tinta);line-height:1.65;font-size:16px;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-underline-offset:3px}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-left,0px))}
+.nav{border-bottom:1px solid var(--linea);background:rgba(238,238,234,.94);position:sticky;top:0;backdrop-filter:blur(8px)}
+.nav .wrap{display:flex;align-items:center;gap:10px 18px;padding-top:14px;padding-bottom:12px;flex-wrap:wrap}
+@media (max-width:560px){.nav .otros{width:100%;gap:16px}}
+.nav b{font:700 20px/1 'Bricolage Grotesque','Hanken Grotesk',sans-serif;letter-spacing:-.02em;margin-right:auto}
+.nav a{text-decoration:none}
+.nav .otros{display:flex;gap:14px;font-size:14px;color:var(--tinta-2);flex-wrap:wrap}
+.nav .otros a[aria-current]{color:var(--tinta);font-weight:600}
+main{padding:44px 0 64px}
+h1{font:700 clamp(32px,6vw,46px)/1.05 'Bricolage Grotesque','Hanken Grotesk',sans-serif;letter-spacing:-.03em;margin-bottom:12px}
+.fecha{color:var(--tinta-2);font-size:14px;margin-bottom:28px}
+.resumen{background:var(--hoja);border:1px solid var(--linea);border-radius:16px;padding:18px 20px;margin-bottom:34px}
+.resumen p{margin:0}
+h2{font:700 21px/1.25 'Bricolage Grotesque','Hanken Grotesk',sans-serif;letter-spacing:-.015em;margin:34px 0 10px}
+p,li{color:#2b2d31}
+p+p{margin-top:10px}
+ul{margin:8px 0 0 20px}
+li+li{margin-top:6px}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14.5px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--linea);vertical-align:top}
+th{font-weight:600;color:var(--tinta-2);font-size:13px}
+footer{border-top:1px solid var(--linea);padding:22px 0 34px;font-size:13.5px;color:var(--tinta-2)}
+footer .wrap{display:flex;gap:16px;flex-wrap:wrap}
+@media print{.nav,footer{display:none}body{background:#fff}}

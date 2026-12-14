@@ -16,6 +16,7 @@
 <link rel="apple-touch-icon" id="apple-touch-icon-link" href="/mi-agenda-icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
+<script src="/consentimiento.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 /* TEMA PÚBLICO: valores por defecto = los colores de siempre; ver club.html y tema.js */
@@ -255,7 +256,8 @@ input:focus,textarea:focus{outline:none;border-color:var(--acento)}
       <div class="form-group"><label>WhatsApp *</label><input type="tel" id="cl-wsp" placeholder="+56 9 XXXX XXXX" inputmode="numeric" oninput="ecoCelWsp()"><div class="ayuda-wsp" id="cl-wsp-ayuda">Un celular chileno: 9 dígitos que empiezan en 9.</div></div>
       <div class="form-group"><label>Correo electrónico *</label><input type="email" id="cl-email" placeholder="tu@correo.com"></div>
       <div class="form-group"><label>Fecha de nacimiento (opcional)</label><input type="date" id="cl-cumple"></div>
-      <div class="form-group"><label>Notas (opcional)</label><textarea id="cl-notas" rows="2" placeholder="Ej: corte específico, alergias..."></textarea></div>
+      <div class="form-group"><label>Notas (opcional)</label><textarea id="cl-notas" rows="2" placeholder="Ej: corte específico, largo que prefieres..."></textarea></div>
+      <div id="cons-reserva"></div>
     </div>
     <button class="btn btn-primary" onclick="irPaso(5)">Continuar →</button>
     <button class="btn btn-ghost" onclick="irPaso(3)">← Volver</button>
@@ -329,6 +331,7 @@ if (typeof SUPABASE_URL === 'undefined') {
 }
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+Consentimiento.montar('cons-reserva',{promos:'del negocio'});
 
 // Obtener slug de la URL: barbercrm.app/reservar.html?barberia=essential-studio
 const params = new URLSearchParams(window.location.search);
@@ -1078,6 +1081,7 @@ function irPaso(n){
     // campo ni se muestra y tendría que adivinar que debe volver atrás.
     if(!normCelCl(wsp)){alert('Revisa tu WhatsApp: tiene que ser un celular chileno de 9 dígitos que empiece en 9.');return;}
     if(!email.includes('@')){alert('Ingresa un correo válido.');return;}
+    if(!Consentimiento.validar('cons-reserva')) return;
     renderResumen();
   }
   document.querySelectorAll('.step-content').forEach(s=>s.classList.remove('active'));
@@ -1172,6 +1176,7 @@ async function confirmarReserva(){
     });
     if(error)throw error;
     const reservaId=resAb&&resAb.id;
+    Consentimiento.registrar(sb,'cons-reserva',{formulario:'reserva',barberiaId:BARBERIA_ID,referenciaId:reservaId,nombre:(nombre+' '+apellido).trim(),correo:email,telefono:wsp});
     const data={id:reservaId};
     ULTIMO_NOMBRE=(nombre+' '+apellido).trim();
     // Con abono, la hora queda retenida hasta que el cliente transfiera: se

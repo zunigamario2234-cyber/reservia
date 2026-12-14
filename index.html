@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#EEEEEA">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
+<script src="/consentimiento.js"></script>
 <style>
 @font-face{font-family:'Hanken Grotesk';src:url('fuentes/HankenGrotesk-latin.woff2') format('woff2');font-weight:400 800;font-display:swap}
 @font-face{font-family:'Bricolage Grotesque';src:url('fuentes/BricolageGrotesque-latin.woff2') format('woff2');font-weight:200 800;font-display:swap}
@@ -484,7 +485,7 @@ dialog::backdrop{background:rgba(19,34,28,.62)}
 
 <footer>
   <div class="wrap">
-    <span>© 2026 Reservia</span><a href="ingresar.html">Ingresar</a><a href="#planes">Planes</a>
+    <span>© 2026 Reservia</span><a href="ingresar.html">Ingresar</a><a href="#planes">Planes</a><a href="/terminos.html">Términos</a><a href="/privacidad.html">Privacidad</a><a href="/cookies.html">Cookies</a><a href="/reembolsos.html">Reembolsos</a>
   </div>
 </footer>
 
@@ -507,6 +508,7 @@ dialog::backdrop{background:rgba(19,34,28,.62)}
       <select id="p-prof" name="profesionales"><option value="1 a 2">1 a 2</option><option value="3 a 5" selected>3 a 5</option><option value="Más de 5">Más de 5</option></select>
       <label for="p-msg">Algo que quieras contarnos (opcional)</label>
       <textarea id="p-msg" name="mensaje" rows="2" maxlength="500"></textarea>
+      <div id="cons-plan"></div>
       <div class="err" id="p-err" role="alert"></div>
       <div class="acciones">
         <button class="btn btn-k" type="submit" id="p-enviar">Enviar solicitud</button>
@@ -559,6 +561,7 @@ dialog::backdrop{background:rgba(19,34,28,.62)}
   document.querySelectorAll('[data-plan]').forEach(function(b){ b.addEventListener('click',function(){ abrir(b.getAttribute('data-plan')); }); });
   ['cerrar-pro','p-cancelar','p-listo'].forEach(function(id){ document.getElementById(id).addEventListener('click',cerrar); });
   dlg.addEventListener('click',function(e){ if(e.target===dlg) cerrar(); });
+  Consentimiento.montar('cons-plan',{promos:'de Reservia'});
   if(location.hash==='#pro') abrir('Pro');
 
   function mostrarError(t){ err.textContent=t; err.style.display='block'; }
@@ -569,6 +572,7 @@ dialog::backdrop{background:rgba(19,34,28,.62)}
     if(d.nombre.length<2||d.negocio.length<2){ mostrarError('Escribe tu nombre y el del negocio.'); return; }
     if(d.whatsapp.replace(/\D/g,'').length<8){ mostrarError('Revisa el número de WhatsApp.'); return; }
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)){ mostrarError('Revisa el correo.'); return; }
+    if(!Consentimiento.validar('cons-plan')) return;
     var btn=document.getElementById('p-enviar'); btn.disabled=true; btn.textContent='Enviando…';
     try{
       d.origen='landing';
@@ -576,6 +580,10 @@ dialog::backdrop{background:rgba(19,34,28,.62)}
       var r=await fetch('/api/solicitar-plan-pro',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
       var j=await r.json().catch(function(){ return {}; });
       if(!r.ok||!j.ok) throw new Error(j.error||'No pudimos enviar la solicitud.');
+      if(window.supabase&&typeof SUPABASE_URL!=='undefined'){
+        var cs=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+        Consentimiento.registrar(cs,'cons-plan',{formulario:'solicitud_plan',nombre:d.nombre,correo:d.email,telefono:d.whatsapp});
+      }
       form.style.display='none'; ok.style.display='block'; form.reset();
     }catch(x){ mostrarError((x&&x.message)||'No pudimos enviar la solicitud. Inténtalo de nuevo.'); }
     finally{ btn.disabled=false; btn.textContent='Enviar solicitud'; }
