@@ -202,8 +202,16 @@ async function abrirNavegador() {
   }
   const chromium = require('@sparticuz/chromium');
   const { chromium: pw } = require('playwright-core');
-  return pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
+  const nav = await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
+  // E-Boleta (clave.w.sii.cl/oauthsii-v1) responde "NO SE ENCONTRÓ LA PÁGINA"
+  // a HeadlessChrome. Con agente de Chrome normal y idioma de Chile muestra el login.
+  nav.newPage = async () => (await nav.newContext(CONTEXTO)).newPage();
+  return nav;
 }
+const CONTEXTO = {
+  userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  locale: 'es-CL', timezoneId: 'America/Santiago', viewport: { width: 1280, height: 900 }
+};
 
 async function iniciarSesion(page, rut, clave, destino) {
   const [num, dv] = rut.split('-');
