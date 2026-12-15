@@ -405,10 +405,23 @@ function horariosBase(){
 function timeToMin(t){ if(!t)return null; const [h,m]=t.split(':').map(Number); return h*60+m; }
 function minToTime(m){ return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
 
-// Anticipación mínima para tomar una hora de hoy: no se ofrece nada que empiece
-// dentro de los próximos 30 minutos, para que al negocio no le caiga una reserva
-// encima de la hora.
-const ANTICIPACION_MIN = 30;
+// Anticipación mínima para tomar una hora: no se ofrece nada que empiece antes
+// de "ahora + anticipación". La elige cada negocio en Config → Horario
+// (barberias.anticipacion_min: 0, 15, 30, 60… hasta 1 día). Se asigna en init().
+let ANTICIPACION_MIN = 30;
+function anticipacionDe(negocio){
+  const v = negocio?.anticipacion_min;
+  const n = (v===null||v===undefined||v==='') ? NaN : Math.round(Number(v));
+  return (Number.isFinite(n) && n >= 0 && n <= 2880) ? n : 30;
+}
+// Primer momento reservable {fecha, minutos}, en hora de Chile. Puede caer en
+// otro día si la anticipación es larga (p. ej. 12 h a las 20:00 → mañana 08:00).
+function limiteReserva(ahora, anticip){
+  const tot = ahora.minutos + anticip;
+  const d = new Date(ahora.fecha+'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + Math.floor(tot/1440));
+  return { fecha: d.toISOString().slice(0,10), minutos: tot % 1440 };
+}
 
 // "Ahora" según el reloj de Chile, no el del dispositivo. Un cliente de viaje —o
 // con el huso mal configurado— veía la grilla de SU zona: se le escondían horas
@@ -692,6 +705,7 @@ async function init(){
   // el cliente elige un día, así que acá va sobradísimo de tiempo — pero el
   // orden importa: si se asignara después, la primera grilla saldría en 30.
   PASO_MIN = intervaloDe(barb);
+  ANTICIPACION_MIN = anticipacionDe(barb);
   renderHeaderNegocio(barb);
   // Gift cards online: botón solo si el negocio las vende (gift_info_publico).
   sb.rpc('gift_info_publico',{p_barberia_id:BARBERIA_ID}).then(({data})=>{
@@ -1054,7 +1068,8 @@ function renderHorarios(destino){
   // a las 22:00 la grilla mostraba 18 botones muertos.
   const ahora = ahoraEnChile();
   const esHoy = SEL.fecha === ahora.fecha;
-  const desdeMin = ahora.minutos + ANTICIPACION_MIN;
+  const lim = limiteReserva(ahora, ANTICIPACION_MIN);
+  const desdeMin = SEL.fecha < lim.fecha ? Infinity : (SEL.fecha === lim.fecha ? lim.minutos : -1);
   // El servicio se elige en el paso 1, así que acá ya está. El fallback de 30
   // es la red por si algún camino nuevo llega antes de tiempo, y coincide con
   // el que usa la vista para las reservas sin servicio.
@@ -1062,7 +1077,7 @@ function renderHorarios(destino){
   const delDia = slotsParaDia(diaSemana);
   const unidades = new Set(delDia.map(timeToMin));
   const cierre = cierreDelDia(diaSemana);
-  const slots = delDia.filter(h => !esHoy || timeToMin(h) >= desdeMin);
+  const slots = delDia.filter(h => timeToMin(h) >= desdeMin);
   const lista = destino || document.getElementById('lista-horarios');
   lista.innerHTML = slots.map(h=>{
     const hMin = timeToMin(h);
@@ -1085,7 +1100,7 @@ function renderHorarios(destino){
     const ocupado = !cabe || ocupadoPorReserva || bloqueado;
     const sel = h===SEL.hora;
     return`<button class="horario-btn ${sel?'selected':''}" ${ocupado?'disabled':''} onclick="selHora('${h}')">${h}</button>`;
-  }).join('') || `<div class="no-horarios">${esHoy?'Ya no quedan horarios disponibles para hoy. Elige otro día.':'No hay horarios disponibles.'}</div>`;
+  }).join('') || `<div class="no-horarios">${desdeMin===Infinity&&!esHoy?'Este día ya no se puede reservar por internet. Elige otro día.':esHoy?'Ya no quedan horarios disponibles para hoy. Elige otro día.':'No hay horarios disponibles.'}</div>`;
   if(window.Promos) Promos.despuesHorarios(lista);
   if(!destino && window.FechaHora) FechaHora.agrupar(lista);
 }

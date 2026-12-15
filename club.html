@@ -398,7 +398,18 @@ function rMinToTime(m){ return String(Math.floor(m/60)).padStart(2,'0')+':'+Stri
 // Gemelas de ANTICIPACION_MIN y ahoraEnChile() en reservar.html — ver ahí el
 // detalle de por qué la hora se ancla a Chile y no al reloj del dispositivo.
 // Si se toca una, hay que tocar la otra.
-const R_ANTICIPACION_MIN = 30;
+let R_ANTICIPACION_MIN = 30;
+function rAnticipacionDe(negocio){
+  const v = negocio?.anticipacion_min;
+  const n = (v===null||v===undefined||v==='') ? NaN : Math.round(Number(v));
+  return (Number.isFinite(n) && n >= 0 && n <= 2880) ? n : 30;
+}
+function rLimiteReserva(ahora, anticip){
+  const tot = ahora.minutos + anticip;
+  const d = new Date(ahora.fecha+'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + Math.floor(tot/1440));
+  return { fecha: d.toISOString().slice(0,10), minutos: tot % 1440 };
+}
 
 function rAhoraEnChile(){
   try{
@@ -759,12 +770,13 @@ function rRenderHorarios(destino){
   // descartan las horas pasadas y las que caen dentro de la anticipación mínima.
   const ahora = rAhoraEnChile();
   const esHoy = RSEL.fecha === ahora.fecha;
-  const desdeMin = ahora.minutos + R_ANTICIPACION_MIN;
+  const lim = rLimiteReserva(ahora, R_ANTICIPACION_MIN);
+  const desdeMin = RSEL.fecha < lim.fecha ? Infinity : (RSEL.fecha === lim.fecha ? lim.minutos : -1);
   const dur = RSEL.servicio?.duracion_min || 30;
   const delDia = rSlotsParaDia(diaSemana);
   const unidades = new Set(delDia.map(rTimeToMin));
   const cierre = rCierreDelDia(diaSemana);
-  const slots = delDia.filter(h => !esHoy || rTimeToMin(h) >= desdeMin);
+  const slots = delDia.filter(h => rTimeToMin(h) >= desdeMin);
   const lista = destino || document.getElementById('r-lista-horarios');
   lista.innerHTML = slots.map(h=>{
     const hMin = rTimeToMin(h);
@@ -780,7 +792,7 @@ function rRenderHorarios(destino){
     const ocupado = !cabe || ocupadoPorReserva || bloqueado;
     const sel = h===RSEL.hora;
     return`<button class="horario-btn ${sel?'selected':''}" ${ocupado?'disabled':''} onclick="rSelHora('${h}',event)">${h}</button>`;
-  }).join('') || `<div class="no-horarios">${esHoy?'Ya no quedan horarios disponibles para hoy. Elige otro día.':'No hay horarios disponibles.'}</div>`;
+  }).join('') || `<div class="no-horarios">${desdeMin===Infinity&&!esHoy?'Este día ya no se puede reservar por internet. Elige otro día.':esHoy?'Ya no quedan horarios disponibles para hoy. Elige otro día.':'No hay horarios disponibles.'}</div>`;
   if(!destino && window.FechaHora) FechaHora.agrupar(lista);
 }
 
@@ -1080,6 +1092,7 @@ async function init(){
     if(window.GiftCta) GiftCta.montar(data,BARBERIA_ID,document.getElementById('header-meta'));
   }).catch(()=>{});
   R_PASO_MIN = rIntervaloDe(barb);
+  R_ANTICIPACION_MIN = rAnticipacionDe(barb);
   document.getElementById('h-nombre').textContent = barb.nombre + ' — Club VIP';
   document.title = 'Mi Club VIP — ' + barb.nombre;
   configurarManifestDinamico(barb);
