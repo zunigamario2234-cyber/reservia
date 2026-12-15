@@ -1520,6 +1520,8 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     <div class="fg"><label>Precio total de la promoción (con IVA)</label><input id="mp-precio" type="number" min="1" step="10" placeholder="24990"></div>
     <div class="fg"><label>Métodos de pago</label><div id="mp-metodos" style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px"></div></div>
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0 12px"><input type="checkbox" id="mp-activa" style="width:auto" checked> Activa</label>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:0 0 8px"><input type="checkbox" id="mp-publica" style="width:auto" onchange="document.getElementById('mp-titulo-pub-wrap').hidden=!this.checked"> Mostrarla en el link de agenda para que los clientes la tomen</label>
+    <div class="fg" id="mp-titulo-pub-wrap" hidden><label>Título para los clientes</label><input id="mp-titulo-pub" type="text" maxlength="40" placeholder="Ej: Ven con un amigo"><small style="font-size:11px;color:var(--text3)">Lo que ven en la tarjeta. Si lo dejas vacío, se usa el nombre.</small></div>
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ghost" onclick="closeM('m-promo')">Cancelar</button><button class="btn btn-primary" onclick="guardarPromo()">Guardar</button></div>
   </div>
 </div>
@@ -6593,7 +6595,7 @@ function renderPromos(){
     <div style="font-size:22px;font-weight:800">${fmt(p.precio)}</div>
     <div style="font-size:12px;color:var(--text2)">${p.modo==='grupo'?`Para ${p.visitas} personas · ${pEsc(p.servicio)} cada una · paga una`:`${p.visitas} visitas de ${pEsc(p.servicio)}`} · ${fmt(Math.round(p.precio/p.visitas))} por ${p.modo==='grupo'?'persona':'visita'}</div>
     ${p.descripcion?`<div style="font-size:12px;color:var(--text2);line-height:1.5">${pEsc(p.descripcion)}</div>`:''}
-    <div style="font-size:11px;color:var(--text3)">Pago: ${(p.metodos||[]).map(pEsc).join(', ')||'—'} · ${ventasDe(p.id)} vendidas</div>
+    <div style="font-size:11px;color:var(--text3)">Pago: ${(p.metodos||[]).map(pEsc).join(', ')||'—'} · ${ventasDe(p.id)} vendidas${p.publica&&p.activa?' · <span style="color:var(--p1)">Visible en tu link de agenda</span>':''}</div>
     <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
       ${p.activa?`<button class="btn btn-primary btn-sm" onclick="abrirVentaPromo('${p.id}')">Vender</button>`:''}
       <button class="btn btn-ghost btn-sm" onclick="abrirPromo('${p.id}')">Editar</button>
@@ -6649,6 +6651,7 @@ function abrirPromo(id){
   const ms=p?.metodos||METODOS_PAGO;
   document.getElementById('mp-metodos').innerHTML=METODOS_PAGO.map(m=>`<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" value="${m}" style="width:auto" ${ms.includes(m)?'checked':''}> ${m}</label>`).join('');
   document.getElementById('mp-activa').checked=p?p.activa:true;
+  document.getElementById('mp-publica').checked=!!p?.publica; document.getElementById('mp-titulo-pub').value=p?.titulo_publico||''; document.getElementById('mp-titulo-pub-wrap').hidden=!p?.publica;
   openM('m-promo');
 }
 function mpModo(){
@@ -6662,7 +6665,8 @@ async function guardarPromo(){
   const o={barberia_id:S.barberia.id,nombre:g('mp-nombre').value.trim(),descripcion:g('mp-desc').value.trim()||null,servicio:g('mp-servicio').value,
     visitas:parseInt(g('mp-visitas').value)||2,precio:Math.round(Number(g('mp-precio').value)||0),
     metodos:[...g('mp-metodos').querySelectorAll('input:checked')].map(x=>x.value),activa:g('mp-activa').checked,
-    modo:(document.querySelector('input[name="mp-modo"]:checked')||{}).value==='grupo'?'grupo':'visitas'};
+    modo:(document.querySelector('input[name="mp-modo"]:checked')||{}).value==='grupo'?'grupo':'visitas',
+    publica:g('mp-publica').checked, titulo_publico:g('mp-titulo-pub').value.trim()||null};
   if(!o.nombre||!o.servicio||o.precio<=0){ notify('Completa nombre, servicio y precio','warn'); return; }
   if(!o.metodos.length){ notify('Elige al menos un método de pago','warn'); return; }
   const id=g('mp-id').value;

@@ -145,6 +145,37 @@ input:focus,textarea:focus{outline:none;border-color:var(--acento)}
   .horarios{grid-template-columns:repeat(3,1fr)}
 }
 @media(max-width:340px){.horarios{grid-template-columns:repeat(2,1fr)}}
+
+/* Promociones activas (promos-publicas.js) */
+.promos{margin:0 0 18px}
+.promos-h{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 10px}
+.promos-h b{font-size:15px}
+.promos-h span{font-size:12px;opacity:.65}
+.promos-fila{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;margin:0 -2px;scrollbar-width:none}
+.promos-fila::-webkit-scrollbar{display:none}
+.promo{flex:0 0 84%;scroll-snap-align:start;position:relative;border-radius:16px;padding:16px 16px 14px;overflow:hidden;color:#f1efe8;
+  background:radial-gradient(130% 120% at 0% 0%,color-mix(in srgb,var(--acento) 42%,#262824) 0%,color-mix(in srgb,var(--acento) 22%,#22241f) 60%,#1f211d 100%);box-shadow:0 14px 26px -16px rgba(20,22,18,.6)}
+.promos-fila.sola .promo{flex-basis:100%}
+.promo.clara{color:#22241f;background:linear-gradient(160deg,color-mix(in srgb,var(--acento) 12%,#f5f4ef) 0%,color-mix(in srgb,var(--acento) 22%,#ecebe4) 100%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acento) 25%,transparent)}
+.promo .arco{position:absolute;right:-26px;top:-30px;width:120px;height:170px;border-radius:60px 60px 8px 8px;background:rgba(255,255,255,.06);transform:rotate(12deg);pointer-events:none}
+.promo.clara .arco{background:color-mix(in srgb,var(--acento) 16%,transparent)}
+.promo .etq{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.75;margin-bottom:8px}
+.promo h3{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:24px;line-height:1.1;margin:0 0 6px;max-width:82%}
+.promo p{font-size:12.5px;line-height:1.45;margin:0 0 12px;opacity:.86;max-width:92%}
+.promo .precio{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 8px;margin-bottom:12px}
+.promo .precio b{font-size:22px;font-variant-numeric:tabular-nums}
+.promo .precio s{font-size:13px;opacity:.6}
+.promo .precio em{font-style:normal;font-size:11.5px;font-weight:700;background:color-mix(in srgb,var(--acento) 40%,#fff);color:#1f241c;padding:3px 8px;border-radius:20px}
+.promo.clara .precio em{background:var(--acento);color:var(--texto-sobre-acento,#fff)}
+.promo button{width:100%;border:0;border-radius:11px;padding:11px;font:inherit;font-weight:700;font-size:13.5px;background:#f1efe8;color:#22241f;cursor:pointer}
+.promo.clara button{background:color-mix(in srgb,var(--acento) 30%,#1f211d);color:#f1efe8}
+.promo .cond{display:block;font-size:10.5px;opacity:.62;margin-top:8px;text-align:center}
+.promo-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-6px 0 14px;padding:10px 12px;border-radius:12px;background:var(--chip-fondo);border:1px solid var(--acento);font-size:12.5px}
+.promo-banner button{border:0;background:none;color:inherit;opacity:.7;text-decoration:underline;font:inherit;font-size:12px;cursor:pointer;flex-shrink:0}
+.horario-btn.con-amigo{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+.horario-btn.con-amigo::after{content:attr(data-con);display:block;font-size:10px;font-weight:500;opacity:.7;margin-top:2px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.promo-elegidos{display:block;font-size:12px;font-weight:500;opacity:.75;margin-top:6px;line-height:1.5}
+.promo-elegidos button{border:0;background:none;color:var(--acento);font:inherit;text-decoration:underline;cursor:pointer;padding:0 0 0 4px}
 </style>
 <link rel="stylesheet" href="/identidad.css">
 </head>
@@ -289,6 +320,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--acento)}
 <script src="destacados.js"></script>
 <script src="fechahora.js"></script>
 <script src="giftcta.js"></script>
+<script src="promos-publicas.js"></script>
 <script src="ubicacion-modal.js"></script>
 <script src="tema.js"></script>
 <script src="temporada.js"></script>
@@ -695,6 +727,7 @@ async function init(){
   initSucursales();
   renderServicios(); renderProfesionals(); renderCalendario();
   cargarDestacados();
+  if(window.Promos) Promos.cargar();
   const profParam = profParamId();
   const profPreseleccionado = profParam && B.profesionals.find(b=>b.id===profParam);
   if(profPreseleccionado){
@@ -814,6 +847,7 @@ function renderServicioElegido(){
 }
 
 function selServicio(id){
+  if(window.Promos&&Promos.activa&&!Promos._tomando) Promos.reset();
   SEL.servicio = B.servicios.find(s=>s.id===id);
   document.querySelectorAll('.servicio-card').forEach(c=>c.classList.remove('selected'));
   document.getElementById('sv-'+id).classList.add('selected');
@@ -1052,17 +1086,22 @@ function renderHorarios(destino){
     const sel = h===SEL.hora;
     return`<button class="horario-btn ${sel?'selected':''}" ${ocupado?'disabled':''} onclick="selHora('${h}')">${h}</button>`;
   }).join('') || `<div class="no-horarios">${esHoy?'Ya no quedan horarios disponibles para hoy. Elige otro día.':'No hay horarios disponibles.'}</div>`;
+  if(window.Promos) Promos.despuesHorarios(lista);
   if(!destino && window.FechaHora) FechaHora.agrupar(lista);
 }
 
 function selHora(h){
   SEL.hora = h;
   document.querySelectorAll('.horario-btn').forEach(b=>b.classList.remove('selected'));
-  event.target.classList.add('selected');
+  const hb=event.target.closest('.horario-btn')||event.target;
+  hb.classList.add('selected');
+  if(window.Promos) Promos.alElegirHora(hb);
   document.getElementById('btn-s3').disabled = false;
 }
 
 function irPaso(n){
+  // Promo de varios cortes: desde el paso 3 se piden todas las horas antes de seguir.
+  if(n===4&&window.Promos&&Promos.activa&&document.getElementById('sc-3').classList.contains('active')&&!Promos.antesDeDatos()) return;
   // Validar paso 4
   if(n===5){
     // Red de seguridad: el resumen arma la fecha con new Date(SEL.fecha+'T12:00:00'),
@@ -1082,6 +1121,7 @@ function irPaso(n){
     if(!normCelCl(wsp)){alert('Revisa tu WhatsApp: tiene que ser un celular chileno de 9 dígitos que empiece en 9.');return;}
     if(!email.includes('@')){alert('Ingresa un correo válido.');return;}
     if(!Consentimiento.validar('cons-reserva')) return;
+    if(window.Promos&&!Promos.validarDatos()) return;
     renderResumen();
   }
   document.querySelectorAll('.step-content').forEach(s=>s.classList.remove('active'));
@@ -1092,7 +1132,7 @@ function irPaso(n){
   });
   const sc = document.getElementById('sc-'+n);
   if(sc){sc.classList.add('active'); document.getElementById('st-'+n).classList.add('active');}
-  if(n===3) cargarDisponibilidadTira();
+  if(n===3){ cargarDisponibilidadTira(); if(window.Promos) Promos.tituloPaso3(); }
   window.scrollTo(0,0);
 }
 
@@ -1109,6 +1149,7 @@ function renderResumen(){
     <div class="resumen-row"><span class="resumen-label">Valor</span><span class="resumen-val" style="color:var(--acento)">$${SEL.servicio?.precio.toLocaleString('es-CL')}</span></div>
     <div class="resumen-row"><span class="resumen-label">${paraNombre()?'Para':'Cliente'}</span><span class="resumen-val">${paraNombre()?escapeHtml(paraNombre())+' ('+escapeHtml(PARA.rel.toLowerCase())+')':nombre.trim()}</span></div>
     <div class="resumen-row" id="resumen-abono" style="display:none"></div>`;
+  if(window.Promos&&Promos.activa){ Promos.resumen(); return; }
   mostrarNotaAbono();
 }
 async function mostrarNotaAbono(){
@@ -1155,6 +1196,17 @@ async function confirmarReserva(){
   const cumpleanos=document.getElementById('cl-cumple').value||null;
   const notas=document.getElementById('cl-notas').value.trim();
   try{
+    if(window.Promos&&Promos.activa){
+      const r=await Promos.confirmar();
+      Consentimiento.registrar(sb,'cons-reserva',{formulario:'reserva',barberiaId:BARBERIA_ID,referenciaId:r.ids[0],nombre:(nombre+' '+apellido).trim(),correo:email,telefono:wsp});
+      ULTIMO_NOMBRE=(nombre+' '+apellido).trim();
+      try{ const {data:cid}=await sb.rpc('buscar_o_crear_cliente_club',{p_barberia_id:BARBERIA_ID,p_reserva_id:r.ids[0]}); if(cid){ CLIENTE_CLUB_ID=cid; document.getElementById('btn-club-vip').style.display=''; } }catch(e){}
+      document.querySelectorAll('.step-content').forEach(s=>s.classList.remove('active'));
+      document.getElementById('sc-exito').classList.add('active');
+      document.getElementById('success-msg').innerHTML=Promos.mensajeExito(r);
+      document.getElementById('btn-wa-confirmar').style.display=B.barberia.whatsapp?'':'none';
+      return;
+    }
     // Se crea vía RPC (security definer), no con insert().select() directo:
     // Postgres aplica la política de SELECT (privada) también al RETURNING
     // de un insert, y un cliente anónimo nunca la cumple. El RPC hace el
@@ -1241,6 +1293,7 @@ function irAClubVip(){
 
 function nuevaReserva(){
   SEL={servicio:null,profesional:null,fecha:null,hora:null};
+  if(window.Promos) Promos.reset();
   CLIENTE_CLUB_ID=null;
   document.getElementById('btn-club-vip').style.display='none';
   document.querySelectorAll('.step-content').forEach(s=>s.classList.remove('active'));

@@ -1,0 +1,6 @@
+-- Promociones en el link de agenda (aplicada 2026-12-15).
+-- promociones.publica / titulo_publico; RPC promos_publicas(p_barberia_id) (lectura
+-- anónima de las activas y públicas, con precio_lista del servicio) y
+-- reservar_promo_publica(...) que crea las reservas de cada visita/persona con
+-- crear_reserva_publica y la venta "Por pagar" con sus promocion_visitas.
+-- El SQL completo está aplicado en Supabase (migraciones promos_publicas).
