@@ -637,6 +637,13 @@ body.modo-recepcion .topbar button[onclick*="m-cita"]{display:none}
 .cal-gutter{width:52px;flex-shrink:0;position:relative}
 .cal-hourlabel{position:absolute;left:0;right:0;transform:translateY(-50%);font-size:10px;color:var(--text3);text-align:right;padding-right:8px}
 .cal-col{width:180px;flex-shrink:0;position:relative;border-left:0.5px solid var(--border);cursor:pointer;transition:background-color .15s}
+.cal-grid.semana .cal-hcell:not(.cal-gutter-head),.cal-grid.semana .cal-col{flex:1 1 0;width:auto;min-width:104px}
+.ag-hprof,.ag-hdia{cursor:pointer}
+.ag-hprof:hover .cal-hnom,.ag-hdia:hover .cal-hnom{text-decoration:underline;text-underline-offset:3px}
+.ag-hdia.hoy .cal-hnom{color:var(--p1)}
+.ag-hdia.sel{box-shadow:inset 0 -2px 0 var(--p1)}
+.cal-col.hoy{background-color:color-mix(in srgb,var(--p1) 5%,transparent)}
+.ag-sem-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0;padding:10px 12px;border-bottom:0.5px solid var(--border);font-size:13px;color:var(--text2)}
 .cal-col.drop-target{background-color:rgba(124,106,247,0.08)}
 .cal-block{position:absolute;left:3px;right:3px;border-radius:7px;padding:4px 7px;font-size:11px;overflow:hidden;cursor:grab;box-shadow:0 2px 8px rgba(0,0,0,0.35);border:0.5px solid;box-sizing:border-box;touch-action:pan-x pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .cal-block.levantada{transform:scale(1.04);box-shadow:0 10px 28px rgba(0,0,0,0.45);z-index:50;transition:transform .12s}
@@ -9915,7 +9922,7 @@ function renderConfig(){
 
 // ─── AGENDA (calendario por columnas) ───
 const AG_START_HOUR=8, AG_END_HOUR=20, AG_PX_MIN=1.6, AG_SLOT_MIN=30;
-let AG_COLS=[], AG_MOBILE_IDX=0;
+let AG_COLS=[], AG_MOBILE_IDX=0, AG_SEMANA=false;
 
 // Paginado de la Agenda en mobile (ver @media(max-width:700px)): no
 // re-renderiza nada, solo alterna qué .cal-hcell/.cal-col tiene la clase
@@ -9930,9 +9937,10 @@ function updateAgMobilePager(){
   const pager=document.getElementById('ag-mobile-pager');
   if(pager)pager.style.display=AG_COLS.length>1?'':'none';
   const nombre=AG_COLS[AG_MOBILE_IDX];
-  const barb=S.barberos.find(b=>b.nombre===nombre);
   const nameEl=document.getElementById('ag-mobile-name');
-  if(nameEl)nameEl.innerHTML=`${barb?.foto_url?`<img src="${barb.foto_url}">`:'👤'} ${nombre||''}`;
+  if(AG_SEMANA){ if(nameEl)nameEl.textContent=nombre||''; return; }
+  const barb=S.barberos.find(b=>b.nombre===nombre);
+  if(nameEl)nameEl.innerHTML=`${barb?.foto_url?`<img src="${barb.foto_url}">`:'👤'} ${escHtml(nombre||'')}`;
 }
 function agMobilePage(dir){
   AG_MOBILE_IDX+=dir;
@@ -9944,7 +9952,7 @@ function agendaDia(delta){
   // El mediodía evita que el Date se corra de día al parsear. Sin fecha en el
   // input se arranca del hoy chileno, no del hoy del dispositivo.
   const cur=new Date((inp.value||ahoraEnChile().fecha)+'T12:00:00');
-  cur.setDate(cur.getDate()+delta);
+  cur.setDate(cur.getDate()+delta*(document.getElementById('ag-profesional').value?7:1));
   inp.value=fmtDateLocal(cur);
   renderAgenda();
 }
@@ -10081,17 +10089,48 @@ function renderLeyendaOrigen(){
     .map(([k,t])=>`<span><span class="ag-origen">${ORIGEN_SVG[k]}</span>${t}</span>`).join('');
 }
 
+// Reservas y visitas de un día, sin duplicar la reserva ya cobrada.
+// Al cobrar una reserva se crea una visita a la misma hora y con el mismo
+// profesional: dibujar las dos apila dos bloques uno sobre otro. Se muestra
+// solo la visita y se oculta la reserva cobrada que le corresponde, emparejando
+// una a una para que dos atenciones simultáneas de verdad no se tapen.
+function agItemsDia(fecha){
+  const visitasDia=S.visitas.filter(v=>v.fecha===fecha).map(v=>({...v,_tipo:'visita'}));
+  const visitasLibres=[...visitasDia];
+  const reservasDia=S.reservas.filter(r=>r.fecha===fecha).filter(r=>{
+    if(!r.procesado||!r.hora)return true;
+    const i=visitasLibres.findIndex(v=>v.hora===r.hora&&(v.barbero_nombre||'')===(r.barbero_nombre||''));
+    if(i<0)return true;
+    visitasLibres.splice(i,1);
+    return false;
+  }).map(r=>({...r,_tipo:'reserva'}));
+  return [...reservasDia,...visitasDia];
+}
+// Lunes a domingo de la semana que contiene `fecha` (AAAA-MM-DD).
+function agSemanaDe(fecha){
+  const d=new Date(fecha+'T12:00:00');
+  const lunes=new Date(d); lunes.setDate(d.getDate()-((d.getDay()+6)%7));
+  return [0,1,2,3,4,5,6].map(i=>{ const x=new Date(lunes); x.setDate(lunes.getDate()+i); return fmtDateLocal(x); });
+}
+const AG_DIAS_CORTOS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const AG_MESES_CORTOS=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function agEtiquetaDia(f){ const d=new Date(f+'T12:00:00'); return `${AG_DIAS_CORTOS[d.getDay()]} ${d.getDate()} ${AG_MESES_CORTOS[d.getMonth()]}`; }
+// Tocar el nombre de un profesional abre su semana; "Ver todos" vuelve al día.
+function agVerSemana(nombre){ document.getElementById('ag-profesional').value=nombre||''; renderAgenda(); }
+// En la semana, tocar un día abre ese día con todos los profesionales.
+function agVerDia(fecha){ document.getElementById('ag-fecha').value=fecha; document.getElementById('ag-profesional').value=''; renderAgenda(); }
+
 function renderAgenda(){
   if(window.L3D&&L3D.grande){ L3D.actualizar(); return; }
   renderLeyendaOrigen();
   const fecha=document.getElementById('ag-fecha').value||ahoraEnChile().fecha;
   document.getElementById('ag-fecha').value=fecha;
-  const bf=document.getElementById('ag-profesional').value;
   const selP=document.getElementById('ag-profesional');
   const curVal=selP.value;
   while(selP.options.length>1)selP.remove(1);
   S.barberos.forEach(b=>selP.add(new Option(b.nombre,b.nombre)));
   selP.value=curVal;
+  const bf=selP.value;
 
   const cont=document.getElementById('agenda-container');
   const sinHoraCont=document.getElementById('agenda-sinhora');
@@ -10102,29 +10141,23 @@ function renderAgenda(){
     return;
   }
 
-  // Al cobrar una reserva se crea una visita a la misma hora y con el mismo
-  // profesional: dibujar las dos apila dos bloques verdes uno sobre otro y el
-  // texto se ve doble. Se muestra solo la visita (el cobro) y se oculta la
-  // reserva ya cobrada que le corresponde. Se empareja una a una, así dos
-  // atenciones simultáneas de verdad no se tapan entre sí.
-  const visitasDia=S.visitas.filter(v=>v.fecha===fecha).map(v=>({...v,_tipo:'visita'}));
-  const visitasLibres=[...visitasDia];
-  const reservasDia=S.reservas.filter(r=>r.fecha===fecha).filter(r=>{
-    if(!r.procesado||!r.hora)return true;
-    const i=visitasLibres.findIndex(v=>v.hora===r.hora&&(v.barbero_nombre||'')===(r.barbero_nombre||''));
-    if(i<0)return true;
-    visitasLibres.splice(i,1);
-    return false;
-  }).map(r=>({...r,_tipo:'reserva'}));
-  let todas=[...reservasDia,...visitasDia];
-  if(bf) todas=todas.filter(x=>(x.barbero_nombre||'Sin asignar')===bf);
-
+  // Con un profesional elegido se ve SU semana (lunes a domingo); sin elegir,
+  // el día con una columna por profesional.
+  const semana=!!bf;
+  const ahora=ahoraEnChile();
+  let cols, todas;
+  if(semana){
+    cols=agSemanaDe(fecha).map(f=>({prof:bf,fecha:f,label:agEtiquetaDia(f)}));
+    todas=cols.flatMap(c=>agItemsDia(c.fecha)).filter(x=>(x.barbero_nombre||'Sin asignar')===bf);
+  } else {
+    todas=agItemsDia(fecha);
+    let nombres=S.barberos.map(b=>b.nombre);
+    nombres=nombres.concat([...new Set(todas.map(x=>x.barbero_nombre||'Sin asignar'))].filter(n=>!nombres.includes(n)));
+    cols=nombres.map(n=>({prof:n,fecha,label:n}));
+  }
+  const deCol=c=>x=>(x.barbero_nombre||'Sin asignar')===c.prof&&x.fecha===c.fecha;
   const conHora=todas.filter(x=>x.hora);
   const sinHora=todas.filter(x=>!x.hora);
-
-  let cols=bf?[bf]:S.barberos.map(b=>b.nombre);
-  const extra=[...new Set(todas.map(x=>x.barbero_nombre||'Sin asignar'))].filter(n=>!cols.includes(n));
-  cols=cols.concat(extra);
 
   const totalMin=(AG_END_HOUR-AG_START_HOUR)*60;
   const gridH=totalMin*AG_PX_MIN;
@@ -10132,27 +10165,28 @@ function renderAgenda(){
   const horas=[]; for(let hr=AG_START_HOUR;hr<=AG_END_HOUR;hr++) horas.push(hr);
 
   const head=`<div class="cal-head"><div class="cal-hcell cal-gutter-head"></div>${cols.map((c,i)=>{
-    const cnt=conHora.filter(x=>(x.barbero_nombre||'Sin asignar')===c).length+sinHora.filter(x=>(x.barbero_nombre||'Sin asignar')===c).length;
-    const barb=S.barberos.find(b=>b.nombre===c);
+    const cnt=todas.filter(deCol(c)).length;
+    if(semana){
+      const hoy=c.fecha===ahora.fecha;
+      return `<div class="cal-hcell ag-hdia${hoy?' hoy':''}${c.fecha===fecha?' sel':''}" data-idx="${i}" role="button" tabindex="0" title="Ver el ${escHtml(c.label)} con todos los profesionales" onclick="agVerDia('${c.fecha}')"><span class="cal-hnom">${escHtml(c.label)}</span><span style="margin-left:auto;font-size:10px;color:var(--text3);font-weight:400">${cnt}</span></div>`;
+    }
+    const barb=S.barberos.find(b=>b.nombre===c.prof);
     const avatar=barb?.foto_url
       ?`<img src="${barb.foto_url}" style="width:20px;height:20px;border-radius:50%;object-fit:cover;flex-shrink:0">`
-      :`<span class="cal-ini" aria-hidden="true">${escHtml(String(c||'?').trim().charAt(0).toUpperCase())}</span>`;
-    return `<div class="cal-hcell" data-idx="${i}">${avatar} <span class="cal-hnom">${escHtml(c)}</span><span style="margin-left:auto;font-size:10px;color:var(--text3);font-weight:400">${cnt}</span></div>`;
+      :`<span class="cal-ini" aria-hidden="true">${escHtml(String(c.prof||'?').trim().charAt(0).toUpperCase())}</span>`;
+    const clic=barb?` role="button" tabindex="0" title="Ver la semana de ${escHtml(c.prof)}" onclick="agVerSemana(this.dataset.prof)" data-prof="${escHtml(c.prof)}"`:'';
+    return `<div class="cal-hcell${barb?' ag-hprof':''}" data-idx="${i}"${clic}>${avatar} <span class="cal-hnom">${escHtml(c.prof)}</span><span style="margin-left:auto;font-size:10px;color:var(--text3);font-weight:400">${cnt}</span></div>`;
   }).join('')}</div>`;
 
   const gutter=`<div class="cal-gutter" style="height:${gridH}px">${horas.map(hr=>`<div class="cal-hourlabel" style="top:${(hr-AG_START_HOUR)*60*AG_PX_MIN}px">${String(hr).padStart(2,'0')}:00</div>`).join('')}</div>`;
 
-  // La fecha y los minutos salen de la misma fuente. Antes la fecha era UTC y
-  // los minutos locales: además de correrse de día, se contradecían entre sí.
-  const ahora=ahoraEnChile();
-  let nowLine='';
-  if(fecha===ahora.fecha){
-    const mins=ahora.minutos;
-    if(mins>=AG_START_HOUR*60&&mins<=AG_END_HOUR*60) nowLine=`<div class="cal-now" style="top:${(mins-AG_START_HOUR*60)*AG_PX_MIN}px"></div>`;
-  }
+  // La fecha y los minutos salen de la misma fuente (hora de Chile).
+  const mins=ahora.minutos;
+  const nowLine=(mins>=AG_START_HOUR*60&&mins<=AG_END_HOUR*60)?`<div class="cal-now" style="top:${(mins-AG_START_HOUR*60)*AG_PX_MIN}px"></div>`:'';
 
-  const colsHtml=cols.map((barb,i)=>{
-    const items=conHora.filter(x=>(x.barbero_nombre||'Sin asignar')===barb);
+  const profId=n=>(S.barberos.find(x=>x.nombre===n)||{}).id;
+  const colsHtml=cols.map((c,i)=>{
+    const items=conHora.filter(deCol(c));
     const blocks=items.map(it=>{
       const info=Object.assign({},resolveServicioInfo(it.servicio),{dur:durDe(it)});
       const [hh,mm]=it.hora.split(':').map(Number);
@@ -10160,7 +10194,7 @@ function renderAgenda(){
       startMin=Math.max(0,Math.min(startMin,totalMin-5));
       const top=startMin*AG_PX_MIN;
       const height=Math.max(info.dur*AG_PX_MIN,22);
-      const label=it._tipo==='reserva'?(nomRes(it)||'Reserva'):(S.clientes.find(c=>c.id===it.cliente_id)?.nombre||'Cliente');
+      const label=it._tipo==='reserva'?(nomRes(it)||'Reserva'):(S.clientes.find(x=>x.id===it.cliente_id)?.nombre||'Cliente');
       const estado=resolveEstado(it);
       const ecolor=estadoColor(estado);
       const extraClass=(estado==='En curso'?' estado-curso':'')+(estado==='Cancelada'?' estado-cancelada':'');
@@ -10170,20 +10204,25 @@ function renderAgenda(){
         <div class="cb-s">${info.nombre} · <span class="cb-estado">${estado}</span></div>
       </div>`;
     }).join('');
-    return `<div class="cal-col" data-barbero="${barb}" data-idx="${i}" style="height:${gridH}px;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent ${slotH-1}px,var(--cal-linea,#16172a) ${slotH-1}px,var(--cal-linea,#16172a) ${slotH}px)" onclick="agendaColClick(event)">${agendaBandasHtml(fecha,(S.barberos.find(x=>x.nombre===barb)||{}).id)}${nowLine}${blocks}</div>`;
+    return `<div class="cal-col${semana&&c.fecha===ahora.fecha?' hoy':''}" data-barbero="${escHtml(c.prof)}" data-fecha="${c.fecha}" data-idx="${i}" style="height:${gridH}px;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent ${slotH-1}px,var(--cal-linea,#16172a) ${slotH-1}px,var(--cal-linea,#16172a) ${slotH}px)" onclick="agendaColClick(event)">${agendaBandasHtml(c.fecha,profId(c.prof))}${c.fecha===ahora.fecha?nowLine:''}${blocks}</div>`;
   }).join('');
 
-  // Paginado mobile: en pantallas angostas se ve una sola columna de
-  // profesional a la vez (CSS oculta el resto) — misma grilla y mismo
-  // drag&drop de siempre, solo cambia qué columna está visible.
+  // Paginado mobile: en pantallas angostas se ve una columna a la vez (un
+  // profesional en el día, o un día en la semana). Misma grilla y mismo
+  // arrastre de siempre, solo cambia qué columna está visible.
   const pagerHtml=`<div class="ag-mobile-pager" id="ag-mobile-pager">
-    <button onclick="agMobilePage(-1)" title="Profesional anterior">‹</button>
+    <button onclick="agMobilePage(-1)" title="${semana?'Día anterior':'Profesional anterior'}">‹</button>
     <span class="ag-mobile-name" id="ag-mobile-name"></span>
-    <button onclick="agMobilePage(1)" title="Profesional siguiente">›</button>
+    <button onclick="agMobilePage(1)" title="${semana?'Día siguiente':'Profesional siguiente'}">›</button>
   </div>`;
+  const barSem=semana?`<div class="ag-sem-bar"><span>Semana de <strong>${escHtml(bf)}</strong> · ${escHtml(agEtiquetaDia(cols[0].fecha))} al ${escHtml(agEtiquetaDia(cols[6].fecha))}</span><button type="button" class="btn btn-ghost btn-sm" onclick="agVerSemana('')">Ver todos los profesionales</button></div>`:'';
 
-  cont.innerHTML=`${pagerHtml}<div class="cal-grid">${head}<div class="cal-body">${gutter}${colsHtml}</div></div>`;
-  AG_COLS=cols;
+  const eraSemana=AG_SEMANA;
+  AG_SEMANA=semana;
+  cont.innerHTML=`${barSem}${pagerHtml}<div class="cal-grid${semana?' semana':''}">${head}<div class="cal-body">${gutter}${colsHtml}</div></div>`;
+  AG_COLS=cols.map(c=>semana?c.label:c.prof);
+  if(semana&&!eraSemana) AG_MOBILE_IDX=Math.max(0,cols.findIndex(c=>c.fecha===fecha));
+  if(!semana&&eraSemana) AG_MOBILE_IDX=0;
   updateAgMobilePager();
 
   if(sinHora.length){
@@ -10197,7 +10236,7 @@ function renderAgenda(){
         const abrir=it._tipo==='reserva'?`abrirEditarReserva('${it.id}')`:`abrirEditarCita('${it.id}')`;
         return `<div style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:0.5px solid #1a1a1a;cursor:pointer" onclick="${abrir}">
           <span style="width:8px;height:8px;border-radius:50%;background:${ecolor.border};flex-shrink:0"></span>
-          <div style="flex:1"><div style="font-size:12px;font-weight:600">${it._tipo==='reserva'?iconoOrigenHtml(it.fuente)+tagNuevo(it,true):''}${label}</div><div style="font-size:11px;color:var(--text3)">${info.nombre} · ${estado} · ${it.barbero_nombre||'Sin asignar'}</div></div>
+          <div style="flex:1"><div style="font-size:12px;font-weight:600">${it._tipo==='reserva'?iconoOrigenHtml(it.fuente)+tagNuevo(it,true):''}${label}</div><div style="font-size:11px;color:var(--text3)">${info.nombre} · ${estado} · ${semana?agEtiquetaDia(it.fecha):(it.barbero_nombre||'Sin asignar')}</div></div>
         </div>`;
       }).join('')}
     </div>`;
@@ -10218,7 +10257,7 @@ function agendaColClick(e){
   const totalM=AG_START_HOUR*60+minutos;
   const hh=String(Math.floor(totalM/60)).padStart(2,'0');
   const mm=String(totalM%60).padStart(2,'0');
-  crearReservaHora(document.getElementById('ag-fecha').value,`${hh}:${mm}`,col.dataset.barbero);
+  crearReservaHora(col.dataset.fecha||document.getElementById('ag-fecha').value,`${hh}:${mm}`,col.dataset.barbero);
 }
 
 function crearReservaHora(fecha,hora,profesional){
@@ -10421,12 +10460,19 @@ async function onBlockPointerUp(e){
   const totalM=AG_START_HOUR*60+minutos;
   const hh=String(Math.floor(totalM/60)).padStart(2,'0');
   const mm=String(totalM%60).padStart(2,'0');
-  await moverCita(d.tipo,d.id,`${hh}:${mm}`,d.hoverCol.dataset.barbero);
+  await moverCita(d.tipo,d.id,`${hh}:${mm}`,d.hoverCol.dataset.barbero,d.hoverCol.dataset.fecha);
 }
-async function moverCita(tipo,id,hora,profesional){
+async function moverCita(tipo,id,hora,profesional,fecha){
   const tabla=tipo==='reserva'?'reservas':'visitas';
   const campo='barbero_nombre';
   const payload={hora,[campo]:profesional};
+  // En la vista semanal se puede arrastrar una reserva a otro día. Una visita
+  // ya cobrada no cambia de día: movería la venta a otra fecha de la caja.
+  const actual=(tabla==='reservas'?S.reservas:S.visitas).find(x=>x.id===id);
+  if(fecha&&actual&&actual.fecha!==fecha){
+    if(tabla==='visitas'){ notify('Una atención ya cobrada no se puede pasar a otro día','warn'); renderAgenda(); return; }
+    payload.fecha=fecha;
+  }
   if(tabla==='visitas'){
     // Cambió el profesional asignado: recalcula la comisión guardada con el % del nuevo profesional.
     const v=S.visitas.find(x=>x.id===id);
@@ -10435,7 +10481,7 @@ async function moverCita(tipo,id,hora,profesional){
   }
   const {error}=await sb.from(tabla).update(payload).eq('id',id);
   if(error){notify(error.message,'err');renderAgenda();return;}
-  notify('Movido a las '+hora+' ✓');
+  notify((payload.fecha?'Movido al '+agEtiquetaDia(payload.fecha)+' a las ':'Movido a las ')+hora+' ✓');
   if(tabla==='reservas')await loadReservas(); else await loadVisitas();
   renderAgenda();
 }
