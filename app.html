@@ -655,7 +655,7 @@ body.modo-recepcion .topbar button[onclick*="m-cita"]{display:none}
 .tag-nuevo.solido{background:var(--p1);border-color:var(--p1);color:#fff}
 .cal-block .cb-s{opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px}
 .cal-block .cb-badge{position:absolute;top:3px;right:5px;font-size:9px}
-.cal-now{position:absolute;left:0;right:0;height:1px;background:#ff5555;z-index:4;pointer-events:none}
+.cal-now{position:absolute;left:0;right:0;height:1px;background:#ff5555;z-index:4;pointer-events:none;transition:top 1.2s linear}
 .cal-now::before{content:'';position:absolute;left:-3px;top:-3px;width:7px;height:7px;border-radius:50%;background:#ff5555}
 .cal-block.estado-curso{animation:pulseCurso 1.6s ease-in-out infinite}
 @keyframes pulseCurso{0%,100%{box-shadow:0 2px 8px rgba(0,0,0,0.35)}50%{box-shadow:0 0 0 4px rgba(124,106,247,0.28)}}
@@ -3257,6 +3257,7 @@ async function init(){
     mostrarErrorCarga(e.message||'Ocurrió un error inesperado al cargar tu cuenta.');
   }
   setInterval(()=>{ if(document.getElementById('p-dashboard').classList.contains('active')) renderDashboard(); }, 60000);
+  iniciarPanelEnVivo();
 }
 
 // ─── AVISO DE RESERVA NUEVA (sonido + banner, en vivo) ───────────────────
@@ -3370,8 +3371,72 @@ function escucharReservasNuevas(){
       // refrescaba con cambios de abono y una hora movida no se veía.
       clearTimeout(_refrescoUpd); _refrescoUpd=setTimeout(function intentar(){ if(typeof AG_DRAG!=='undefined'&&AG_DRAG){ _refrescoUpd=setTimeout(intentar,1500); return; } refrescarPorReservaNueva(n); },800);
     })
+    // Atenciones cobradas o editadas desde otro equipo (la tablet de la
+    // recepción, el celular del dueño): la agenda y la caja se ponen al día solas.
+    .on('postgres_changes',{event:'*',schema:'public',table:'visitas',filter:'barberia_id=eq.'+S.barberia.id},()=>{
+      clearTimeout(_refrescoVis); _refrescoVis=setTimeout(()=>sincronizarDatos({visitas:true}),1000);
+    })
     .subscribe();
   pintarBotonSonido();
+}
+let _refrescoVis=null;
+
+// ─── PANEL EN VIVO ───────────────────────────────────────────────────────
+// Que nada dependa de recargar la página:
+//  · la línea roja de la hora avanza sola en la agenda (cada 20 s);
+//  · a medianoche la agenda que mostraba "hoy" pasa sola al día nuevo;
+//  · al volver a la pantalla (tablet que se durmió, pestaña de fondo) o al
+//    volver internet, se traen de nuevo reservas y atenciones, porque la
+//    conexión en vivo puede haberse cortado mientras tanto;
+//  · cada 2 minutos se revisan las reservas por si se perdió algún aviso.
+let AG_HOY=null, _ultimaSync=0, _syncEnCurso=false;
+function paginaActiva(id){ return !!document.getElementById(id)?.classList.contains('active'); }
+function arrastrando(){ return typeof AG_DRAG!=='undefined'&&!!AG_DRAG; }
+function repintarVistasVivas(){
+  if(paginaActiva('p-agenda')&&!arrastrando()) renderAgenda();
+  if(paginaActiva('p-reservas')) renderReservas();
+  if(paginaActiva('p-dashboard')) renderDashboard();
+  try{ renderAbonosPendientes(); }catch(e){}
+}
+async function sincronizarDatos({visitas=false}={}){
+  if(!S.barberia?.id||document.hidden||_syncEnCurso) return;
+  if(arrastrando()){ setTimeout(()=>sincronizarDatos({visitas}),1500); return; }
+  _syncEnCurso=true;
+  const antes=firmaDatos();
+  try{ await loadReservas(); if(visitas) await loadVisitas(); _ultimaSync=Date.now(); }
+  catch(e){ return; }
+  finally{ _syncEnCurso=false; }
+  // Solo se redibuja si algo cambió: así la pantalla no parpadea en vano.
+  if(firmaDatos()!==antes) repintarVistasVivas();
+}
+function firmaDatos(){ try{ return JSON.stringify(S.reservas)+'#'+JSON.stringify(S.visitas); }catch(e){ return String(Math.random()); } }
+function agReloj(){
+  const a=ahoraEnChile();
+  const inp=document.getElementById('ag-fecha');
+  if(AG_HOY&&a.fecha!==AG_HOY){
+    const ayer=AG_HOY; AG_HOY=a.fecha;
+    // Solo si estaba mirando "hoy": si eligió otro día, se respeta.
+    if(inp&&inp.value===ayer){ inp.value=a.fecha; if(paginaActiva('p-agenda')&&!arrastrando()) renderAgenda(); return; }
+  }
+  AG_HOY=a.fecha;
+  if(!paginaActiva('p-agenda')||(window.L3D&&L3D.grande)) return;
+  const dentro=a.minutos>=AG_START_HOUR*60&&a.minutos<=AG_END_HOUR*60;
+  const lineas=document.querySelectorAll('#agenda-container .cal-now');
+  const colHoy=document.querySelector('#agenda-container .cal-col[data-fecha="'+a.fecha+'"]');
+  if(dentro&&colHoy&&!lineas.length){ if(!arrastrando()) renderAgenda(); return; }
+  if(!dentro){ lineas.forEach(l=>l.remove()); return; }
+  const top=((a.minutos-AG_START_HOUR*60)*AG_PX_MIN)+'px';
+  lineas.forEach(l=>{ if(l.style.top!==top) l.style.top=top; });
+}
+function iniciarPanelEnVivo(){
+  if(iniciarPanelEnVivo.listo) return; iniciarPanelEnVivo.listo=true;
+  AG_HOY=ahoraEnChile().fecha; _ultimaSync=Date.now();
+  setInterval(agReloj,20000);
+  setInterval(()=>{ if(paginaActiva('p-agenda')||paginaActiva('p-reservas')||paginaActiva('p-dashboard')) sincronizarDatos(); },120000);
+  const alVolver=()=>{ if(document.hidden) return; agReloj(); if(Date.now()-_ultimaSync>20000) sincronizarDatos({visitas:true}); };
+  document.addEventListener('visibilitychange',alVolver);
+  window.addEventListener('online',alVolver);
+  window.addEventListener('focus',alVolver);
 }
 
 // ─── AVISOS PUSH (llegan con el panel cerrado) ───────────────────────────
