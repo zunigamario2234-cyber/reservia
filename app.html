@@ -1629,6 +1629,18 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
   </div>
 </div>
 
+<div class="overlay" id="m-abono-rechazar">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-hdr"><span class="modal-title">¿Rechazar el abono?</span><button class="xbtn" onclick="closeM('m-abono-rechazar')">×</button></div>
+    <div id="abr-cuerpo" style="font-size:13px;line-height:1.6"></div>
+    <div class="fg" style="margin-top:12px"><label>Motivo (opcional, queda anotado en la reserva)</label><input id="abr-motivo" placeholder="Ej: la transferencia no llegó"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px">
+      <button class="btn btn-ghost" onclick="closeM('m-abono-rechazar')">Volver sin rechazar</button>
+      <button class="btn btn-danger" id="abr-btn">Sí, rechazar y liberar la hora</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="m-anular">
   <div class="modal" style="max-width:520px">
     <div class="modal-hdr"><span class="modal-title" id="anu-titulo">Anular cobro</span><button class="xbtn" onclick="closeM('m-anular')">×</button></div>
@@ -11318,7 +11330,8 @@ function renderAbonosPendientes(){
   const items=abonoItems(); actualizarBadgeAbonos(items);
   if(!items.length){ box.style.display='none'; box.innerHTML=''; return; }
   box.style.display='';
-  box.innerHTML=`<div class="card-hdr"><span class="card-title">Abonos por confirmar (${items.length})</span></div>`+items.map(r=>{
+  box.innerHTML=`<div class="card-hdr"><span class="card-title">Abonos por confirmar (${items.length})</span></div>
+    <div style="font-size:12px;color:var(--text3);line-height:1.6;margin:-4px 0 6px">Revisa el comprobante y que la plata haya llegado a la cuenta. <strong style="color:var(--text2)">Confirmar abono</strong> deja la hora confirmada (y la reactiva si había vencido); al cobrar se descuenta lo abonado. <strong style="color:var(--text2)">Rechazar</strong> solo si el pago no llegó: cancela la hora y la deja libre para otro cliente. Mientras no hagas nada, la hora queda guardada.</div>`+items.map(r=>{
     const est=r.abono_estado==='Por confirmar'?(r.abono_comprobante?'Subió el comprobante':'Dice que ya transfirió')
       :(r.abono_estado==='Vencido'?'Venció, pero subió comprobante':'Esperando la transferencia');
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:0.5px solid var(--border)">
@@ -11348,11 +11361,24 @@ async function abonoConfirmar(id){
   fetch('/api/enviar-confirmacion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reservaId:id})}).catch(()=>{});
   await refrescarPorReservaNueva({id});
 }
-async function abonoRechazar(id){
-  const motivo=prompt('Motivo (opcional, queda anotado en la reserva):');
-  if(motivo===null) return;
+// Rechazar cancela la hora: se pide confirmación explícita con el nombre, la
+// fecha y lo que pasa, porque un rechazo por error obliga al cliente a
+// reservar de nuevo (pasó en Essentials el 21-12-2026).
+function abonoRechazar(id){
+  const r=(S.reservas||[]).find(x=>x.id===id); if(!r) return;
+  document.getElementById('abr-cuerpo').innerHTML=`Esto <strong>cancela la hora de ${escHtml(nomRes(r))}</strong> (${escHtml(agEtiquetaDia(r.fecha))} a las ${escHtml(fmtHora(r.hora))} con ${escHtml(r.barbero_nombre||'')}) y la deja libre para otro cliente.<br><br>Hazlo solo si el pago de ${fmt(r.abono_monto||0)} <strong>no llegó</strong> a la cuenta. Si llegó, vuelve y aprieta <strong>Confirmar abono</strong>.`;
+  document.getElementById('abr-motivo').value='';
+  const btn=document.getElementById('abr-btn');
+  btn.disabled=false; btn.onclick=()=>abonoRechazarConfirmado(id);
+  openM('m-abono-rechazar');
+}
+async function abonoRechazarConfirmado(id){
+  const btn=document.getElementById('abr-btn'); btn.disabled=true;
+  const motivo=document.getElementById('abr-motivo').value.trim();
   const {error}=await sb.rpc('abono_rechazar',{p_reserva_id:id,p_motivo:motivo||null});
+  btn.disabled=false;
   if(error){ notify(error.message,'err'); return; }
+  closeM('m-abono-rechazar');
   notify('Abono rechazado, la hora quedó libre');
   await refrescarPorReservaNueva({id});
 }

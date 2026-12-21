@@ -89,7 +89,13 @@ async function sesion(rol,signupFalla){
  await p.evaluate(()=>abonoConfirmar('ra1')); await p.waitForTimeout(400);
  ok('confirmar llama a abono_confirmar',rpcs.some(r=>r.n==='abono_confirmar'&&r.body.p_reserva_id==='ra1'),rpcs.map(r=>r.n));
  ok('confirmar manda el correo recién ahora',mails.length===1&&mails[0].reservaId==='ra1',mails);
- p.on('dialog',d=>d.accept('no llegó')); await p.evaluate(()=>abonoRechazar('ra2')); await p.waitForTimeout(400);
+ await p.evaluate(()=>abonoRechazar('ra2')); await p.waitForTimeout(200);
+ const modal=await p.evaluate(()=>({abierto:document.getElementById('m-abono-rechazar').classList.contains('open')||getComputedStyle(document.getElementById('m-abono-rechazar')).display!=='none',txt:document.getElementById('abr-cuerpo').innerText}));
+ ok('rechazar primero pide confirmación con el nombre y lo que pasa',modal.abierto&&/cancela la hora de/.test(modal.txt)&&/no llegó/.test(modal.txt),modal);
+ ok('abrir el aviso todavía no rechaza nada',!rpcs.some(r=>r.n==='abono_rechazar'),rpcs.map(r=>r.n));
+ const ayuda=await p.evaluate(()=>document.getElementById('abonos-pendientes').innerText);
+ ok('la lista explica qué hace cada botón',/Rechazar solo si el pago no llegó/.test(ayuda),ayuda.slice(0,300));
+ await p.fill('#abr-motivo','no llegó'); await p.click('#abr-btn'); await p.waitForTimeout(400);
  ok('rechazar llama a abono_rechazar con motivo',rpcs.some(r=>r.n==='abono_rechazar'&&r.body.p_reserva_id==='ra2'&&r.body.p_motivo==='no llegó'),rpcs);
  ok('sin errores de página',errs.length===0,errs);
  await b.close();
