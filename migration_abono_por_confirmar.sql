@@ -1,0 +1,8 @@
+-- Un abono "Por confirmar" (el cliente ya transfirió o subió el comprobante) ya
+-- no se vence solo: la hora queda guardada hasta que el negocio confirme o
+-- rechace. Antes se cancelaba 30 min después si nadie lo revisaba, aunque la
+-- página del cliente le decía "tu hora queda guardada mientras tanto"
+-- (caso Matías Farías, Essentials, 21-12-2026). Aplicada en producción vía MCP.
+-- Cambia: liberar_abonos_vencidos() y reservas_disponibilidad solo vencen
+-- 'Pendiente'; abono_marcar_transferido() deja abono_vence_at en null.
+-- (Ver definiciones completas en la migración "abono_por_confirmar_no_vence".)
