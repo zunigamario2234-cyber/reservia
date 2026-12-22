@@ -597,11 +597,14 @@ input[readonly]{background:#111;color:#666;cursor:default}
 @media(min-width:1100px){.eq-res-num{grid-template-columns:repeat(4,auto);justify-content:space-between}}
 @media(max-width:720px){.eq-res{grid-template-columns:1fr;gap:18px;padding:16px}.eq-res-num b{font-size:18px}.eq-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.eq-ring-v,.eq-ver svg{transition:none}}
-.notif{position:fixed;bottom:20px;right:20px;background:var(--bg3);border:0.5px solid var(--border);border-radius:9px;padding:11px 16px;font-size:12px;color:var(--text);z-index:999;transform:translateY(80px);opacity:0;transition:all 0.25s;box-shadow:0 4px 20px rgba(0,0,0,0.6)}
-.notif.show{transform:translateY(0);opacity:1}
-.notif.ok{border-color:#00e096;color:#00e096;background:#001a0d}
-.notif.warn{border-color:#d4a853;color:#d4a853}
-.notif.err{border-color:#e05050;color:#e05050}
+.notif{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:50%;z-index:999;display:flex;align-items:center;gap:12px;min-width:min(300px,calc(100vw - 32px));max-width:min(520px,calc(100vw - 32px));padding:14px 18px 14px 14px;border-radius:14px;background:color-mix(in srgb,var(--n-c,#00e096) 16%,var(--bg2,#14151f));border:1px solid color-mix(in srgb,var(--n-c,#00e096) 45%,transparent);border-left:4px solid var(--n-c,#00e096);color:var(--text);font-size:15px;font-weight:600;line-height:1.35;box-shadow:0 12px 40px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.25);transform:translate(-50%,-140%);opacity:0;transition:transform .32s cubic-bezier(.2,.9,.3,1.2),opacity .2s;cursor:pointer;pointer-events:none}
+.notif.show{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.notif .n-ico{flex:0 0 30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:800;background:var(--n-c,#00e096);color:#0b0c12}
+.notif .n-txt{flex:1;min-width:0}
+.notif.ok{--n-c:#00c985}
+.notif.warn{--n-c:#d4a853}
+.notif.err{--n-c:#e05050}
+@media(prefers-reduced-motion:reduce){.notif{transition:opacity .2s}}
 .spinner{display:inline-block;width:14px;height:14px;border:2px solid #333;border-top-color:#d4a853;border-radius:50%;animation:spin 0.6s linear infinite;vertical-align:middle}
 @keyframes spin{to{transform:rotate(360deg)}}
 .loading-overlay{position:fixed;inset:0;background:rgba(10,10,10,0.9);display:flex;align-items:center;justify-content:center;z-index:999;flex-direction:column;gap:12px}
@@ -3711,10 +3714,21 @@ function escapeHtml(s){
   })[c]);
 }
 
+// Aviso grande arriba al centro (antes era chico abajo a la derecha y en la
+// tablet de la recepción no se veía). Un toque lo cierra; los errores duran más.
+let _notifT=null;
 function notify(msg,type='ok'){
   const n=document.getElementById('notif');
-  n.textContent=msg; n.className='notif '+type; n.classList.add('show');
-  setTimeout(()=>n.classList.remove('show'),3000);
+  const ico={ok:'✓',warn:'!',err:'×'}[type]||'✓';
+  const txt=String(msg??'').replace(/\s*[✓✔]\s*$/,'');
+  n.innerHTML=`<span class="n-ico" aria-hidden="true">${ico}</span><span class="n-txt"></span>`;
+  n.querySelector('.n-txt').textContent=txt;
+  n.className='notif '+type;
+  n.setAttribute('role',type==='err'?'alert':'status');
+  void n.offsetWidth; n.classList.add('show');
+  clearTimeout(_notifT);
+  _notifT=setTimeout(()=>n.classList.remove('show'),type==='err'?6000:type==='warn'?4500:3500);
+  n.onclick=()=>{ clearTimeout(_notifT); n.classList.remove('show'); };
 }
 async function copiarAlPortapapeles(texto){
   try{
