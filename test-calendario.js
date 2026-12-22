@@ -1,0 +1,32 @@
+// Botones "Agregar a mi calendario" (calendario.js) en reservar.html y club.html.
+const { chromium } = require('playwright'); const fs=require('fs');
+const res=[]; const ok=(n,c,x)=>res.push((c?'OK    ':'FALLO ')+n+(c?'':'  -> '+JSON.stringify(x)));
+(async()=>{
+ const b=await chromium.launch(); const p=await b.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await p.setContent('<div id="h" class="cal-add" hidden></div>'); await p.addScriptTag({path:'calendario.js'});
+ const o={titulo:'Corte · Essentials Studio',fecha:'2026-12-23',hora:'17:00',duracionMin:45,lugar:'Essentials Studio, Talagante',detalle:'Corte con Felipe.'};
+ const g=await p.evaluate(o=>Calendario.urlGoogle(o),o);
+ const u=new URL(g);
+ ok('Google: plantilla de evento',u.host==='calendar.google.com'&&u.searchParams.get('action')==='TEMPLATE',g);
+ ok('Google: 17:00 a 17:45 en hora de Chile',u.searchParams.get('dates')==='20261223T170000/20261223T174500'&&u.searchParams.get('ctz')==='America/Santiago',u.searchParams.get('dates'));
+ ok('Google: título y lugar',u.searchParams.get('text')===o.titulo&&u.searchParams.get('location')===o.lugar);
+ const ics=await p.evaluate(o=>Calendario.textoIcs(o),o);
+ ok('ICS: inicio y fin con zona de Chile',/DTSTART;TZID=America\/Santiago:20261223T170000/.test(ics)&&/DTEND;TZID=America\/Santiago:20261223T174500/.test(ics));
+ ok('ICS: aviso 1 hora antes',/TRIGGER:-PT1H/.test(ics));
+ ok('ICS: escapa comas',/LOCATION:Essentials Studio\\, Talagante/.test(ics),ics.match(/LOCATION:.*/)[0]);
+ const cruza=await p.evaluate(()=>Calendario.urlGoogle({fecha:'2026-12-31',hora:'23:30',duracionMin:60}));
+ ok('Cita que termina pasada la medianoche',new URL(cruza).searchParams.get('dates')==='20261231T233000/20270101T003000');
+ await p.evaluate(o=>Calendario.pintar(document.getElementById('h'),o),o);
+ const pint=await p.evaluate(()=>({vis:!document.getElementById('h').hidden,txt:document.getElementById('h').innerText,href:document.querySelector('#h a').href}));
+ ok('Pinta los dos botones',pint.vis&&/Google Calendar/.test(pint.txt)&&/iPhone/.test(pint.txt)&&/calendar\.google\.com/.test(pint.href),pint);
+ const dl=p.waitForEvent('download',{timeout:3000}).catch(()=>null);
+ await p.click('#h button'); const d=await dl;
+ ok('iPhone/Outlook descarga un .ics',d&&/\.ics$/.test(d.suggestedFilename()),d&&d.suggestedFilename());
+ await p.evaluate(()=>Calendario.pintar(document.getElementById('h'),null));
+ ok('Sin datos se oculta',await p.evaluate(()=>document.getElementById('h').hidden));
+ const rv=fs.readFileSync('reservar.html','utf8'), cl=fs.readFileSync('club.html','utf8');
+ ok('reservar.html carga calendario.js y tiene el espacio',/src="calendario\.js"/.test(rv)&&/id="cal-add"/.test(rv)&&/Calendario\.pintar\(document\.getElementById\('cal-add'\),\{/.test(rv));
+ ok('club.html pinta al reservar y al modificar',/src="calendario\.js"/.test(cl)&&(cl.match(/rPintarCalendario\(\);/g)||[]).length===2);
+ ok('Sin errores',errs.length===0,errs);
+ console.log(res.join('\n')); await b.close(); process.exit(res.some(x=>x.startsWith('FALLO'))?1:0);
+})();

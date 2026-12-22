@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" id="apple-title" content="Mi Club VIP">
 <link rel="apple-touch-icon" id="apple-touch-icon-link" href="/mi-agenda-icon-192.png">
+<script src="calendario.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
 <script src="fotos-cortes.js"></script>
@@ -315,6 +316,7 @@ label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
         <div class="success-icon" id="r-success-icon">✅</div>
         <div class="success-title" id="r-success-title">¡Reserva confirmada!</div>
         <div class="success-sub" id="r-success-msg"></div>
+        <div class="cal-add" id="r-cal-add" hidden></div>
         <button class="btn btn-wa" id="r-btn-wa-confirmar" style="max-width:260px;margin-left:auto;margin-right:auto" onclick="rConfirmarPorWhatsApp()">📱 Confirmar por WhatsApp a la barbería</button>
         <button class="btn btn-ghost" style="margin-top:12px;max-width:260px;margin-left:auto;margin-right:auto" onclick="rNuevaReserva()">Hacer otra reserva</button>
       </div>
@@ -892,6 +894,7 @@ async function rConfirmarReserva(){
       document.getElementById('r-success-msg').innerHTML=`Tu reserva quedó así:<br><br>📅 ${escapeHtml(RSEL.fecha)} a las ${escapeHtml(RSEL.hora)} hrs<br>✂️ ${escapeHtml(RSEL.servicio?.nombre||'')} con ${escapeHtml(RSEL.profesional.nombre)}<br><br>Ya le avisamos a ${escapeHtml(RSEL.profesional.nombre)}.`;
       document.getElementById('r-btn-wa-confirmar').style.display='none';
       document.getElementById('r-modo-modificar').style.display='none';
+      rPintarCalendario();
       RMOD=null;
       return;
     }
@@ -920,6 +923,7 @@ async function rConfirmarReserva(){
     if(para&&RPARA.nuevo&&!FAMILIA.some(f=>f.nombre.toLowerCase()===para.nombre.toLowerCase())) FAMILIA.push({id:'n'+Date.now(),nombre:para.nombre,parentesco:para.rel,visitas:0});
     document.getElementById('r-success-msg').innerHTML=`Tu reserva${para?' para '+escT(para.nombre):''} quedó registrada.<br><br>📅 ${RSEL.fecha} a las ${RSEL.hora} hrs<br>✂️ ${RSEL.servicio?.nombre} con ${RSEL.profesional.nombre}<br><br>¡Te esperamos en ${BARBERIA.nombre}!`;
     document.getElementById('r-btn-wa-confirmar').style.display=BARBERIA.whatsapp?'':'none';
+    rPintarCalendario();
   }catch(e){
     // Al modificar, cualquier rechazo que no sea "esa hora se ocupó" deja la
     // reserva como estaba: se dice claro y se ofrece escribirle al negocio.
@@ -957,11 +961,23 @@ function pedirCambioPorWhatsApp(id){
 }
 // Modificación rechazada (menos de 2 horas antes): la hora queda igual y se
 // ofrece escribirle al negocio para ver si hay disponibilidad.
+// Botones de calendario en la pantalla de éxito del Club (ver calendario.js).
+function rPintarCalendario(){
+  if(!window.Calendario) return;
+  Calendario.pintar(document.getElementById('r-cal-add'),{
+    titulo:`${RSEL.servicio?.nombre||'Reserva'} · ${BARBERIA.nombre}`,
+    fecha:RSEL.fecha, hora:RSEL.hora, duracionMin:RSEL.servicio?.duracion_min,
+    lugar:[BARBERIA.nombre,BARBERIA.direccion].filter(Boolean).join(', '),
+    detalle:`${RSEL.servicio?.nombre||''} con ${RSEL.profesional?.nombre||''}.`,
+    archivo:'reserva-'+RSEL.fecha
+  });
+}
 function mostrarRechazoModificacion(r){
   document.querySelectorAll('#tab-reservar .step-content').forEach(s=>s.classList.remove('active'));
   document.getElementById('r-sc-exito').classList.add('active');
   document.getElementById('r-success-icon').textContent='🕑';
   document.getElementById('r-success-title').textContent='No pudimos modificar tu reserva';
+  if(window.Calendario) Calendario.pintar(document.getElementById('r-cal-add'),null);
   const quien=r.profesional?nombreBonitoClub(r.profesional):'';
   document.getElementById('r-success-msg').innerHTML=`Tu hora sigue igual: <strong>${escapeHtml(textoReservaClub(r))}</strong>.<br><br>Los cambios desde el Club son hasta 2 horas antes de la cita. Comunícate con ${escapeHtml(BARBERIA?.nombre||'el negocio')} para ver si hay disponibilidad${quien?' con '+escapeHtml(quien):''} y se puede hacer el cambio.`;
   const b=document.getElementById('r-btn-wa-confirmar');

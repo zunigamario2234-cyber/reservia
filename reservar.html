@@ -308,6 +308,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--acento)}
       <div class="success-icon">✅</div>
       <div class="success-title">¡Reserva confirmada!</div>
       <div class="success-sub" id="success-msg"></div>
+      <div class="cal-add" id="cal-add" hidden></div>
       <button class="btn btn-primary" id="btn-club-vip" style="max-width:280px;margin:0 auto 12px;display:none" onclick="irAClubVip()">🎉 ¡Ya sos parte de nuestro Club VIP! Ver mi Club →</button>
       <button class="btn btn-wa" id="btn-wa-confirmar" style="max-width:260px;margin-left:auto;margin-right:auto" onclick="confirmarPorWhatsApp()">📱 Confirmar por WhatsApp a la barbería</button>
       <button class="btn btn-ghost" style="margin-top:12px;max-width:260px;margin-left:auto;margin-right:auto" onclick="nuevaReserva()">Hacer otra reserva</button>
@@ -317,6 +318,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--acento)}
 
 <!-- El modal de ubicación y horario lo construye ubicacion-modal.js, que lo
      agrega al body. Acá no va markup. -->
+<script src="calendario.js"></script>
 <script src="destacados.js"></script>
 <script src="fechahora.js"></script>
 <script src="giftcta.js"></script>
@@ -1219,6 +1221,7 @@ async function confirmarReserva(){
       document.querySelectorAll('.step-content').forEach(s=>s.classList.remove('active'));
       document.getElementById('sc-exito').classList.add('active');
       document.getElementById('success-msg').innerHTML=Promos.mensajeExito(r);
+      if(window.Calendario) Calendario.pintar(document.getElementById('cal-add'),null);
       document.getElementById('btn-wa-confirmar').style.display=B.barberia.whatsapp?'':'none';
       return;
     }
@@ -1274,6 +1277,16 @@ async function confirmarReserva(){
     document.querySelectorAll('.step-content').forEach(s=>s.classList.remove('active'));
     document.getElementById('sc-exito').classList.add('active');
     document.getElementById('success-msg').innerHTML=`Tu reserva${paraNombre()?' para '+escapeHtml(paraNombre()):''} quedó registrada.<br><br>📅 ${SEL.fecha} a las ${SEL.hora} hrs<br>✂️ ${SEL.servicio?.nombre} con ${SEL.profesional.nombre}<br><br>¡Te esperamos en ${B.barberia.nombre}${B.multiSuc&&sucElegida()?' — '+escapeHtml(sucElegida().nombre)+(sucElegida().direccion?' ('+escapeHtml(sucElegida().direccion)+')':''):''}!`;
+    if(window.Calendario){
+      const suc=B.multiSuc&&sucElegida()?sucElegida():null;
+      Calendario.pintar(document.getElementById('cal-add'),{
+        titulo:`${SEL.servicio?.nombre||'Reserva'} · ${B.barberia.nombre}`,
+        fecha:SEL.fecha, hora:SEL.hora, duracionMin:SEL.servicio?.duracion_min,
+        lugar:[B.barberia.nombre,(suc&&suc.direccion)||B.barberia.direccion].filter(Boolean).join(', '),
+        detalle:`${SEL.servicio?.nombre||''} con ${SEL.profesional?.nombre||''}${paraNombre()?' (para '+paraNombre()+')':''}.`,
+        archivo:'reserva-'+SEL.fecha
+      });
+    }
     document.getElementById('btn-wa-confirmar').style.display=B.barberia.whatsapp?'':'none';
   }catch(e){
     const al=document.getElementById('alert-confirm');
