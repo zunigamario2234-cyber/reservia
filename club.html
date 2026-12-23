@@ -1171,7 +1171,7 @@ let VISITAS_FECHAS = [];
 let FAMILIA = [];
 // ─── Para quién es la hora (titular o un familiar) ───
 const RPARA={sel:'yo',nuevo:false,rel:'Hijo'};
-const RPARA_RELS=['Hijo','Hija','Nieto','Nieta','Pareja','Otro'];
+const RPARA_RELS=['Hijo','Hija','Papá','Mamá','Hermano','Hermana','Nieto','Nieta','Pareja','Otro'];
 function rParaPintar(){
   const card=document.getElementById('r-para-card'); if(!card) return;
   card.style.display=((typeof RMOD!=='undefined'&&RMOD)||((typeof BARBERIA!=='undefined'&&BARBERIA&&BARBERIA.funciones_off)||[]).includes('familia'))?'none':'';

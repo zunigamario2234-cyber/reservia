@@ -103,6 +103,19 @@ body{font-family:system-ui,-apple-system,sans-serif;background:var(--fondo);colo
 .para-rels{display:flex;gap:8px;flex-wrap:wrap}
 .para-rels button{height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--borde-2);background:transparent;color:var(--texto);font:inherit;font-size:14px;cursor:pointer}
 .para-rels button.on{background:var(--acento);border-color:var(--acento);color:var(--texto-sobre-acento)}
+.quien-ov{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+@media(min-width:560px){.quien-ov{align-items:center}}
+.quien-box{width:100%;max-width:440px;background:var(--tarjeta);border:1px solid var(--borde-2);border-radius:18px;padding:22px 20px;color:var(--texto);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.quien-box h3{margin:0 0 8px;font-size:18px;color:var(--texto-fuerte)}
+.quien-box p{margin:0 0 16px;font-size:14px;line-height:1.55;color:var(--texto-suave)}
+.quien-box p strong{color:var(--texto)}
+.quien-opc{display:grid;gap:10px}
+.quien-opc .para-btn{text-align:left;padding:12px 14px;font-size:14px;line-height:1.35}
+.quien-opc .para-btn small{display:block;font-weight:400;opacity:.75;margin-top:2px}
+.quien-rel{margin-top:14px}
+.quien-rel label{display:block;font-size:13px;margin-bottom:8px;color:var(--texto-suave)}
+.quien-acc{display:flex;gap:10px;margin-top:16px}
+.quien-acc .btn{margin:0}
 .para-ayuda{font-size:12px;color:var(--texto-suave);margin-top:10px;line-height:1.5}
 label{font-size:11px;color:var(--texto-debil);display:block;margin-bottom:4px}
 /* Eco del celular leído, debajo del campo. Mismo tamaño que label para que
@@ -1139,6 +1152,14 @@ function irPaso(n){
     if(!email.includes('@')){alert('Ingresa un correo válido.');return;}
     if(!Consentimiento.validar('cons-reserva')) return;
     if(window.Promos&&!Promos.validarDatos()) return;
+    // ¿Ese WhatsApp y ese correo ya son de un cliente con otro nombre? Se
+    // pregunta si la hora es para él o para otra persona, para no mezclar
+    // historiales (ver contacto_reserva_existente).
+    const firma=[nombre,document.getElementById('cl-apellido').value.trim(),wsp,email,PARA.modo].join('|');
+    if(PARA.modo==='yo'&&QUIEN_OK!==firma){
+      verificarQuien(nombre,wsp,email).then(sigue=>{ if(sigue){ QUIEN_OK=[document.getElementById('cl-nombre').value.trim(),document.getElementById('cl-apellido').value.trim(),wsp,email,PARA.modo].join('|'); irPaso(5); } });
+      return;
+    }
     renderResumen();
   }
   document.querySelectorAll('.step-content').forEach(s=>s.classList.remove('active'));
@@ -1191,7 +1212,7 @@ async function mostrarNotaAbono(){
 // Para quién es la hora: el titular (quien reserva y recibe los avisos) o un
 // familiar. La visita queda en la ficha del familiar al cobrarla.
 const PARA={modo:'yo',rel:'Hijo'};
-const PARA_RELS=['Hijo','Hija','Nieto','Nieta','Pareja','Otro'];
+const PARA_RELS=['Hijo','Hija','Papá','Mamá','Hermano','Hermana','Nieto','Nieta','Pareja','Otro'];
 function paraElegir(m){
   PARA.modo=m;
   document.querySelectorAll('.para-btn').forEach(b=>b.classList.toggle('on',b.dataset.para===m));
@@ -1201,6 +1222,58 @@ function paraElegir(m){
 }
 function paraPintarRels(){
   document.getElementById('para-rels').innerHTML=PARA_RELS.map(r=>`<button type="button" class="${PARA.rel===r?'on':''}" onclick="PARA.rel='${r}';paraPintarRels()">${r}</button>`).join('');
+}
+// ─── ¿PARA TI O PARA OTRA PERSONA? ──────────────────────────────────────
+// Si el WhatsApp y el correo ya están registrados a nombre de otra persona
+// (p. ej. el papá reserva para el hijo con sus propios datos), se pregunta.
+//  · "Soy yo": sigue igual; la reserva cae en su ficha (match por celular).
+//  · "Es para otra persona": pasa a modo familiar con el nombre escrito y el
+//    parentesco elegido; los datos de contacto quedan a nombre del titular.
+let QUIEN_OK='';
+const normNom=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().split(/\s+/)[0]||'';
+async function verificarQuien(nombre,wsp,email){
+  let titular=null;
+  try{ const {data}=await sb.rpc('contacto_reserva_existente',{p_barberia_id:BARBERIA_ID,p_whatsapp:wsp,p_email:email}); titular=typeof data==='string'&&data.trim()?data.trim():null; }catch(e){ return true; }
+  if(!titular||normNom(titular)===normNom(nombre)) return true;
+  return new Promise(res=>{
+    const apellido=document.getElementById('cl-apellido').value.trim();
+    const escrito=(nombre+' '+apellido).trim();
+    let rel=PARA.rel||'Hijo';
+    const ov=document.createElement('div'); ov.className='quien-ov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true');
+    ov.innerHTML=`<div class="quien-box">
+      <h3>¿Para quién es esta hora?</h3>
+      <p>Este WhatsApp y este correo ya están registrados a nombre de <strong>${escapeHtml(titular)}</strong>.</p>
+      <div class="quien-opc">
+        <button type="button" class="para-btn" data-q="yo">Es para mí<small>Soy ${escapeHtml(titular)}</small></button>
+        <button type="button" class="para-btn" data-q="otro">Es para ${escapeHtml(escrito)}<small>Otra persona, con mis datos de contacto</small></button>
+      </div>
+      <div class="quien-rel" hidden><label>${escapeHtml(escrito)} es tu…</label><div class="para-rels"></div>
+        <div class="quien-acc"><button type="button" class="btn btn-primary" data-q="listo">Continuar</button></div></div>
+      <div class="quien-acc"><button type="button" class="btn btn-ghost" data-q="volver">Volver a mis datos</button></div>
+    </div>`;
+    const pintarRels=()=>{ ov.querySelector('.para-rels').innerHTML=PARA_RELS.map(r=>`<button type="button" class="${rel===r?'on':''}" data-rel="${r}">${r}</button>`).join(''); };
+    const cerrar=v=>{ ov.remove(); res(v); };
+    ov.addEventListener('click',e=>{
+      const b=e.target.closest('button'); if(!b){ if(e.target===ov) cerrar(false); return; }
+      if(b.dataset.rel){ rel=b.dataset.rel; pintarRels(); return; }
+      const q=b.dataset.q;
+      if(q==='volver') return cerrar(false);
+      if(q==='yo') return cerrar(true);
+      if(q==='otro'){ ov.querySelectorAll('.quien-opc .para-btn').forEach(x=>x.classList.toggle('on',x===b)); ov.querySelector('.quien-rel').hidden=false; pintarRels(); return; }
+      if(q==='listo'){
+        // La persona escrita pasa a ser "para quién"; el contacto, el titular.
+        PARA.rel=rel; paraElegir('otro');
+        document.getElementById('para-nombre').value=escrito.slice(0,60);
+        const partes=titular.split(/\s+/);
+        document.getElementById('cl-nombre').value=partes[0];
+        document.getElementById('cl-apellido').value=partes.slice(1).join(' ');
+        paraPintarRels();
+        return cerrar(true);
+      }
+    });
+    document.body.appendChild(ov);
+    ov.querySelector('[data-q="yo"]').focus();
+  });
 }
 function paraNombre(){ return PARA.modo==='otro'?document.getElementById('para-nombre').value.trim():''; }
 async function confirmarReserva(){

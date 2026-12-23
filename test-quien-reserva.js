@@ -1,0 +1,62 @@
+// reservar.html: mismo WhatsApp y correo con otro nombre → "¿para quién es?".
+const { chromium } = require('playwright'); const fs=require('fs');
+const BID='1f97f706-4fcc-4965-a49c-9d29c2b94bbe';
+const res=[]; const ok=(n,c,x)=>res.push((c?'OK    ':'FALLO ')+n+(c?'':'  -> '+JSON.stringify(x)));
+const SV=[{id:'s1',barberia_id:BID,nombre:'Corte',precio:15000,duracion_min:30,activo:true,orden:1}];
+const BARB=[{id:'b0',barberia_id:BID,nombre:'Felipe',activo:true}];
+const HOR=[0,1,2,3,4,5,6].map(i=>({id:'h'+i,barberia_id:BID,sucursal_id:null,dia_semana:i,hora_apertura:'10:00',hora_cierre:'21:00',cerrado:false}));
+async function abrir(titular){
+ const b=await chromium.launch(); const p=await b.newPage({viewport:{width:400,height:850}}); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); const rpcs=[];
+ await p.route(/^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|unpkg\.com|fonts\.)/, r=>/supabase-js/.test(r.request().url())?r.fulfill({status:200,contentType:'application/javascript',body:fs.readFileSync('/tmp/cdn/node_modules/@supabase/supabase-js/dist/umd/supabase.js')}):r.fulfill({status:200,body:''}));
+ await p.route(/\/api\//, r=>r.fulfill({status:200,body:'{}'}));
+ await p.route(/supabase\.co\//, r=>{ const u=r.request().url(); const t=(u.match(/\/rest\/v1\/(?:rpc\/)?([a-z_]+)/)||[])[1]; const acc=r.request().headers()['accept']||'';
+   const j=o=>r.fulfill({status:200,contentType:'application/json',headers:{'content-range':'0-0/1'},body:JSON.stringify(o)});
+   if(/\/rpc\//.test(u)){ rpcs.push({t,b:JSON.parse(r.request().postData()||'{}')}); if(t==='contacto_reserva_existente') return j(titular); return j(null); }
+   const neg={id:BID,nombre:'Essentials studio',slug:'essentials-studio',modo_tema:'oscuro',intervalo_min:30};
+   if(t==='barberias') return /pgrst\.object/.test(acc)?j(neg):j([neg]);
+   if(t==='servicios') return j(SV); if(t==='barberos') return j(BARB); if(t==='horario_negocio') return j(HOR);
+   if(t==='barbero_servicios') return j([{barbero_id:'b0',servicio_id:'s1',activo:true}]);
+   j([]); });
+ await p.goto('http://localhost:8765/reservar.html?id='+BID); await p.waitForTimeout(1500);
+ await p.evaluate(()=>{ SEL.servicio={nombre:'Corte',precio:15000,duracion_min:30}; SEL.profesional={nombre:'Felipe'}; SEL.fecha='2026-12-28'; SEL.hora='15:00';
+   document.getElementById('cl-nombre').value='Tomás'; document.getElementById('cl-apellido').value='Márquez';
+   document.getElementById('cl-wsp').value='+56 9 9377 2358'; document.getElementById('cl-email').value='luis@x.cl';
+   window.Consentimiento={validar:()=>true,registrar(){}}; irPaso(4); });
+ return {b,p,errs,rpcs};
+}
+const enPaso=(p,n)=>p.evaluate(n=>document.getElementById('sc-'+n).classList.contains('active'),n);
+(async()=>{
+ let {b,p,errs,rpcs}=await abrir('Luis Marquez');
+ await p.evaluate(()=>irPaso(5)); await p.waitForTimeout(400);
+ const ov=await p.evaluate(()=>document.querySelector('.quien-ov')?.innerText||'');
+ ok('Aparece la pregunta con el nombre registrado',/Luis Marquez/.test(ov)&&/Es para mí/.test(ov)&&/Es para Tomás Márquez/.test(ov),ov);
+ ok('Consulta con WhatsApp y correo',rpcs.some(r=>r.t==='contacto_reserva_existente'&&r.b.p_email==='luis@x.cl'),rpcs);
+ ok('Mientras no responda, no avanza',!(await enPaso(p,5)));
+ await p.screenshot({path:'/tmp/quien-1.png'});
+ await p.click('.quien-ov [data-q="otro"]'); await p.waitForTimeout(150);
+ const rels=await p.evaluate(()=>[...document.querySelectorAll('.quien-ov .para-rels button')].map(x=>x.textContent));
+ ok('Ofrece hijo, papá, hermano, nieto, etc.',['Hijo','Papá','Mamá','Hermano','Hermana','Nieto','Pareja'].every(r=>rels.includes(r)),rels);
+ await p.click('.quien-ov [data-rel="Hermano"]'); await p.screenshot({path:'/tmp/quien-2.png'});
+ await p.click('.quien-ov [data-q="listo"]'); await p.waitForTimeout(300);
+ const st=await p.evaluate(()=>({paso5:document.getElementById('sc-5').classList.contains('active'),modo:PARA.modo,rel:PARA.rel,para:document.getElementById('para-nombre').value,nom:document.getElementById('cl-nombre').value,ape:document.getElementById('cl-apellido').value,res:document.getElementById('resumen-reserva').innerText}));
+ ok('"Para otra persona": queda como familiar con su parentesco',st.paso5&&st.modo==='otro'&&st.rel==='Hermano'&&st.para==='Tomás Márquez',st);
+ ok('Los datos de contacto quedan a nombre del titular',st.nom==='Luis'&&st.ape==='Marquez',st);
+ ok('El resumen dice para quién',/Para\s*Tomás Márquez \(hermano\)/.test(st.res),st.res);
+ await b.close();
+ ({b,p,errs,rpcs}=await abrir('Luis Marquez'));
+ await p.evaluate(()=>irPaso(5)); await p.waitForTimeout(400); await p.click('.quien-ov [data-q="yo"]'); await p.waitForTimeout(300);
+ const yo=await p.evaluate(()=>({paso5:document.getElementById('sc-5').classList.contains('active'),modo:PARA.modo,nom:document.getElementById('cl-nombre').value}));
+ ok('"Es para mí": sigue sin cambiar nada',yo.paso5&&yo.modo==='yo'&&yo.nom==='Tomás',yo);
+ await p.evaluate(()=>irPaso(4)); await p.evaluate(()=>irPaso(5)); await p.waitForTimeout(300);
+ ok('No vuelve a preguntar si no cambió los datos',!(await p.evaluate(()=>!!document.querySelector('.quien-ov'))));
+ await b.close();
+ ({b,p,errs,rpcs}=await abrir('Tomas Marquez'));
+ await p.evaluate(()=>irPaso(5)); await p.waitForTimeout(400);
+ ok('Mismo nombre (sin tildes): no pregunta',!(await p.evaluate(()=>!!document.querySelector('.quien-ov')))&&await enPaso(p,5));
+ await b.close();
+ ({b,p,errs,rpcs}=await abrir(null));
+ await p.evaluate(()=>irPaso(5)); await p.waitForTimeout(400);
+ ok('Cliente nuevo: no pregunta',await enPaso(p,5));
+ ok('Sin errores',errs.length===0,errs); await b.close();
+ console.log(res.join('\n')); process.exit(res.some(x=>x.startsWith('FALLO'))?1:0);
+})();

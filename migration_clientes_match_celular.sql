@@ -1,0 +1,15 @@
+-- Clientes: match por celular (9 dígitos) y pregunta "¿para quién es?".
+-- Aplicada en producción el 22-12-2026 (migración "clientes_match_por_celular").
+--
+-- · _cliente_titular(barberia, whatsapp_norm): titular con ese celular (el de
+--   más visitas). Reemplaza el match EXACTO de texto en registrar_cobro_conjunto,
+--   mi_agenda_procesar_pago y buscar_o_crear_cliente_club, que creaba fichas
+--   duplicadas cuando el número venía escrito distinto (+569… vs 9…).
+-- · _parentesco_ok suma Papá, Mamá, Hermano, Hermana.
+-- · contacto_reserva_existente(barberia, whatsapp, email): nombre del titular si
+--   coinciden celular Y correo (los dos, para no revelar nombres a quien solo
+--   sabe un número). reservar.html la usa para preguntar si la hora es para él
+--   o para otra persona.
+-- · _fusionar_clientes(destino, origen): junta dos fichas (solo servidor).
+--   Se usó para Luis Márquez.
+-- Las definiciones completas están en la migración aplicada en Supabase.
