@@ -14,6 +14,7 @@
 <script src="tema.js"></script>
 <script src="wsp.js"></script>
 <script src="local3d.js" defer></script>
+<script src="sorteos.js" defer></script>
 <script src="fotos-cortes.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
@@ -167,6 +168,31 @@
 .r-tope[hidden]{display:none}
 .r-tope strong{color:#e0a040}
 .r-tope .btn{align-self:flex-start;background:#e0a040;color:#1d1a14;border:0;font-weight:600}
+.sorteo-card{display:grid;gap:12px}
+.sorteo-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.sorteo-tit{font-size:16px;font-weight:700}
+.sorteo-meta{font-size:12px;color:var(--text3);margin-top:3px;line-height:1.5}
+.sorteo-premios{display:flex;gap:6px;flex-wrap:wrap}
+.sorteo-premio{font-size:12px;padding:5px 10px;border-radius:999px;background:var(--bg2);border:0.5px solid var(--border)}
+.sorteo-part{font-size:13px;color:var(--text2)}
+.sorteo-acc{display:flex;gap:8px;flex-wrap:wrap}
+.sorteo-gan{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:0.5px solid var(--border)}
+.sorteo-gan .sg-n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:var(--p1);color:#0b0c12}
+.sorteo-gan .sg-nom{font-weight:600;font-size:14px}
+.sorteo-gan .sg-pre{font-size:12px;color:var(--text3);margin-top:2px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sorteo-gan .sg-acc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:640px){.sorteo-gan{grid-template-columns:30px 1fr}.sorteo-gan .sg-acc{grid-column:1/-1;justify-content:flex-start}}
+.sorteo-vacio{text-align:center;padding:34px 20px}
+.sorteo-vacio .sv-ico{font-size:34px}.sorteo-vacio .sv-t{font-size:16px;font-weight:700;margin:8px 0 4px}.sorteo-vacio .sv-s{font-size:13px;color:var(--text3);max-width:420px;margin:0 auto 14px;line-height:1.5}
+.so-premio{display:grid;grid-template-columns:110px 1fr 64px 28px;gap:6px;align-items:center}
+.so-premio select,.so-premio input{margin:0;min-width:0}
+@media(max-width:480px){.so-premio{grid-template-columns:1fr 64px 28px}.so-premio select:first-child{grid-column:1/-1}}
+.so-previa{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bg2);font-size:13px}
+.sr-nombre{font-size:26px;font-weight:800;min-height:40px;margin:18px 0 6px;letter-spacing:-.01em}
+.sr-estado{font-size:13px;color:var(--text3)}
+.sr-g{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:var(--bg2);font-size:13px}
+.sp-f{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:0.5px solid var(--border);font-size:13px}
+.sp-f span:last-child{color:var(--text3);white-space:nowrap}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
 <style>
@@ -1123,6 +1149,10 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
       <svg class="ph" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M232,128c0,12.51-17.82,21.95-22.68,33.69-4.68,11.32,1.42,30.65-7.78,39.85s-28.53,3.1-39.85,7.78C150,214.18,140.5,232,128,232s-22-17.82-33.69-22.68c-11.32-4.68-30.64,1.42-39.85-7.78s-3.1-28.53-7.78-39.85C41.82,150,24,140.5,24,128s17.82-22,22.68-33.69C51.36,83,45.26,63.66,54.46,54.46S83,51.36,94.31,46.68C106.05,41.82,115.5,24,128,24S150,41.82,161.69,46.68c11.32,4.68,30.64-1.42,39.85,7.78s3.1,28.53,7.78,39.85C214.18,106.05,232,115.5,232,128Z" opacity="0.2"/><path d="M225.86,102.82c-3.77-3.94-7.67-8-9.14-11.57-1.36-3.27-1.44-8.69-1.52-13.94-.15-9.76-.31-20.82-8-28.51s-18.75-7.85-28.51-8c-5.25-.08-10.67-.16-13.94-1.52-3.56-1.47-7.63-5.37-11.57-9.14C146.28,23.51,138.44,16,128,16s-18.27,7.51-25.18,14.14c-3.94,3.77-8,7.67-11.57,9.14C88,40.64,82.56,40.72,77.31,40.8c-9.76.15-20.82.31-28.51,8S41,67.55,40.8,77.31c-.08,5.25-.16,10.67-1.52,13.94-1.47,3.56-5.37,7.63-9.14,11.57C23.51,109.73,16,117.56,16,128s7.51,18.27,14.14,25.18c3.77,3.94,7.67,8,9.14,11.57,1.36,3.27,1.44,8.69,1.52,13.94.15,9.76.31,20.82,8,28.51s18.75,7.85,28.51,8c5.25.08,10.67.16,13.94,1.52,3.56,1.47,7.63,5.37,11.57,9.14C109.72,232.49,117.56,240,128,240s18.27-7.51,25.18-14.14c3.94-3.77,8-7.67,11.57-9.14,3.27-1.36,8.69-1.44,13.94-1.52,9.76-.15,20.82-.31,28.51-8s7.85-18.75,8-28.51c.08-5.25.16-10.67,1.52-13.94,1.47-3.56,5.37-7.63,9.14-11.57C232.49,146.27,240,138.44,240,128S232.49,109.73,225.86,102.82Zm-11.55,39.29c-4.79,5-9.75,10.17-12.38,16.52-2.52,6.1-2.63,13.07-2.73,19.82-.1,7-.21,14.33-3.32,17.43s-10.39,3.22-17.43,3.32c-6.75.1-13.72.21-19.82,2.73-6.35,2.63-11.52,7.59-16.52,12.38S132,224,128,224s-9.15-4.92-14.11-9.69-10.17-9.75-16.52-12.38c-6.1-2.52-13.07-2.63-19.82-2.73-7-.1-14.33-.21-17.43-3.32s-3.22-10.39-3.32-17.43c-.1-6.75-.21-13.72-2.73-19.82-2.63-6.35-7.59-11.52-12.38-16.52S32,132,32,128s4.92-9.14,9.69-14.11,9.75-10.17,12.38-16.52c2.52-6.1,2.63-13.07,2.73-19.82.1-7,.21-14.33,3.32-17.43S70.51,56.9,77.55,56.8c6.75-.1,13.72-.21,19.82-2.73,6.35-2.63,11.52-7.59,16.52-12.38S124,32,128,32s9.15,4.92,14.11,9.69,10.17,9.75,16.52,12.38c6.1,2.52,13.07,2.63,19.82,2.73,7,.1,14.33.21,17.43,3.32s3.22,10.39,3.32,17.43c.1,6.75.21,13.72,2.73,19.82,2.63,6.35,7.59,11.52,12.38,16.52S224,124,224,128,219.08,137.14,214.31,142.11ZM120,96a24,24,0,1,0-24,24A24,24,0,0,0,120,96ZM88,96a8,8,0,1,1,8,8A8,8,0,0,1,88,96Zm72,40a24,24,0,1,0,24,24A24,24,0,0,0,160,136Zm0,32a8,8,0,1,1,8-8A8,8,0,0,1,160,168Zm13.66-74.34-80,80a8,8,0,0,1-11.32-11.32l80-80a8,8,0,0,1,11.32,11.32Z"/></svg>
       <span>Promociones</span>
     </div>
+    <div class="nav-item fn-promos" data-page="sorteos" onclick="nav('sorteos')">
+      <svg class="ph" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M40,104a24,24,0,0,0,0,48v40a8,8,0,0,0,8,8H208a8,8,0,0,0,8-8V152a24,24,0,0,1,0-48V64a8,8,0,0,0-8-8H48a8,8,0,0,0-8,8Z" opacity="0.2"/><path d="M227.2,104.5A16,16,0,0,0,232,93V64a16,16,0,0,0-16-16H40A16,16,0,0,0,24,64V93a16,16,0,0,0,4.8,11.5,8,8,0,0,1,0,47A16,16,0,0,0,24,163v29a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V163a16,16,0,0,0-4.8-11.5,8,8,0,0,1,0-47ZM216,163v29H104V176a8,8,0,0,0-16,0v16H40V163a24,24,0,0,0,0-70V64H88V80a8,8,0,0,0,16,0V64H216V93a24,24,0,0,0,0,70ZM104,112v32a8,8,0,0,1-16,0V112a8,8,0,0,1,16,0Z"/></svg>
+      <span>Sorteos</span>
+    </div>
     <div class="nav-item fn-costos" data-page="costos" onclick="nav('costos')">
       <svg class="ph" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M224,80V192a8,8,0,0,1-8,8H56a16,16,0,0,1-16-16V56A16,16,0,0,0,56,72H216A8,8,0,0,1,224,80Z" opacity="0.2"/><path d="M216,64H56a8,8,0,0,1,0-16H192a8,8,0,0,0,0-16H56A24,24,0,0,0,32,56V184a24,24,0,0,0,24,24H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm0,128H56a8,8,0,0,1-8-8V78.63A23.84,23.84,0,0,0,56,80H216Zm-48-60a12,12,0,1,1,12,12A12,12,0,0,1,168,132Z"/></svg>
       <span>Costos e IVA</span>
@@ -1515,6 +1545,67 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     <div style="font-size:12px;color:var(--text2);margin-bottom:8px">Para anotar a qué cuenta llegó cada pago de promoción. Ej.: "BCI Essentials", "Mercado Pago".</div>
     <div id="cuentas-lista" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
     <div style="display:flex;gap:6px;max-width:420px"><input type="text" id="cuenta-nueva" maxlength="40" placeholder="Nombre de la cuenta" style="flex:1;min-width:0"><button class="btn btn-ghost btn-sm" onclick="agregarCuenta()">Agregar</button></div>
+  </div>
+</div>
+
+<div id="p-sorteos" class="page">
+  <div class="filtros-bar" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
+    <button class="btn btn-primary" id="sorteo-nuevo-btn" onclick="Sorteos.nuevo()">+ Nuevo sorteo</button>
+    <span style="font-size:12px;color:var(--text3)">Premios entre los clientes que se atendieron en un período. El ganador lo elige el sistema al azar.</span>
+  </div>
+  <div id="sorteos-lista" style="display:grid;gap:14px"></div>
+</div>
+
+<div class="overlay" id="m-sorteo">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-hdr"><span class="modal-title" id="so-modal-t">Nuevo sorteo</span><button class="xbtn" onclick="closeM('m-sorteo')">×</button></div>
+    <div class="fg"><label>Nombre del sorteo</label><input id="so-titulo" type="text" maxlength="60" placeholder="Sorteo de diciembre"></div>
+    <div class="fg"><label>Quiénes participan</label>
+      <div class="mp-tipos">
+        <label class="mp-tipo"><input type="radio" name="so-alcance" value="barberia" checked onchange="Sorteos.alcance()"><span><b>Todos los clientes de la barbería</b><small>Cualquiera que se haya atendido con cualquier profesional</small></span></label>
+        <label class="mp-tipo"><input type="radio" name="so-alcance" value="profesional" onchange="Sorteos.alcance()"><span><b>Los clientes de un profesional</b><small>El sorteo de un barbero para su gente</small></span></label>
+      </div>
+      <div id="so-barbero-wrap" hidden style="margin-top:8px"><select id="so-barbero" onchange="Sorteos.previa()"></select></div></div>
+    <div class="fg"><label>Se atendieron entre</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn btn-ghost btn-sm" onclick="Sorteos.periodo(-1)">Mes pasado</button><button type="button" class="btn btn-ghost btn-sm" onclick="Sorteos.periodo(0)">Este mes</button></div>
+      <div class="fr"><div class="fg" style="margin:0"><input id="so-desde" type="date" onchange="Sorteos.previa()"></div><div class="fg" style="margin:0"><input id="so-hasta" type="date" onchange="Sorteos.previa()"></div></div></div>
+    <div class="fg"><label>Con qué servicio</label><select id="so-servicio" onchange="Sorteos.previa()"></select></div>
+    <div class="fg"><label>Oportunidades</label>
+      <div class="mp-tipos">
+        <label class="mp-tipo"><input type="radio" name="so-chances" value="cliente" checked onchange="Sorteos.previa()"><span><b>Una por cliente</b><small>Todos con la misma probabilidad</small></span></label>
+        <label class="mp-tipo"><input type="radio" name="so-chances" value="atencion" onchange="Sorteos.previa()"><span><b>Una por cada atención</b><small>Quien vino 3 veces tiene 3 oportunidades</small></span></label>
+      </div></div>
+    <div class="fg"><label>Premios <span style="font-weight:400;color:var(--text3)">· el número es cuántos ganadores tiene cada premio</span></label>
+      <div id="so-premios" style="display:grid;gap:8px"></div>
+      <button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="Sorteos.agregarPremio()">+ Agregar premio</button></div>
+    <div id="so-previa" class="so-previa"></div>
+    <div style="font-size:12px;color:var(--text3);line-height:1.5;margin:10px 0 0">Los servicios de premio se agendan y se cobran en $0. Los productos se entregan en $0 y se descuentan del inventario. Todo queda anotado como premio de sorteo.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-ghost" onclick="closeM('m-sorteo')">Cancelar</button><button class="btn btn-primary" id="so-guardar" onclick="Sorteos.guardar()">Guardar sorteo</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="m-sorteo-ruleta">
+  <div class="modal" style="max-width:420px;text-align:center">
+    <div class="sr-nombre" id="sr-nombre" aria-live="polite">🎁</div>
+    <div class="sr-estado" id="sr-estado">Sorteando…</div>
+    <div id="sr-ganadores" style="display:grid;gap:8px;margin-top:14px;text-align:left"></div>
+    <button class="btn btn-primary" id="sr-cerrar" hidden style="margin-top:16px;width:100%" onclick="closeM('m-sorteo-ruleta')">Ver ganadores</button>
+  </div>
+</div>
+
+<div class="overlay" id="m-sorteo-part">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-hdr"><span class="modal-title" id="sp-titulo">Participantes</span><button class="xbtn" onclick="closeM('m-sorteo-part')">×</button></div>
+    <div id="sp-lista" style="max-height:60vh;overflow:auto"></div>
+  </div>
+</div>
+
+<div class="overlay" id="m-sorteo-entrega">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-hdr"><span class="modal-title">Entregar premio</span><button class="xbtn" onclick="closeM('m-sorteo-entrega')">×</button></div>
+    <div id="se-txt" style="font-size:13px;line-height:1.6;margin-bottom:12px"></div>
+    <div class="fg"><label>Quién lo entrega</label><select id="se-quien"></select></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ghost" onclick="closeM('m-sorteo-entrega')">Cancelar</button><button class="btn btn-primary" id="se-ok">Entregar en $0</button></div>
   </div>
 </div>
 
@@ -2423,7 +2514,7 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     <div class="r-tope" id="r-tope" hidden><strong>Se topa con otra hora</strong><span id="r-tope-txt"></span><button type="button" class="btn btn-sm" onclick="reservaAgendarEncima()">Agendar igual, encima</button></div>
     <div class="fg"><label>Estado</label><select id="r-estado"><option>Pendiente</option><option>Pendiente de abono</option><option>Confirmada</option><option>En curso</option><option>Atendida</option><option>No asistió</option><option>Cancelada</option></select></div>
     <div class="fr fn-familia"><div class="fg"><label>¿Es para otra persona? (opcional)</label><input id="r-para-nombre" type="text" list="r-para-lista" maxlength="60" placeholder="Ej: Tomás, si es para su hijo" onfocus="reservaParaLista()"><datalist id="r-para-lista"></datalist></div>
-      <div class="fg"><label>Es su…</label><select id="r-para-rel"><option>Hijo</option><option>Hija</option><option>Nieto</option><option>Nieta</option><option>Pareja</option><option>Otro</option></select></div></div>
+      <div class="fg"><label>Es su…</label><select id="r-para-rel"><option>Hijo</option><option>Hija</option><option>Papá</option><option>Mamá</option><option>Hermano</option><option>Hermana</option><option>Nieto</option><option>Nieta</option><option>Pareja</option><option>Otro</option></select></div></div>
     <div class="fg"><label>Notas</label><textarea id="r-notas" rows="2"></textarea></div>
     <input type="hidden" id="r-procesado" value="0">
     <div id="r-fotos" style="display:none;margin-bottom:10px"></div>
@@ -3831,11 +3922,11 @@ function nav(page){
   if(ni)ni.classList.add('active');
   document.querySelectorAll('#mnav button').forEach(b=>b.classList.toggle('on',b.dataset.page===page||(b.dataset.page==='inicio'&&page==='dashboard')||(b.dataset.page==='mas'&&!['inicio','dashboard','agenda','reservas','clientes','caja'].includes(page))));
   if(esMovil()) window.scrollTo(0,0);
-  const titles={inicio:S.barberia?.nombre||'Inicio',reportes:'Reportes y análisis',agenda:'Agenda',dashboard:'Inicio',clientes:'Clientes',citas:'Atenciones',reservas:'Reservas',vip:'Club VIP',mensajes:'Mensajes automáticos',inventario:'Inventario',caja:'Caja del día',impuestos:'Impuestos',gift:'Gift cards',promos:'Promociones',costos:'Costos e IVA',sueldos:'Sueldos',profesionals:'Equipo',config:'Configuración',boletas:'Boletas'};
+  const titles={inicio:S.barberia?.nombre||'Inicio',reportes:'Reportes y análisis',agenda:'Agenda',dashboard:'Inicio',clientes:'Clientes',citas:'Atenciones',reservas:'Reservas',vip:'Club VIP',mensajes:'Mensajes automáticos',inventario:'Inventario',caja:'Caja del día',impuestos:'Impuestos',gift:'Gift cards',promos:'Promociones',sorteos:'Sorteos',costos:'Costos e IVA',sueldos:'Sueldos',profesionals:'Equipo',config:'Configuración',boletas:'Boletas'};
   document.getElementById('page-title').textContent=titles[page]||page;
   // costos entra por entrarCostos y no por renderCostos: resetea el período al
   // mes en curso cada vez que se abre la pantalla.
-  const renders={inicio:renderInicio,reportes:renderReporteResumen,agenda:renderAgenda,dashboard:renderDashboard,clientes:renderClientes,citas:renderVisitas,reservas:renderReservas,vip:renderVIP,mensajes:renderMensajes,inventario:renderInventario,caja:renderCaja,impuestos:renderImpuestos,gift:renderGiftCards,costos:entrarCostos,profesionals:renderProfesionals,config:renderConfig,boletas:bltEntrar,promos:renderPromos,sueldos:renderSueldos};
+  const renders={inicio:renderInicio,reportes:renderReporteResumen,agenda:renderAgenda,dashboard:renderDashboard,clientes:renderClientes,citas:renderVisitas,reservas:renderReservas,vip:renderVIP,mensajes:renderMensajes,inventario:renderInventario,caja:renderCaja,impuestos:renderImpuestos,gift:renderGiftCards,costos:entrarCostos,profesionals:renderProfesionals,config:renderConfig,boletas:bltEntrar,promos:renderPromos,sorteos:()=>window.Sorteos&&Sorteos.entrar(),sueldos:renderSueldos};
   if(renders[page])renders[page]();
 }
 function switchTab(el,tid){
@@ -4205,6 +4296,7 @@ function initModal(id){
     document.getElementById('r-estado').value='Pendiente';
     document.getElementById('r-duracion').value=''; document.getElementById('r-precio').value='';
     RES_TOPE=false; RES_TOPE_PREV=false; document.getElementById('r-tope').hidden=true;
+    SORTEO_GANADOR_RES=null;
     reservaFichaActualizar();
     sel('r-profesional',S.barberos.map(b=>({v:b.nombre,t:b.nombre})),true);
     sel('r-servicio',S.servicios.map(s=>({v:s.nombre,t:s.nombre})),true);
@@ -4781,6 +4873,12 @@ async function guardarReserva(){
   }
   // Solo en el alta y solo con ficha identificada. En la pestaña de cliente
   // nuevo no corresponde: esa ficha se acaba de crear con el correo adentro.
+  if(!id&&reservaId&&SORTEO_GANADOR_RES){
+    const {error:eS}=await sb.rpc('sorteo_vincular_reserva',{p_ganador:SORTEO_GANADOR_RES,p_reserva:reservaId});
+    if(eS) notify('La hora quedó, pero no se pudo marcar como premio: '+eS.message,'warn');
+    SORTEO_GANADOR_RES=null;
+    if(window.Sorteos) Sorteos.recargar();
+  }
   const avisoFicha=(!id&&cid&&em)?await completarEmailFicha(cid,w,em):'';
   await loadReservas();closeM('m-reserva');notify((id?'Reserva actualizada ✓':'Reserva guardada ✓')+avisoFicha);
   // Edición: si cambió día, hora, servicio o profesional, la base registró el cambio
@@ -5907,6 +6005,12 @@ function cobroLineaDesde(r){
   const {sv,como}=resolveServicioPrecio(r.servicio);
   // Visita de promoción: la 1ª se cobra por el total de la promo, las demás en $0 (ya pagadas).
   const pr=typeof promoDeReserva==='function'?promoDeReserva(r.id):null;
+  // Premio de un sorteo: se cobra en $0 y queda anotado como premio.
+  if(r.sorteo_ganador_id){
+    return {reservaId:r.id,nombre:nomRes(r),servicio:`${resolveServicioInfo(r.servicio).nombre} · 🎁 premio de sorteo`,
+      servicioRaw:r.servicio||'',profesional:r.barbero_nombre||'',fecha:r.fecha,hora:r.hora,
+      lista:0,sinPrecio:false,matchNormalizado:false,matchNombre:sv?.nombre||'',premio:true};
+  }
   if(pr){
     const pagar=pr.visita.numero===1&&pr.venta.estado==='Por pagar';
     return {reservaId:r.id,nombre:nomRes(r),servicio:`${resolveServicioInfo(r.servicio).nombre} · promo ${pr.venta.promo_nombre} (${pr.visita.numero}/${pr.venta.visitas}${pagar?'':', ya pagada'})`,
@@ -7411,7 +7515,8 @@ async function confirmarCobro(){
   // productos tiene el precio final de servicios en 0 y es perfectamente
   // legítimo.
   const soloPromoPagada=COBRO_CTX.lineas.length>0&&COBRO_CTX.lineas.every(l=>l.promo&&!l.promo.pagar)&&!(COBRO_CTX.productos||[]).length;
-  if(rep.totalCobro<=0&&!soloPromoPagada&&!confirm('El total a cobrar es $0. ¿Registrar el cobro igual?'))return;
+  const soloPremio=COBRO_CTX.lineas.length>0&&COBRO_CTX.lineas.every(l=>l.premio)&&!(COBRO_CTX.productos||[]).length&&rep.totalCobro<=0;
+  if(rep.totalCobro<=0&&!soloPromoPagada&&!soloPremio&&!confirm('El total a cobrar es $0. ¿Registrar el cobro igual?'))return;
 
   // Servicios agregados en el cobro: recién ahora se crean en la base.
   let extrasCreados=[], clienteVentaId=null;
@@ -7457,7 +7562,7 @@ async function confirmarCobro(){
   // cliente a partir de ese id.
   const {data:cobroId,error}=await sb.rpc('registrar_cobro_conjunto',{
     p_lineas:lineas,
-    p_metodo_pago:document.getElementById('cob-metodo').value,
+    p_metodo_pago:soloPremio?'Premio sorteo':document.getElementById('cob-metodo').value,
     // La RPC compara esto contra la suma de las líneas y rechaza el cobro si no
     // cuadra: un prorrateo mal redondeado no entra a la base en silencio.
     p_total_declarado:rep.totalCobro,
@@ -10078,6 +10183,8 @@ function agendaHoy(){
 
 // ── Ajustes de la reserva: duración, valor y agendar encima ────────────────
 let RES_TOPE=false, RES_TOPE_PREV=false;
+// Ganador de sorteo cuyo premio se está agendando (ver sorteos.js).
+let SORTEO_GANADOR_RES=null;
 function reservaAjustesPintar(){
   const sv=resolveServicioPrecio(document.getElementById('r-servicio').value).sv;
   const d=document.getElementById('r-duracion'), p=document.getElementById('r-precio');
