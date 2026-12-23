@@ -99,6 +99,18 @@ async function sesion(rol,signupFalla){
  await p.evaluate(()=>abrirCobro('r1'));
  const met=await p.evaluate(()=>({m:document.getElementById('cob-metodo').value,f:document.getElementById('cob-final').value}));
  ok('Modal de cobro con $24.990 y Transferencia',met.m==='Transferencia'&&Number(met.f)===24990,met);
+ await p.evaluate(()=>{ cobroToggleAjustes&&cobroToggleAjustes(); cobroDescuento(10); }); await p.waitForTimeout(200);
+ const d10=await p.evaluate(()=>({f:document.getElementById('cob-final').value,txt:document.getElementById('m-cobro').innerText}));
+ ok('Promo con 10% extra: $22.491 a pagar',Number(d10.f)===22491,d10.f);
+ await p.evaluate(()=>document.getElementById('cob-desc-aviso').scrollIntoView({block:'center'})); await p.screenshot({path:'/tmp/promo-desc.png'});
+ ok('Notificación arriba con el total',/Descuento 10% aplicado · Total a pagar \$22\.491/.test(await p.evaluate(()=>document.getElementById('notif').innerText)));
+
+ const av=await p.evaluate(()=>{ const a=document.getElementById('cob-desc-aviso'); return {h:a.hidden,t:a.innerText}; });
+ ok('Aviso: descuento aplicado y total a pagar por transferencia',!av.h&&/Descuento de 10% aplicado sobre la promoción/.test(av.t)&&/\$24\.990 − \$2\.499 = \$22\.491/.test(av.t)&&/por transferencia: \$22\.491/.test(av.t),av);
+ await p.evaluate(()=>cobroElegirMetodo('Efectivo')); await p.waitForTimeout(100);
+ ok('Al cambiar a efectivo el aviso se actualiza',/en efectivo: \$22\.491/.test(await p.evaluate(()=>document.getElementById('cob-desc-aviso').innerText)));
+ await p.evaluate(()=>cobroDescuento(0)); await p.waitForTimeout(100);
+ ok('Sin descuento el aviso se oculta',await p.evaluate(()=>document.getElementById('cob-desc-aviso').hidden));
  await p.evaluate(()=>closeM('m-cobro'));
  await p.evaluate(()=>renderPromos());
  const t=await p.evaluate(()=>document.getElementById('t-promo-ventas').textContent);

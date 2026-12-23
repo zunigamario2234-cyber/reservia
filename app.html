@@ -345,6 +345,10 @@ tr:hover td{background:#12142a}
 #cob-billetes .btn{height:42px;font-size:14px;border-radius:12px;flex:1}
 #cob-vuelto{font-size:15px!important}
 .cob2-total{padding:4px 2px 0;font-size:15px}
+.cob2-desc-aviso{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--p1,#00e096) 14%,transparent);border:1px solid color-mix(in srgb,var(--p1,#00e096) 45%,transparent);line-height:1.5}
+.cob2-desc-aviso .cda-t{font-weight:700;font-size:14px;color:var(--p1,#00e096)}
+.cob2-desc-aviso .cda-c{font-size:13px;color:var(--text2)}
+.cob2-desc-aviso .cda-p{font-size:15px;margin-top:2px}
 .cob2-monto{font-size:26px;font-weight:800;color:var(--text)}
 .cob2-pie{position:sticky;bottom:0;background:var(--bg3);padding:12px 0 16px;margin-top:10px;display:flex;flex-direction:column;gap:6px;border-top:0.5px solid var(--border)}
 .cob2-cobrar{width:100%;height:56px;border-radius:14px;border:none;background:var(--p1);color:var(--texto-sobre-acento,#0D1712);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
@@ -2565,6 +2569,7 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     </div>
 
     <div class="cob2-total">
+      <div id="cob-desc-aviso" class="cob2-desc-aviso" hidden></div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Total</span><span id="cob-total" class="cob2-monto">$0</span></div>
       <div id="cob-abono" style="display:none;margin-top:8px;padding-top:8px;border-top:0.5px solid var(--border);font-size:12px;color:var(--p1);line-height:1.6"></div>
       <details class="cob2-detalle"><summary>Ver detalle e IVA</summary><div id="cob-desglose" style="font-size:12px;color:var(--text3);line-height:1.6;margin-top:6px"></div></details>
@@ -7211,6 +7216,7 @@ async function cobroAplicarGift(){
 function cobroDescuento(pct){
   document.getElementById('cob-desc-pct').value=pct>0?pct:'';
   cobroDescuentoEditado();
+  if(pct>0&&COBRO_CTX){ try{ const rep=cobroProrratear(); notify(`Descuento ${pct}% aplicado · Total a pagar ${fmt(rep.totalCobro)}`); }catch(e){} }
 }
 // El % ESCRIBE el precio final. A partir de ahí el que manda es el precio.
 // El % se aplica sobre la SUMA de las líneas, no sobre una sola.
@@ -7258,6 +7264,22 @@ function cobroRecalcular(){
   // discrepar, alguno miente.
   document.getElementById('cob-total').textContent=fmt(rep.totalCobro);
   cobroPintarAbono(rep);
+  // Descuento a la vista: cuánto se descontó y cuánto se paga al final, con
+  // el medio de pago, para decírselo al cliente sin hacer cuentas.
+  { const av=document.getElementById('cob-desc-aviso');
+    const desc0=Math.max(0,rep.listaTotal-rep.valorTotal);
+    if(av){
+      if(desc0>0&&rep.listaTotal>0){
+        const pct=COBRO_CTX.descPct||Math.round(desc0*1000/rep.listaTotal)/10;
+        const esPromo=COBRO_CTX.lineas.some(l=>l.promo&&l.promo.pagar);
+        const met=(document.getElementById('cob-metodo')?.value||'').trim();
+        const como={Efectivo:'en efectivo',Transferencia:'por transferencia','Débito':'con débito','Crédito':'con crédito'}[met]||(met?'con '+met.toLowerCase():'');
+        av.innerHTML=`<div class="cda-t">✓ Descuento de ${String(pct).replace('.',',')}% aplicado${esPromo?' sobre la promoción':''}</div>`+
+          `<div class="cda-c">${fmt(rep.listaTotal)} − ${fmt(desc0)} = <strong>${fmt(rep.valorTotal)}</strong></div>`+
+          `<div class="cda-p">Total a pagar${como?' '+como:''}: <strong>${fmt(rep.totalCobro)}</strong></div>`;
+        av.hidden=false;
+      } else { av.hidden=true; av.innerHTML=''; }
+    } }
 
   let html=`Servicios ${fmt(valor)} · IVA incluido ${fmt(ivaDe(valor))} · neto ${fmt(netoDe(valor))}`;
   // En una venta suelta los servicios son $0 y esa línea no aporta nada.
@@ -7322,6 +7344,7 @@ function cobroPintarMetodos(){
 function cobroElegirMetodo(m){
   const s_=document.getElementById('cob-metodo'); if(s_.disabled) return;
   s_.value=m; if(COBRO_CTX) COBRO_CTX.metodoElegido=true; cobroVuelto(true);
+  if(!document.getElementById('cob-desc-aviso')?.hidden) cobroRecalcular();
 }
 // Con Point activo, lo grande es "Cobrar con Point"; los demás medios quedan
 // detrás de "¿Paga de otra forma?" y hay que elegir uno a propósito.
