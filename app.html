@@ -193,6 +193,16 @@
 .sr-g{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:var(--bg2);font-size:13px}
 .sp-f{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:0.5px solid var(--border);font-size:13px}
 .sp-f span:last-child{color:var(--text3);white-space:nowrap}
+.pv-coment{font-size:11px;color:var(--text2);margin-top:4px;cursor:pointer;max-width:260px}
+.pvc-lista{display:grid;gap:8px;max-height:45vh;overflow:auto}
+.pvc-item{padding:10px 12px;border-radius:10px;background:var(--bg2)}
+.pvc-meta{font-size:11px;color:var(--text3);margin-bottom:3px}
+.pvc-t{font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.pvc-vacio{font-size:13px;color:var(--text3);line-height:1.5}
+.pvd-pill.on{background:var(--p1);color:#0b0c12;border-color:var(--p1)}
+.cob2-guardar-desc{color:var(--p1)}
+.pv-acc{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+.pv-acc .btn{white-space:nowrap}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
 <style>
@@ -1609,6 +1619,33 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
   </div>
 </div>
 
+<div class="overlay" id="m-pv-coment">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-hdr"><span class="modal-title">Comentarios</span><button class="xbtn" onclick="closeM('m-pv-coment')">×</button></div>
+    <div id="pvc-titulo" style="font-size:13px;color:var(--text3);margin:-6px 0 12px"></div>
+    <div id="pvc-lista" class="pvc-lista"></div>
+    <div class="fg" style="margin-top:12px"><label>Nuevo comentario</label><textarea id="pvc-texto" rows="3" maxlength="500" placeholder="Ej.: pagó la mitad en efectivo, el resto el viernes"></textarea></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ghost" onclick="closeM('m-pv-coment')">Cerrar</button><button class="btn btn-primary" id="pvc-btn" onclick="pvGuardarComentario()">Agregar comentario</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="m-pv-desc">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-hdr"><span class="modal-title">Descuento para cuando se cobre</span><button class="xbtn" onclick="closeM('m-pv-desc')">×</button></div>
+    <div id="pvd-titulo" style="font-size:13px;color:var(--text3);margin:-6px 0 12px"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+      <button type="button" class="btn btn-ghost btn-sm pvd-pill" data-p="0" onclick="pvDescElegir(0)">Sin descuento</button>
+      <button type="button" class="btn btn-ghost btn-sm pvd-pill" data-p="5" onclick="pvDescElegir(5)">5%</button>
+      <button type="button" class="btn btn-ghost btn-sm pvd-pill" data-p="10" onclick="pvDescElegir(10)">10%</button>
+      <button type="button" class="btn btn-ghost btn-sm pvd-pill" data-p="15" onclick="pvDescElegir(15)">15%</button>
+      <button type="button" class="btn btn-ghost btn-sm pvd-pill" data-p="20" onclick="pvDescElegir(20)">20%</button>
+    </div>
+    <div class="fg"><label>Otro %</label><input id="pvd-pct" type="number" min="0" max="100" step="0.5" oninput="pvDescPrevia()"></div>
+    <div id="pvd-previa" class="so-previa" style="margin-top:0"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-ghost" onclick="closeM('m-pv-desc')">Cancelar</button><button class="btn btn-primary" onclick="pvGuardarDescuento()">Guardar descuento</button></div>
+  </div>
+</div>
+
 <div class="overlay" id="m-promo">
   <div class="modal" style="max-width:520px">
     <div class="modal-hdr"><span class="modal-title" id="mp-titulo">Nueva promoción</span><button class="xbtn" onclick="closeM('m-promo')">×</button></div>
@@ -2669,6 +2706,7 @@ button.ini-fila:hover .ini-fila-n{color:var(--p1)}
     <div class="cob2-pie">
       <button class="cob2-cobrar cob2-point" id="cob-btn-point" onclick="cobrarConPoint()" hidden>Cobrar con Point</button>
       <button class="cob2-cobrar" id="cob-btn" onclick="confirmarCobro()">Cobrar</button>
+      <button class="cob2-cancelar cob2-guardar-desc" id="cob-guardar-desc" hidden onclick="cobroGuardarDescuento()">Guardar descuento y cobrar después</button>
       <button class="cob2-cancelar" onclick="closeM('m-cobro')">Cancelar</button>
     </div>
   </div>
@@ -6421,6 +6459,40 @@ function abrirCobro(id){
   COBRO_CTX={lineas:[cobroLineaDesde(r)],productos:[],descPct:null,propinaPct:null};
   const abPend=(r.abono_estado==='Pendiente'||r.abono_estado==='Por confirmar')?`<br><span style="color:#e0a030">⚠️ El abono de ${fmt(r.abono_monto||0)} aún no está confirmado.</span>`:'';
   cobroMontarModal(abPend?abPend.replace(/^<br>/,''):'',{cliente:nomRes(r)||'Cliente',sub:`${fFechaLinda(r.fecha)} · ${fmtHora(r.hora)}${r.barbero_nombre?' · con '+r.barbero_nombre:''}`});
+  // Descuento que se dejó guardado antes (en la reserva o en la promo vendida).
+  const prv=typeof promoDeReserva==='function'?promoDeReserva(r.id):null;
+  const pctGuardado=(prv&&prv.venta.estado==='Por pagar'?prv.venta.descuento_pct:null)||r.descuento_pct;
+  if(pctGuardado>0&&!r.sorteo_ganador_id){
+    document.getElementById('cob-desc-pct').value=pctGuardado; cobroDescuentoEditado();
+    const a=document.getElementById('cob-ajustes'); if(a&&a.hidden) cobroToggleAjustes();
+  }
+  cobroPintarGuardarDesc();
+}
+// "Guardar descuento sin cobrar": deja el % anotado en la promo vendida (si
+// es su primera visita) o en la reserva, y se aplica solo al abrir el cobro.
+function cobroDestinoDescuento(){
+  if(!COBRO_CTX||COBRO_CTX.lineas.length!==1||(COBRO_CTX.productos||[]).length) return null;
+  const l=COBRO_CTX.lineas[0]; if(l.premio) return null;
+  const pr=typeof promoDeReserva==='function'?promoDeReserva(l.reservaId):null;
+  if(pr){ return pr.venta.estado==='Por pagar'?{tipo:'promo',id:pr.venta.id}:null; }
+  return {tipo:'reserva',id:l.reservaId};
+}
+function cobroPintarGuardarDesc(){
+  const b=document.getElementById('cob-guardar-desc'); if(!b) return;
+  const d=cobroDestinoDescuento(); const pct=COBRO_CTX?.descPct||0;
+  b.hidden=!(d&&pct>0);
+  if(!b.hidden) b.textContent=`Guardar ${String(pct).replace('.',',')}% de descuento y cobrar después`;
+}
+async function cobroGuardarDescuento(){
+  const d=cobroDestinoDescuento(); const pct=COBRO_CTX?.descPct||0; if(!d||!(pct>0)) return;
+  const tabla=d.tipo==='promo'?'promocion_ventas':'reservas';
+  const {error}=await sb.from(tabla).update({descuento_pct:pct}).eq('id',d.id);
+  if(error){ notify(error.message,'err'); return; }
+  if(d.tipo==='promo'){ const v=(S.promoVentas||[]).find(x=>x.id===d.id); if(v) v.descuento_pct=pct; }
+  else { const r=(S.reservas||[]).find(x=>x.id===d.id); if(r) r.descuento_pct=pct; }
+  closeM('m-cobro');
+  notify(`Descuento de ${pct}% guardado · se aplicará cuando se cobre`);
+  if(document.getElementById('p-promos')?.classList.contains('active')) renderPromos();
 }
 
 // Venta de productos SIN ninguna reserva: alguien entra, compra un shampoo y
@@ -6810,6 +6882,68 @@ function promoDeReserva(reservaId){
   const venta=(S.promoVentas||[]).find(v=>v.id===vis.venta_id); if(!venta||venta.estado==='Anulada') return null;
   return {visita:vis,venta};
 }
+// ─── Comentarios y descuento guardado de una promoción vendida ───
+function pvUltimoComentario(v){
+  const c=(v.comentarios||[]); if(!c.length) return '';
+  const u=c[c.length-1];
+  return `<div class="pv-coment" onclick="pvComentarios('${v.id}')" title="Ver comentarios">💬 ${pEsc(u.t.length>70?u.t.slice(0,70)+'…':u.t)}</div>`;
+}
+let PV_ACTUAL=null;
+function pvComentarios(id){
+  const v=(S.promoVentas||[]).find(x=>x.id===id); if(!v) return;
+  PV_ACTUAL=id;
+  document.getElementById('pvc-titulo').textContent=`${v.cliente_nombre} · ${v.promo_nombre}`;
+  pvPintarComentarios(v);
+  document.getElementById('pvc-texto').value='';
+  openM('m-pv-coment');
+  setTimeout(()=>document.getElementById('pvc-texto').focus(),50);
+}
+function pvPintarComentarios(v){
+  const c=v.comentarios||[];
+  document.getElementById('pvc-lista').innerHTML=c.length?c.map(x=>{
+    const d=x.at?new Date(x.at):null;
+    const cuando=d?d.toLocaleDateString('es-CL',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'}):'';
+    return `<div class="pvc-item"><div class="pvc-meta">${pEsc(x.quien||'')} · ${cuando}</div><div class="pvc-t">${pEsc(x.t)}</div></div>`;
+  }).join(''):'<div class="pvc-vacio">Sin comentarios todavía. Anota lo que haya que recordar: un acuerdo con el cliente, un cambio de fecha, quién pagó.</div>';
+}
+async function pvGuardarComentario(){
+  const t=document.getElementById('pvc-texto').value.trim();
+  if(!t){ notify('Escribe el comentario','warn'); return; }
+  const btn=document.getElementById('pvc-btn'); btn.disabled=true;
+  const {data,error}=await sb.rpc('promo_venta_comentar',{p_venta:PV_ACTUAL,p_texto:t});
+  btn.disabled=false;
+  if(error){ notify(error.message,'err'); return; }
+  const v=(S.promoVentas||[]).find(x=>x.id===PV_ACTUAL); if(v) v.comentarios=data||[];
+  document.getElementById('pvc-texto').value='';
+  pvPintarComentarios(v); renderPromos(); notify('Comentario guardado');
+}
+function pvDescuento(id){
+  const v=(S.promoVentas||[]).find(x=>x.id===id); if(!v) return;
+  PV_ACTUAL=id;
+  document.getElementById('pvd-titulo').textContent=`${v.cliente_nombre} · ${v.promo_nombre} (${fmt(v.precio)})`;
+  document.getElementById('pvd-pct').value=v.descuento_pct||'';
+  pvDescPrevia();
+  openM('m-pv-desc');
+}
+function pvDescElegir(p){ document.getElementById('pvd-pct').value=p||''; pvDescPrevia(); }
+function pvDescPrevia(){
+  const v=(S.promoVentas||[]).find(x=>x.id===PV_ACTUAL); if(!v) return;
+  const pct=parseFloat(document.getElementById('pvd-pct').value)||0;
+  const fin=Math.round(v.precio*(1-Math.min(100,Math.max(0,pct))/100));
+  document.querySelectorAll('#m-pv-desc .pvd-pill').forEach(b=>b.classList.toggle('on',Number(b.dataset.p)===pct));
+  document.getElementById('pvd-previa').innerHTML=pct>0
+    ?`${fmt(v.precio)} − ${fmt(v.precio-fin)} = <strong>${fmt(fin)}</strong><div style="font-size:12px;color:var(--text3);margin-top:2px">Es lo que se cobrará en la primera visita.</div>`
+    :`Sin descuento: se cobra <strong>${fmt(v.precio)}</strong>.`;
+}
+async function pvGuardarDescuento(){
+  const pct=parseFloat(document.getElementById('pvd-pct').value)||0;
+  if(pct<0||pct>100){ notify('El descuento va de 0 a 100%','warn'); return; }
+  const {error}=await sb.from('promocion_ventas').update({descuento_pct:pct>0?pct:null}).eq('id',PV_ACTUAL);
+  if(error){ notify(error.message,'err'); return; }
+  const v=(S.promoVentas||[]).find(x=>x.id===PV_ACTUAL); if(v) v.descuento_pct=pct>0?pct:null;
+  closeM('m-pv-desc'); renderPromos();
+  notify(pct>0?`Descuento de ${pct}% guardado · se aplicará al cobrar`:'Descuento quitado');
+}
 const pEsc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function renderPromos(){
   const lista=document.getElementById('promo-lista'); if(!lista) return;
@@ -6838,14 +6972,16 @@ function renderPromos(){
       return `<span>${x.cliente_nombre?pEsc(x.cliente_nombre)+': ':x.numero+'ª: '}${r?pEsc(fechaCorta(r.fecha,r.hora)):'—'}${r?.barbero_nombre?' · '+pEsc(r.barbero_nombre):''} ${est}</span>`; }).join('');
     const pend=vis.find(x=>x.estado==='Agendada');
     const badge={'Por pagar':'b-orange','Pagada':'b-blue','Completada':'b-green','Anulada':'b-red'}[v.estado]||'';
-    const accion=v.estado==='Anulada'||v.estado==='Completada'?'':pend&&pend.reserva_id?`<button class="btn btn-primary btn-sm" onclick="abrirCobro('${pend.reserva_id}')">${pend.numero===1?'Cobrar '+fmt(v.precio):(pend.cliente_nombre?'Atender a '+pEsc(pend.cliente_nombre.split(' ')[0]):'Atender visita '+pend.numero)}</button>`:'';
+    const accion=v.estado==='Anulada'||v.estado==='Completada'?'':pend&&pend.reserva_id?`<button class="btn btn-primary btn-sm" onclick="abrirCobro('${pend.reserva_id}')">${pend.numero===1?'Cobrar '+fmt(v.descuento_pct&&v.estado==='Por pagar'?Math.round(v.precio*(1-v.descuento_pct/100)):v.precio):(pend.cliente_nombre?'Atender a '+pEsc(pend.cliente_nombre.split(' ')[0]):'Atender visita '+pend.numero)}</button>`:'';
     return `<tr><td data-label="Cliente"><div><strong>${pEsc(v.cliente_nombre)}</strong><div style="font-size:11px;color:var(--text3)">${pEsc(v.cliente_whatsapp||'')}</div></div></td>
-      <td data-label="Promoción"><div>${pEsc(v.promo_nombre)}<div style="font-size:11px;color:var(--text3)">${fmt(v.precio)}</div></div></td>
+      <td data-label="Promoción"><div>${pEsc(v.promo_nombre)}<div style="font-size:11px;color:var(--text3)">${v.descuento_pct&&v.estado==='Por pagar'?`<s>${fmt(v.precio)}</s> <span style="color:var(--p1);font-weight:600">−${String(v.descuento_pct).replace('.',',')}% · ${fmt(Math.round(v.precio*(1-v.descuento_pct/100)))}</span>`:fmt(v.precio)}</div>${pvUltimoComentario(v)}</div></td>
       <td data-label="Visitas"><div class="pv-vis">${visHtml}</div></td>
       <td data-label="Pago"><div><span class="badge ${badge}">${v.estado}</span><div style="font-size:11px;color:var(--text3);margin-top:3px">${pEsc(v.metodo_pago||'')}${v.cuenta?' · '+pEsc(v.cuenta):''}</div></div></td>
-      <td data-label="" style="white-space:nowrap">${accion}
+      <td data-label=""><div class="pv-acc">${accion}
+        <button class="btn btn-ghost btn-sm" onclick="pvComentarios('${v.id}')" title="Comentarios">💬${(v.comentarios||[]).length?' '+(v.comentarios||[]).length:''}</button>
+        ${v.estado==='Por pagar'?`<button class="btn btn-ghost btn-sm" onclick="pvDescuento('${v.id}')" title="Dejar un descuento guardado para cuando se cobre">🏷️${v.descuento_pct?' '+String(v.descuento_pct).replace('.',',')+'%':''}</button>`:''}
         ${v.estado!=='Anulada'&&v.estado!=='Completada'?`<button class="btn btn-ghost btn-sm" onclick="editarCuentaVenta('${v.id}')" title="Cambiar medio de pago o cuenta">✏️</button>`:''}
-        ${v.estado==='Por pagar'?`<button class="btn btn-danger btn-sm" onclick="anularVentaPromo('${v.id}')">Anular</button>`:''}</td></tr>`;
+        ${v.estado==='Por pagar'?`<button class="btn btn-danger btn-sm" onclick="anularVentaPromo('${v.id}')">Anular</button>`:''}</div></td></tr>`;
   }).join('')||`<tr><td colspan="5" class="empty">${filtro==='todas'?'Aún no vendes promociones.':'No hay promociones en curso.'}</td></tr>`;
   document.getElementById('cuentas-lista').innerHTML=cuentasPago().map((c,i)=>`<span class="badge" style="background:var(--bg3);color:var(--text);padding:6px 10px;font-size:12px">${pEsc(c)} <button onclick="quitarCuenta(${i})" style="background:none;border:0;color:var(--text3);cursor:pointer;font-size:14px;margin-left:4px" aria-label="Quitar">×</button></span>`).join('')||'<span style="font-size:12px;color:var(--text3)">Sin cuentas todavía.</span>';
 }
@@ -7384,6 +7520,7 @@ function cobroRecalcular(){
         av.hidden=false;
       } else { av.hidden=true; av.innerHTML=''; }
     } }
+  cobroPintarGuardarDesc();
 
   let html=`Servicios ${fmt(valor)} · IVA incluido ${fmt(ivaDe(valor))} · neto ${fmt(netoDe(valor))}`;
   // En una venta suelta los servicios son $0 y esa línea no aporta nada.

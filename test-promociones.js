@@ -111,6 +111,37 @@ async function sesion(rol,signupFalla){
  ok('Al cambiar a efectivo el aviso se actualiza',/en efectivo: \$22\.491/.test(await p.evaluate(()=>document.getElementById('cob-desc-aviso').innerText)));
  await p.evaluate(()=>cobroDescuento(0)); await p.waitForTimeout(100);
  ok('Sin descuento el aviso se oculta',await p.evaluate(()=>document.getElementById('cob-desc-aviso').hidden));
+ // Descuento guardado antes de cobrar (desde la promo vendida)
+ await p.evaluate(()=>closeM('m-cobro'));
+ const vid=await p.evaluate(()=>promoDeReserva('r1').venta.id);
+ await p.evaluate(id=>{ pvDescuento(id); pvDescElegir(10); },vid); await p.waitForTimeout(100);
+ ok('Vista previa del descuento guardado',/\$22\.491/.test(await p.evaluate(()=>document.getElementById('pvd-previa').innerText)));
+ await p.evaluate(()=>pvGuardarDescuento()); await p.waitForTimeout(300);
+ const dv=ins.filter(x=>x.tabla==='promocion_ventas'&&x.m==='PATCH').pop();
+ ok('Guarda el 10% en la promo vendida',dv&&dv.body.descuento_pct===10,dv);
+ ok('La lista muestra el precio con descuento',/−10% · \$22\.491/.test(await p.evaluate(()=>document.getElementById('t-promo-ventas').innerText)));
+ await p.evaluate(()=>abrirCobro('r1')); await p.waitForTimeout(200);
+ const ap=await p.evaluate(()=>({f:document.getElementById('cob-final').value,av:document.getElementById('cob-desc-aviso').hidden}));
+ ok('Al abrir el cobro el descuento guardado ya está aplicado',Number(ap.f)===22491&&!ap.av,ap);
+ await p.evaluate(()=>cobroDescuento(15)); await p.waitForTimeout(100);
+ const gb=await p.evaluate(()=>{ const b=document.getElementById('cob-guardar-desc'); return {h:b.hidden,t:b.textContent}; });
+ ok('Botón "Guardar 15% de descuento y cobrar después"',!gb.h&&/15%/.test(gb.t),gb);
+ await p.click('#cob-guardar-desc'); await p.waitForTimeout(300);
+ const dv2=ins.filter(x=>x.tabla==='promocion_ventas'&&x.m==='PATCH').pop();
+ ok('Guarda el descuento sin cobrar y cierra',dv2&&dv2.body.descuento_pct===15&&!(await p.evaluate(()=>document.getElementById('m-cobro').classList.contains('open'))),dv2);
+ // Comentarios
+ await p.evaluate(id=>pvComentarios(id),vid); await p.waitForTimeout(100);
+ ok('Comentarios: vacío con ayuda',/Sin comentarios todavía/.test(await p.evaluate(()=>document.getElementById('pvc-lista').innerText)));
+ await p.fill('#pvc-texto','Pagará con transferencia el viernes');
+ await p.click('#pvc-btn'); await p.waitForTimeout(300);
+ const rc=rpcs.find(r=>r.n==='promo_venta_comentar');
+ ok('Agregar comentario llama a la base con el texto',rc&&rc.body.p_texto==='Pagará con transferencia el viernes'&&rc.body.p_venta===vid,rc);
+ await p.evaluate(id=>{ const v=S.promoVentas.find(x=>x.id===id); v.comentarios=[{t:'Pagará con transferencia el viernes',quien:'Mario',at:'2026-12-23T22:00:00Z'}]; pvPintarComentarios(v); renderPromos(); },vid);
+ ok('El comentario se ve en la lista de promos vendidas',/💬 Pagará con transferencia el viernes/.test(await p.evaluate(()=>document.getElementById('t-promo-ventas').innerText)));
+ await p.evaluate(()=>closeM('m-pv-coment'));
+ await p.evaluate(id=>{ const v=S.promoVentas.find(x=>x.id===id); v.descuento_pct=null; renderPromos(); },vid);
+ await p.evaluate(()=>nav('promos')); await p.waitForTimeout(200); await p.screenshot({path:'/tmp/promo-coment.png'});
+ await p.evaluate(()=>abrirCobro('r1'));
  await p.evaluate(()=>closeM('m-cobro'));
  await p.evaluate(()=>renderPromos());
  const t=await p.evaluate(()=>document.getElementById('t-promo-ventas').textContent);
