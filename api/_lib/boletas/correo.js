@@ -78,15 +78,12 @@ function correoBoletasHtml(o) {
   const detalle = [
     ...lineas.map(l => fila(esc(l.servicio || 'Atención'), l.profesional ? 'con ' + esc(l.profesional) : '', fmt(l.valor))),
     ...productos.map(p => fila(esc(p.nombre) + (p.cantidad > 1 ? ' × ' + p.cantidad : ''), 'Producto', fmt(p.valor))),
-    propina > 0 ? fila('Propina', 'Va directo al profesional', fmt(propina)) : ''
+    propina > 0 ? fila('Propina', '', fmt(propina)) : ''
   ].join('');
 
   const tarjetasBoleta = boletas.map(b => {
     const tipo = TIPO[b.tipo_dte] || 'Boleta electrónica';
     const quien = b.esProfesional ? `${esc(b.emisorNombre)}` : nombre;
-    const explica = b.esProfesional
-      ? `Es por la parte del servicio que recibe ${esc(b.emisorNombre)}, que trabaja como profesional independiente.`
-      : `Emitida por ${nombre} y registrada en el SII con el folio ${esc(b.folio || '—')}.`;
     const boton = b.pdf_url && /^https?:\/\//i.test(b.pdf_url)
       ? `<a href="${esc(b.pdf_url)}" style="display:inline-block;margin-top:10px;padding:9px 16px;border-radius:8px;background:${c.acento};color:${c.sobreAcento};font-size:13px;font-weight:600;text-decoration:none">Ver boleta en el SII</a>`
       : '';
@@ -95,19 +92,14 @@ function correoBoletasHtml(o) {
         <tr><td style="padding:14px 16px">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
             <td style="font-size:14px;font-weight:700;color:${c.texto}">${quien}<div style="font-size:12px;font-weight:400;color:${c.debil};margin-top:2px">${tipo} · folio ${esc(b.folio || '—')}</div></td>
-            <td style="font-size:15px;font-weight:700;color:${c.texto};text-align:right;white-space:nowrap;vertical-align:top">${fmt(b.monto_total)}</td>
           </tr></table>
-          <div style="font-size:12px;color:${c.suave};line-height:1.55;margin-top:8px">${explica}</div>
           ${boton}
         </td></tr>
       </table>
     </td></tr>`;
   }).join('');
 
-  const hayDos = boletas.length > 1 && boletas.some(b => b.esProfesional) && boletas.some(b => !b.esProfesional);
-  const porQue = hayDos
-    ? `<p style="margin:4px 0 0;font-size:12px;color:${c.suave};line-height:1.6"><b style="color:${c.texto}">¿Por qué ${boletas.length === 2 ? 'dos boletas' : 'varias boletas'}?</b> Tu atención se divide entre ${nombre} y el profesional que te atendió, que emite su propia boleta. Juntas suman ${fmt(totalBoletas)}.${propina > 0 ? ' La propina no lleva boleta.' : ''}</p>`
-    : (propina > 0 ? `<p style="margin:4px 0 0;font-size:12px;color:${c.suave}">La propina no lleva boleta.</p>` : '');
+  const porQue = '';
 
   const contacto = [n.direccion && esc(n.direccion), n.instagram && esc('@' + String(n.instagram).replace(/^@/, '')), n.whatsapp && esc(n.whatsapp)].filter(Boolean).join(' · ');
 
