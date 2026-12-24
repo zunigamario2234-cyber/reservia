@@ -114,6 +114,7 @@ async function llamar(body, user, headers) {
   ok('Emitir: ambas emitidas con folio', a.boletas.every(b => b.estado === 'emitida' && /^SIM-/.test(b.folio)), a.boletas);
   ok('Emitir: montos $6.000 local y $9.000 barbero', a.boletas.find(b => b.emisor === 'local').monto_total === 6000 && a.boletas.find(b => b.emisor === 'profesional').monto_total === 9000, a.boletas);
   ok('Correo al cliente: uno solo, con las 2 boletas', LOG.correos.length === 1 && LOG.correos[0].to[0] === 'juan@correo.cl' && /Tus boletas/.test(LOG.correos[0].subject), LOG.correos);
+  ok('Correo con la identidad del negocio, explicación y Reservia solo al pie', /Comprobante de tu atención/.test(LOG.correos[0].html) && /¿Por qué dos boletas\?/.test(LOG.correos[0].html) && /Total pagado/.test(LOG.correos[0].html) && /Agenda y boletas con Reservia/.test(LOG.correos[0].html), LOG.correos[0].html.slice(0, 300));
   const folios = a.boletas.map(b => b.folio).join();
   a = await llamar({ accion: 'emitir', cobroId: COBRO }, U_DUENO);
   ok('Mismo cobro otra vez: no crea boletas nuevas', DB.boletas.length === 2 && a.boletas.length === 2, DB.boletas.length);

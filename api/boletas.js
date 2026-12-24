@@ -35,7 +35,8 @@
 //  - Las claves de los proveedores viven solo en variables de entorno.
 
 const crypto = require('crypto');
-const { SUPABASE_URL, supabaseGet, supabasePatch, enviarEmail, emailShell, escaparHtml, negocioParaEmail } = require('./_lib/resend');
+const { SUPABASE_URL, supabaseGet, supabasePatch, enviarEmail, negocioParaEmail, temaDeNegocio } = require('./_lib/resend');
+const { correoBoletasHtml } = require('./_lib/boletas/correo');
 const { repartir } = require('./_lib/boletas/reparto');
 const { proveedor } = require('./_lib/boletas/proveedores');
 const { cifrar, normalizarRut } = require('./_lib/boletas/boveda');
@@ -153,24 +154,42 @@ async function quizasEnviarCorreo(barberiaId, filtroOrigen, negocio) {
   const nombres = {};
   const ids = [...new Set(emitidas.map(f => f.barbero_id).filter(Boolean))];
   if (ids.length) (await supabaseGet(`barberos?id=in.(${ids.join(',')})&select=id,nombre`)).forEach(b => { nombres[b.id] = b.nombre; });
-  const fmt = n => '$' + Math.round(n).toLocaleString('es-CL');
-  const filasHtml = emitidas.map(f => {
-    const emisor = f.emisor === 'profesional' ? (nombres[f.barbero_id] || 'Profesional') : negocio.nombre;
-    const pdf = f.pdf_url && /^https?:\/\//i.test(f.pdf_url) ? ` · <a href="${escaparHtml(f.pdf_url)}" style="color:#444">Ver PDF</a>` : '';
-    return `<tr><td style="padding:8px 0;border-bottom:1px solid #eee;font-size:14px;color:#111">${escaparHtml(emisor)}<br><span style="font-size:12px;color:#666">${f.tipo_dte === 0 ? 'Boleta de honorarios' : f.tipo_dte === 41 ? 'Boleta exenta' : 'Boleta electrónica'} · folio ${escaparHtml(f.folio || '—')}${pdf}</span></td><td style="padding:8px 0;border-bottom:1px solid #eee;font-size:14px;text-align:right;color:#111">${fmt(f.monto_total)}</td></tr>`;
-  }).join('');
   const cliente = (filas.find(f => f.cliente_nombre) || {}).cliente_nombre;
-  const contenido = `
-    <p style="margin:0 0 12px;font-size:16px;color:#111">Hola${cliente ? ' ' + escaparHtml(cliente) : ''},</p>
-    <p style="margin:0 0 16px;font-size:14px;color:#444;line-height:1.6">Gracias por tu visita. Aquí ${emitidas.length > 1 ? 'van tus boletas' : 'va tu boleta'} por la atención de hoy.</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${filasHtml}</table>
-    <p style="margin:16px 0 0;font-size:12px;color:#888">Puedes verificar tus boletas en el sitio del SII o en el enlace de cada PDF.</p>`;
+
+  // Detalle de la atención: servicios, profesional, propina y productos del cobro.
+  let visitas = [], productos = [];
+  try {
+    const m = /^(cobro_id|visita_id)=eq\.([0-9a-f-]{36})$/i.exec(filtroOrigen);
+    if (m) {
+      visitas = await supabaseGet(`visitas?barberia_id=eq.${barberiaId}&${m[1] === 'cobro_id' ? 'cobro_id' : 'id'}=eq.${m[2]}&select=servicio,barbero_nombre,valor,propina,fecha,hora,metodo_pago&order=hora`);
+      if (m[1] === 'cobro_id') {
+        const cp = await supabaseGet(`cobro_productos?cobro_id=eq.${m[2]}&barberia_id=eq.${barberiaId}&select=producto_id,cantidad,valor`);
+        const pids = [...new Set(cp.map(x => x.producto_id).filter(Boolean))];
+        const nom = {};
+        if (pids.length) (await supabaseGet(`inventario?id=in.(${pids.join(',')})&select=id,nombre`)).forEach(x => { nom[x.id] = x.nombre; });
+        productos = cp.map(x => ({ nombre: nom[x.producto_id] || 'Producto', cantidad: x.cantidad, valor: x.valor }));
+      }
+    }
+  } catch (e) { console.error('Detalle del correo de boletas:', e.message); }
+
   let neg = null;
-  try { neg = (await negocioParaEmail(`id=eq.${barberiaId}`, 'nombre,logo_url'))[0]; } catch (e) { neg = null; }
+  try { neg = (await negocioParaEmail(`id=eq.${barberiaId}`, 'nombre,logo_url,direccion,instagram,whatsapp'))[0]; } catch (e) { neg = null; }
+  const v0 = visitas[0] || {};
+  const html = correoBoletasHtml({
+    negocio: neg || { nombre: negocio.nombre },
+    tema: temaDeNegocio(neg),
+    cliente,
+    lineas: visitas.map(v => ({ servicio: v.servicio, profesional: v.barbero_nombre, valor: v.valor, propina: v.propina })),
+    productos,
+    fecha: v0.fecha || null, hora: v0.hora || null,
+    medioPago: v0.metodo_pago || (emitidas.find(f => f.medio_pago) || {}).medio_pago || null,
+    boletas: emitidas.map(f => ({ emisorNombre: f.emisor === 'profesional' ? (nombres[f.barbero_id] || 'Profesional') : negocio.nombre,
+      esProfesional: f.emisor === 'profesional', tipo_dte: f.tipo_dte, folio: f.folio, monto_total: f.monto_total, pdf_url: f.pdf_url }))
+  });
   await enviarEmail({
     to: correo,
     subject: `${emitidas.length > 1 ? 'Tus boletas' : 'Tu boleta'} de ${negocio.nombre}`,
-    html: emailShell({ nombreNegocio: negocio.nombre, contenidoHtml: contenido, logoUrl: neg && neg.logo_url, negocio: neg })
+    html
   });
   await supabasePatch(`boletas?id=in.(${filas.map(f => f.id).join(',')})`, { correo_enviado_at: ahoraIso() });
   return true;
